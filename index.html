@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đánh giá nhân sự</title>
+<style>
+:root{
+  --bg:#f6f7f9; --surface:#ffffff; --surface-2:#f0f2f5; --border:#dfe3e8;
+  --text:#1b1f24; --muted:#5f6b7a; --accent:#2563eb; --accent-soft:#dbe7fe;
+  --good:#15803d; --ok:#2563eb; --warn:#b45309; --bad:#b91c1c;
+  --c1:#2563eb; --c2:#0d9488; --c3:#d97706; --c4:#9333ea; --c5:#db2777; --c6:#64748b;
+  --grid:#e5e8ec; --shadow:0 1px 2px rgba(0,0,0,.05),0 2px 8px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1216; --surface:#171b21; --surface-2:#1f242c; --border:#2c333d;
+    --text:#e6e9ee; --muted:#98a2b0; --accent:#60a5fa; --accent-soft:#1e3354;
+    --good:#4ade80; --ok:#60a5fa; --warn:#fbbf24; --bad:#f87171;
+    --c1:#60a5fa; --c2:#2dd4bf; --c3:#fbbf24; --c4:#c084fc; --c5:#f472b6; --c6:#94a3b8;
+    --grid:#262c35; --shadow:none;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1216; --surface:#171b21; --surface-2:#1f242c; --border:#2c333d;
+  --text:#e6e9ee; --muted:#98a2b0; --accent:#60a5fa; --accent-soft:#1e3354;
+  --good:#4ade80; --ok:#60a5fa; --warn:#fbbf24; --bad:#f87171;
+  --c1:#60a5fa; --c2:#2dd4bf; --c3:#fbbf24; --c4:#c084fc; --c5:#f472b6; --c6:#94a3b8;
+  --grid:#262c35; --shadow:none;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:5}
+.wrap{max-width:1200px;margin:0 auto;padding:0 16px}
+.top{display:flex;align-items:center;gap:12px;padding:12px 0;flex-wrap:wrap}
+.top h1{font-size:18px;margin:0;font-weight:650}
+.top .sub{color:var(--muted);font-size:13px}
+.top .sp{flex:1}
+nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav button{border:0;background:none;color:var(--muted);padding:10px 12px;font:inherit;font-weight:550;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+nav button.on{color:var(--accent);border-bottom-color:var(--accent)}
+main{padding:20px 0 60px}
+section{display:none}
+section.on{display:block}
+.grid{display:grid;gap:16px}
+.g4{grid-template-columns:repeat(4,1fr)}
+.g2{grid-template-columns:repeat(2,1fr)}
+.g3{grid-template-columns:2fr 1fr}
+@media (max-width:900px){.g4{grid-template-columns:repeat(2,1fr)}.g2,.g3{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;box-shadow:var(--shadow);min-width:0}
+.card h3{margin:0 0 4px;font-size:15px}
+.card .hint{color:var(--muted);font-size:12.5px;margin:0 0 12px}
+.kpi .lbl{color:var(--muted);font-size:12.5px}
+.kpi .val{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
+.kpi .note{font-size:12px;color:var(--muted)}
+.btn{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
+.btn:hover{background:var(--surface-2)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn.sm{padding:4px 8px;font-size:12.5px}
+.btn.danger{color:var(--bad)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input,select{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:6px 8px;min-width:0}
+input[type=number]{width:100%}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted)}
+label.f input,label.f select{color:var(--text);font-size:14px}
+.tbl-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+th{font-size:12px;color:var(--muted);font-weight:600;background:var(--surface-2);cursor:pointer;user-select:none;position:sticky;top:0}
+td.n,th.n{text-align:right}
+tbody tr:hover{background:var(--surface-2)}
+tbody tr.click{cursor:pointer}
+.badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:650}
+.b-A{background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--good)}
+.b-B{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.b-C{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.b-D{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+.bar{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden;width:70px;display:inline-block;vertical-align:middle;margin-left:6px}
+.bar i{display:block;height:100%;background:var(--accent)}
+svg text{fill:var(--muted);font-size:11px;font-family:inherit}
+svg .lab{fill:var(--text)}
+.insights{margin:0;padding-left:18px}
+.insights li{margin:6px 0}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;background:var(--sw);vertical-align:-1px}
+dialog{border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);padding:0;max-width:720px;width:calc(100% - 32px)}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+.dlg-h{padding:14px 16px;border-bottom:1px solid var(--border);font-weight:650}
+.dlg-b{padding:16px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media (max-width:600px){.dlg-b{grid-template-columns:1fr 1fr}}
+.dlg-b h4{grid-column:1/-1;margin:6px 0 0;font-size:13px}
+.dlg-f{padding:12px 16px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+.empty{color:var(--muted);text-align:center;padding:30px}
+.apq{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media (max-width:600px){.apq{grid-template-columns:repeat(2,1fr)}}
+.apq div{background:var(--surface-2);border-radius:8px;padding:10px}
+.apq b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.apq small{color:var(--muted)}
+.cfg{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+.toast.on{opacity:1}
+code{background:var(--surface-2);padding:1px 5px;border-radius:4px;font-size:12.5px}
+@media print{header nav,.noprint{display:none!important}section{display:block!important;page-break-after:always}body{background:#fff}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>Phân tích &amp; Đánh giá nhân sự</h1>
+        <div class="sub">OEE nhân sự (Chuyên cần × Hiệu suất × Chất lượng) kết hợp đánh giá năng lực</div>
+      </div>
+      <div class="sp"></div>
+      <label class="row" style="font-size:13px;color:var(--muted)">Kỳ đánh giá
+        <input id="period" style="width:110px" placeholder="VD: 11/2026">
+      </label>
+      <button class="btn sm" id="themeBtn" title="Đổi giao diện sáng/tối">◐ Sáng/Tối</button>
+    </div>
+    <nav id="tabs">
+      <button data-t="dash" class="on">Tổng quan</button>
+      <button data-t="emp">Nhân viên</button>
+      <button data-t="detail">Hồ sơ đánh giá</button>
+      <button data-t="cfg">Cấu hình tiêu chí</button>
+      <button data-t="io">Nhập / Xuất</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- TỔNG QUAN -->
+  <section id="s-dash" class="on">
+    <div class="row noprint" style="margin-bottom:14px">
+      <label class="row" style="color:var(--muted)">Phòng ban <select id="fDept"></select></label>
+    </div>
+    <div class="grid g4" id="kpis"></div>
+    <div class="grid g3" style="margin-top:16px">
+      <div class="card">
+        <h3>Điểm tổng hợp theo phòng ban</h3>
+        <p class="hint">Trung bình điểm tổng (0–100) và OEE nhân sự từng phòng ban</p>
+        <div id="chDept"></div>
+        <div class="legend"><span style="--sw:var(--c1)">Điểm tổng hợp</span><span style="--sw:var(--c2)">OEE nhân sự (%)</span></div>
+      </div>
+      <div class="card">
+        <h3>Phân bố xếp loại</h3>
+        <p class="hint">Số nhân viên theo từng mức xếp loại</p>
+        <div id="chDist"></div>
+      </div>
+    </div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card">
+        <h3>Ma trận Hiệu quả × Năng lực</h3>
+        <p class="hint">Trục ngang: OEE nhân sự · Trục dọc: điểm năng lực. Bấm vào chấm để xem hồ sơ.</p>
+        <div id="chScatter"></div>
+      </div>
+      <div class="card">
+        <h3>Nhận định tự động</h3>
+        <p class="hint">Điểm nghẽn và đề xuất rút ra từ dữ liệu</p>
+        <ul class="insights" id="insights"></ul>
+      </div>
+    </div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card"><h3>Top 5 xuất sắc</h3><div id="top5"></div></div>
+      <div class="card"><h3>5 nhân viên cần hỗ trợ</h3><div id="bot5"></div></div>
+    </div>
+  </section>
+
+  <!-- NHÂN VIÊN -->
+  <section id="s-emp">
+    <div class="row noprint" style="margin-bottom:12px">
+      <input id="q" placeholder="Tìm theo tên, mã, chức vụ…" style="flex:1;min-width:180px">
+      <select id="fDept2"></select>
+      <select id="fRank"><option value="">Mọi xếp loại</option></select>
+      <button class="btn pri" id="addBtn">+ Thêm nhân viên</button>
+    </div>
+    <div class="tbl-wrap"><table id="empTbl"><thead></thead><tbody></tbody></table></div>
+    <p class="hint" style="color:var(--muted);font-size:12.5px">Bấm tiêu đề cột để sắp xếp · bấm dòng để xem hồ sơ đánh giá.</p>
+  </section>
+
+  <!-- HỒ SƠ -->
+  <section id="s-detail">
+    <div class="row noprint" style="margin-bottom:14px">
+      <select id="pick" style="min-width:260px"></select>
+      <button class="btn" id="editBtn">Sửa dữ liệu</button>
+      <button class="btn" onclick="window.print()">In báo cáo</button>
+    </div>
+    <div id="detail"></div>
+  </section>
+
+  <!-- CẤU HÌNH -->
+  <section id="s-cfg">
+    <div class="card">
+      <h3>Trọng số điểm tổng hợp</h3>
+      <p class="hint">Điểm tổng = OEE nhân sự × trọng số OEE + Điểm năng lực × trọng số năng lực (tự chuẩn hóa về 100%).</p>
+      <div class="cfg" id="cfgMain"></div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Trọng số các tiêu chí năng lực (thang 1–5)</h3>
+      <p class="hint">Đổi tên hoặc trọng số tiêu chí. Trọng số 0 = bỏ qua tiêu chí.</p>
+      <div class="cfg" id="cfgComp"></div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Ngưỡng xếp loại</h3>
+      <p class="hint">Điểm tổng tối thiểu để đạt từng mức.</p>
+      <div class="cfg" id="cfgRank"></div>
+    </div>
+    <div class="row" style="margin-top:16px"><button class="btn" id="cfgReset">Khôi phục mặc định</button></div>
+  </section>
+
+  <!-- NHẬP / XUẤT -->
+  <section id="s-io">
+    <div class="grid g2">
+      <div class="card">
+        <h3>Nhập dữ liệu từ CSV / Excel</h3>
+        <p class="hint">Lưu file Excel thành CSV (UTF-8). Dòng đầu là tiêu đề cột theo mẫu bên dưới.</p>
+        <div class="row">
+          <input type="file" id="file" accept=".csv,.txt">
+          <label class="row" style="color:var(--muted)"><input type="checkbox" id="append"> Thêm vào dữ liệu hiện có</label>
+        </div>
+        <p style="margin-top:14px"><button class="btn" id="tplBtn">Tải file mẫu CSV</button></p>
+        <p class="hint">Cột bắt buộc: <code id="colList"></code></p>
+      </div>
+      <div class="card">
+        <h3>Xuất kết quả</h3>
+        <p class="hint">Xuất bảng kết quả đã tính (có OEE, điểm, xếp loại) để mở bằng Excel.</p>
+        <div class="row">
+          <button class="btn pri" id="expBtn">Xuất kết quả CSV</button>
+          <button class="btn" id="jsonBtn">Sao lưu toàn bộ (JSON)</button>
+          <label class="btn">Khôi phục JSON<input type="file" id="jsonIn" accept=".json" hidden></label>
+        </div>
+        <hr style="border:0;border-top:1px solid var(--border);margin:18px 0">
+        <h3>Dữ liệu</h3>
+        <p class="hint">Dữ liệu chỉ lưu trên trình duyệt của máy này.</p>
+        <div class="row">
+          <button class="btn" id="sampleBtn">Nạp dữ liệu mẫu</button>
+          <button class="btn danger" id="clearBtn">Xóa toàn bộ</button>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Cách tính</h3>
+      <ul class="insights">
+        <li><b>Chuyên cần (A)</b> = Ngày công thực tế ÷ Ngày công chuẩn</li>
+        <li><b>Hiệu suất (P)</b> = Sản lượng thực tế ÷ Sản lượng mục tiêu (tối đa 100% khi tính OEE; phần vượt vẫn hiển thị)</li>
+        <li><b>Chất lượng (Q)</b> = Sản phẩm đạt ÷ Sản lượng thực tế</li>
+        <li><b>OEE nhân sự</b> = A × P × Q. Mức tham chiếu: ≥ 85% đẳng cấp thế giới, 60–85% khá, &lt; 60% cần cải thiện.</li>
+        <li><b>Điểm năng lực</b> = trung bình có trọng số các tiêu chí (1–5) quy về thang 100: (điểm − 1) ÷ 4 × 100</li>
+        <li><b>Điểm tổng hợp</b> = OEE × w<sub>OEE</sub> + Năng lực × w<sub>NL</sub> → xếp loại A / B / C / D theo ngưỡng cấu hình.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="frm">
+    <div class="dlg-h" id="dlgT">Nhân viên</div>
+    <div class="dlg-b" id="dlgB"></div>
+    <div class="dlg-f">
+      <button class="btn danger" id="delBtn" value="del" type="button" style="margin-right:auto">Xóa</button>
+      <button class="btn" value="cancel" formnovalidate>Hủy</button>
+      <button class="btn pri" value="ok" id="saveBtn">Lưu</button>
+    </div>
+  </form>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = (v, d=1) => Number.isFinite(v) ? v.toLocaleString("vi-VN",{maximumFractionDigits:d,minimumFractionDigits:d}) : "–";
+const pct = (v, d=1) => Number.isFinite(v) ? fmt(v*100, d) + "%" : "–";
+const avg = a => a.length ? a.reduce((s,x)=>s+x,0)/a.length : NaN;
+
+/* ---------- Lưu trữ ---------- */
+const KEY = "hr-eval-v1";
+const store = {
+  load(){ try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } },
+  save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} }
+};
+
+const DEFAULT_CFG = {
+  wOEE: 50, wComp: 50,
+  comps: [
+    {k:"cm", name:"Chuyên môn", w:30},
+    {k:"tt", name:"Thái độ", w:20},
+    {k:"nh", name:"Làm việc nhóm", w:15},
+    {k:"ct", name:"Sáng kiến cải tiến", w:15},
+    {k:"kl", name:"Tuân thủ kỷ luật / ATLĐ", w:20},
+  ],
+  ranks: [
+    {r:"A", name:"Xuất sắc", min:85},
+    {r:"B", name:"Tốt", min:70},
+    {r:"C", name:"Đạt", min:55},
+    {r:"D", name:"Cần cải thiện", min:0},
+  ]
+};
+
+const FIELDS = [
+  {k:"id", name:"Mã NV", type:"text", req:true},
+  {k:"name", name:"Họ tên", type:"text", req:true},
+  {k:"dept", name:"Phòng ban", type:"text", req:true},
+  {k:"role", name:"Chức vụ", type:"text"},
+  {k:"stdDays", name:"Ngày công chuẩn", type:"num", grp:"OEE"},
+  {k:"actDays", name:"Ngày công thực tế", type:"num", grp:"OEE"},
+  {k:"target", name:"Sản lượng mục tiêu", type:"num", grp:"OEE"},
+  {k:"output", name:"Sản lượng thực tế", type:"num", grp:"OEE"},
+  {k:"good", name:"Sản phẩm đạt", type:"num", grp:"OEE"},
+];
+
+function sampleData(){
+  const ho = ["Nguyễn","Trần","Lê","Phạm","Hoàng","Vũ","Đặng","Bùi","Đỗ","Ngô","Dương","Lý"];
+  const dem = ["Văn","Thị","Minh","Thu","Đức","Ngọc","Quốc","Thanh","Hữu","Kim"];
+  const ten = ["An","Bình","Cường","Dung","Giang","Hà","Hải","Hùng","Lan","Long","Mai","Nam","Phương","Quân","Sơn","Tâm","Thảo","Tuấn","Vy","Yến","Khoa","Linh","Phúc","Trang"];
+  const depts = [["Sản xuất","Công nhân vận hành",6],["Sản xuất","Tổ trưởng",1],["Kiểm tra chất lượng","Nhân viên QC",4],["Bảo trì","Kỹ thuật viên",4],["Kho vận","Nhân viên kho",4],["Đóng gói","Công nhân đóng gói",5]];
+  let seed = 7; const rnd = () => (seed = (seed*16807) % 2147483647) / 2147483647;
+  const r = (a,b) => a + rnd()*(b-a);
+  const list = []; let n = 1;
+  for (const [dept, role, count] of depts) for (let i=0;i<count;i++){
+    const skill = r(0,1);
+    const std = 26, act = Math.round(Math.min(26, r(21,26.4) + skill));
+    const target = dept==="Kho vận"?1200:dept==="Bảo trì"?60:dept==="Kiểm tra chất lượng"?3000:5200;
+    const output = Math.round(target * r(0.72, 1.05) * (0.9 + skill*0.15));
+    const good = Math.round(output * Math.min(0.998, r(0.93, 0.99) + skill*0.012));
+    const c = () => Math.max(1, Math.min(5, Math.round((r(2.2,4.3) + skill*1.0)*2)/2));
+    list.push({id:"NV"+String(n).padStart(3,"0"), name:`${ho[Math.floor(rnd()*ho.length)]} ${dem[Math.floor(rnd()*dem.length)]} ${ten[(n*7)%ten.length]}`,
+      dept, role, stdDays:std, actDays:act, target, output, good, cm:c(), tt:c(), nh:c(), ct:c(), kl:c(), note:""});
+    n++;
+  }
+  return list;
+}
+
+let state = store.load() || {cfg: structuredClone(DEFAULT_CFG), emps: sampleData(), period: "11/2026"};
+if (!state.cfg) state.cfg = structuredClone(DEFAULT_CFG);
+
+/* ---------- Tính toán ---------- */
+function calc(e){
+  const cfg = state.cfg;
+  const n = k => Number(e[k]);
+  const A = n("stdDays") > 0 ? n("actDays")/n("stdDays") : NaN;
+  const Praw = n("target") > 0 ? n("output")/n("target") : NaN;
+  const P = Math.min(1, Praw);
+  const Q = n("output") > 0 ? n("good")/n("output") : NaN;
+  const oee = Math.min(1,A) * P * Math.min(1,Q);
+  let ws = 0, s = 0;
+  for (const c of cfg.comps){ const v = Number(e[c.k]); if (c.w > 0 && Number.isFinite(v) && e[c.k] !== "" ) { ws += c.w; s += c.w * v; } }
+  const compAvg = ws ? s/ws : NaN;
+  const comp = Number.isFinite(compAvg) ? (compAvg-1)/4*100 : NaN;
+  const wt = cfg.wOEE + cfg.wComp || 1;
+  let total;
+  if (Number.isFinite(oee) && Number.isFinite(comp)) total = (oee*100*cfg.wOEE + comp*cfg.wComp)/wt;
+  else total = Number.isFinite(oee) ? oee*100 : comp;
+  const rk = Number.isFinite(total) ? cfg.ranks.slice().sort((a,b)=>b.min-a.min).find(x => total >= x.min) : null;
+  return {...e, A, P, Praw, Q, oee, compAvg, comp, total, rank: rk ? rk.r : "–", rankName: rk ? rk.name : "Thiếu dữ liệu"};
+}
+const all = () => state.emps.map(calc);
+const depts = () => [...new Set(state.emps.map(e=>e.dept))].sort((a,b)=>a.localeCompare(b,"vi"));
+
+/* ---------- Biểu đồ SVG ---------- */
+const NS = "http://www.w3.org/2000/svg";
+function svg(w,h,inner){ return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" style="display:block;overflow:visible">${inner}</svg>`; }
+
+function barsDept(rows){
+  if (!rows.length) return `<div class="empty">Chưa có dữ liệu</div>`;
+  const W=640, rowH=40, L=150, R=20, H=rows.length*rowH+24, pw=W-L-R;
+  let g = "";
+  for (let t=0;t<=100;t+=25){ const x=L+pw*t/100; g += `<line x1="${x}" x2="${x}" y1="0" y2="${H-20}" stroke="var(--grid)"/><text x="${x}" y="${H-6}" text-anchor="middle">${t}</text>`; }
+  rows.forEach((r,i)=>{
+    const y=i*rowH+6;
+    g += `<text class="lab" x="${L-10}" y="${y+18}" text-anchor="end">${esc(r.dept.length>20?r.dept.slice(0,19)+"…":r.dept)}</text>`;
+    const w1 = pw*Math.max(0,r.total)/100, w2 = pw*Math.max(0,r.oee*100)/100;
+    g += `<rect x="${L}" y="${y}" width="${w1}" height="13" rx="3" fill="var(--c1)"><title>${esc(r.dept)}: điểm ${fmt(r.total)}</title></rect>`;
+    g += `<text x="${L+w1+4}" y="${y+11}" class="lab">${fmt(r.total)}</text>`;
+    g += `<rect x="${L}" y="${y+16}" width="${w2}" height="13" rx="3" fill="var(--c2)"><title>${esc(r.dept)}: OEE ${pct(r.oee)}</title></rect>`;
+    g += `<text x="${L+w2+4}" y="${y+27}">${pct(r.oee)}</text>`;
+  });
+  return svg(W,H,g);
+}
+
+function barsDist(counts){
+  const ranks = state.cfg.ranks, W=300, H=220, B=40, max=Math.max(1,...ranks.map(r=>counts[r.r]||0));
+  const col = {A:"var(--good)",B:"var(--ok)",C:"var(--warn)",D:"var(--bad)"};
+  const bw = (W-20)/ranks.length;
+  let g = `<line x1="0" x2="${W}" y1="${H-B}" y2="${H-B}" stroke="var(--border)"/>`;
+  ranks.forEach((r,i)=>{
+    const c = counts[r.r]||0, h=(H-B-24)*c/max, x=10+i*bw+bw*0.18, w=bw*0.64;
+    g += `<rect x="${x}" y="${H-B-h}" width="${w}" height="${h}" rx="4" fill="${col[r.r]||"var(--c6)"}"><title>${r.name}: ${c}</title></rect>`;
+    g += `<text class="lab" x="${x+w/2}" y="${H-B-h-6}" text-anchor="middle" style="font-weight:650;font-size:13px">${c}</text>`;
+    g += `<text class="lab" x="${x+w/2}" y="${H-B+16}" text-anchor="middle" style="font-weight:650">${r.r}</text>`;
+    g += `<text x="${x+w/2}" y="${H-B+31}" text-anchor="middle">${esc(r.name)}</text>`;
+  });
+  return svg(W,H,g);
+}
+
+function scatter(list){
+  const pts = list.filter(e=>Number.isFinite(e.oee)&&Number.isFinite(e.comp));
+  if (!pts.length) return `<div class="empty">Chưa có dữ liệu</div>`;
+  const W=520,H=340,L=40,B=34,T=10,R=12,pw=W-L-R,ph=H-T-B;
+  const x0=Math.max(0,Math.floor(Math.min(...pts.map(p=>p.oee*100))/10)*10-10), x1=100;
+  const X=v=>L+(v-x0)/(x1-x0)*pw, Y=v=>T+ph-(v/100)*ph;
+  const ds = depts(), colors=["var(--c1)","var(--c2)","var(--c3)","var(--c4)","var(--c5)","var(--c6)"];
+  const mx = 60, my = 50; // đường chia ô
+  let g = "";
+  for (let t=x0;t<=100;t+=10){ g+=`<line x1="${X(t)}" x2="${X(t)}" y1="${T}" y2="${T+ph}" stroke="var(--grid)"/><text x="${X(t)}" y="${H-B+14}" text-anchor="middle">${t}%</text>`; }
+  for (let t=0;t<=100;t+=25){ g+=`<line x1="${L}" x2="${L+pw}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--grid)"/><text x="${L-6}" y="${Y(t)+4}" text-anchor="end">${t}</text>`; }
+  if (mx>x0) g+=`<line x1="${X(mx)}" x2="${X(mx)}" y1="${T}" y2="${T+ph}" stroke="var(--muted)" stroke-dasharray="4 4"/>`;
+  g+=`<line x1="${L}" x2="${L+pw}" y1="${Y(my)}" y2="${Y(my)}" stroke="var(--muted)" stroke-dasharray="4 4"/>`;
+  g+=`<text x="${L+pw-4}" y="${T+14}" text-anchor="end" class="lab" style="font-weight:600">Ngôi sao</text>`;
+  g+=`<text x="${L+6}" y="${T+14}" class="lab" style="font-weight:600">Tiềm năng – cần tối ưu hiệu quả</text>`;
+  g+=`<text x="${L+pw-4}" y="${T+ph-6}" text-anchor="end" class="lab" style="font-weight:600">Làm tốt – cần phát triển năng lực</text>`;
+  g+=`<text x="${L+6}" y="${T+ph-6}" class="lab" style="font-weight:600">Cần kèm cặp</text>`;
+  g+=`<text x="${L+pw/2}" y="${H-2}" text-anchor="middle">OEE nhân sự →</text>`;
+  for (const p of pts){
+    const c = colors[ds.indexOf(p.dept)%colors.length];
+    g+=`<circle data-id="${esc(p.id)}" cx="${X(Math.max(x0,p.oee*100))}" cy="${Y(p.comp)}" r="6" fill="${c}" fill-opacity=".8" stroke="var(--surface)" stroke-width="1.5" style="cursor:pointer"><title>${esc(p.name)} (${esc(p.dept)})\nOEE ${pct(p.oee)} · Năng lực ${fmt(p.comp)}</title></circle>`;
+  }
+  const leg = `<div class="legend">${ds.map((d,i)=>`<span style="--sw:${colors[i%colors.length]}">${esc(d)}</span>`).join("")}</div>`;
+  return svg(W,H,g) + leg;
+}
+
+function radar(labels, series){
+  const W=520,H=300,cx=W/2,cy=H/2+4,R=105,n=labels.length;
+  if (n<3) return `<div class="empty">Cần ít nhất 3 tiêu chí để vẽ biểu đồ radar</div>`;
+  const pt=(i,v)=>{const a=-Math.PI/2+i*2*Math.PI/n;return [cx+Math.cos(a)*R*v/5, cy+Math.sin(a)*R*v/5];};
+  let g="";
+  for (let l=1;l<=5;l++){ g+=`<polygon points="${labels.map((_,i)=>pt(i,l).join(",")).join(" ")}" fill="none" stroke="var(--grid)"/>`; }
+  labels.forEach((lb,i)=>{const [x,y]=pt(i,5);const [tx,ty]=pt(i,5.9);g+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--grid)"/><text class="lab" x="${tx}" y="${ty+4}" text-anchor="${Math.abs(tx-cx)<5?"middle":tx>cx?"start":"end"}">${esc(lb)}</text>`;});
+  for (const s of series){
+    g+=`<polygon points="${s.vals.map((v,i)=>pt(i,Number.isFinite(v)?v:0).join(",")).join(" ")}" fill="${s.color}" fill-opacity="${s.fill}" stroke="${s.color}" stroke-width="2" ${s.dash?'stroke-dasharray="5 4"':""}/>`;
+    s.vals.forEach((v,i)=>{ if(!s.dash){const [x,y]=pt(i,v||0); g+=`<circle cx="${x}" cy="${y}" r="3.5" fill="${s.color}"><title>${esc(labels[i])}: ${fmt(v)}</title></circle>`;} });
+  }
+  return `<div style="max-width:520px;margin:0 auto">${svg(W,H,g)}</div>`;
+}
+
+/* ---------- Giao diện ---------- */
+const badge = e => `<span class="badge b-${esc(e.rank)}">${esc(e.rank)}</span>`;
+let curDept = "", sortK = "total", sortDir = -1, curId = null;
+
+function deptOptions(sel, allLabel="Tất cả phòng ban"){
+  const v = sel.value;
+  sel.innerHTML = `<option value="">${allLabel}</option>` + depts().map(d=>`<option>${esc(d)}</option>`).join("");
+  if ([...sel.options].some(o=>o.value===v)) sel.value = v;
+}
+
+function renderDash(){
+  deptOptions($("#fDept"));
+  const list = all().filter(e => !curDept || e.dept===curDept);
+  const ok = list.filter(e=>Number.isFinite(e.total));
+  const k = (lbl,val,note) => `<div class="card kpi"><div class="lbl">${lbl}</div><div class="val">${val}</div><div class="note">${note}</div></div>`;
+  const oeeAvg = avg(ok.map(e=>e.oee).filter(Number.isFinite));
+  const cnt = {}; ok.forEach(e=>cnt[e.rank]=(cnt[e.rank]||0)+1);
+  const top = state.cfg.ranks[0];
+  $("#kpis").innerHTML =
+    k("Số nhân viên", list.length, `${depts().length} phòng ban`) +
+    k("OEE nhân sự TB", pct(oeeAvg), oeeAvg>=.85?"Đẳng cấp thế giới (≥85%)":oeeAvg>=.6?"Mức khá (60–85%)":"Cần cải thiện (<60%)") +
+    k("Điểm tổng hợp TB", fmt(avg(ok.map(e=>e.total))), `Năng lực TB ${fmt(avg(ok.map(e=>e.comp).filter(Number.isFinite)))} / 100`) +
+    k(`Tỷ lệ loại ${top.r} (${top.name})`, pct(ok.length?(cnt[top.r]||0)/ok.length:NaN,0), `${cnt[top.r]||0} / ${ok.length} nhân viên`);
+
+  const byDept = depts().filter(d=>!curDept||d===curDept).map(d=>{
+    const es = ok.filter(e=>e.dept===d);
+    return {dept:d, n:es.length, total:avg(es.map(e=>e.total)), oee:avg(es.map(e=>e.oee).filter(Number.isFinite)),
+      A:avg(es.map(e=>e.A).filter(Number.isFinite)), P:avg(es.map(e=>e.P).filter(Number.isFinite)), Q:avg(es.map(e=>e.Q).filter(Number.isFinite))};
+  }).filter(r=>r.n).sort((a,b)=>b.total-a.total);
+  $("#chDept").innerHTML = barsDept(byDept);
+  $("#chDist").innerHTML = barsDist(cnt);
+  $("#chScatter").innerHTML = scatter(ok);
+  $("#chScatter").querySelectorAll("circle[data-id]").forEach(c=>c.onclick=()=>openDetail(c.dataset.id));
+
+  const sorted = ok.slice().sort((a,b)=>b.total-a.total);
+  const mini = arr => arr.length ? `<div class="tbl-wrap"><table><tbody>${arr.map(e=>`<tr class="click" data-id="${esc(e.id)}"><td>${esc(e.name)}<div style="color:var(--muted);font-size:12px">${esc(e.dept)}</div></td><td class="n">${fmt(e.total)}</td><td>${badge(e)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">Chưa có dữ liệu</div>`;
+  $("#top5").innerHTML = mini(sorted.slice(0,5));
+  $("#bot5").innerHTML = mini(sorted.slice(-5).reverse());
+  document.querySelectorAll("#top5 tr, #bot5 tr").forEach(r=>r.onclick=()=>openDetail(r.dataset.id));
+
+  // Nhận định
+  const ins = [];
+  const nameAPQ = {A:"Chuyên cần",P:"Hiệu suất",Q:"Chất lượng"};
+  for (const d of byDept){
+    const low = ["A","P","Q"].filter(x=>Number.isFinite(d[x])).sort((a,b)=>d[a]-d[b])[0];
+    if (low && d[low] < .95) ins.push(`<b>${esc(d.dept)}</b>: OEE ${pct(d.oee)}, điểm nghẽn là <b>${nameAPQ[low]}</b> (${pct(d[low])}).`);
+  }
+  const lowA = ok.filter(e=>e.A<.9); if (lowA.length) ins.push(`${lowA.length} nhân viên có chuyên cần dưới 90% – rà soát nguyên nhân nghỉ việc, sắp xếp ca.`);
+  const lowQ = ok.filter(e=>e.Q<.95); if (lowQ.length) ins.push(`${lowQ.length} nhân viên có tỷ lệ đạt chất lượng dưới 95% – đề xuất đào tạo lại quy trình / kiểm tra thao tác.`);
+  const over = ok.filter(e=>e.Praw>1.05); if (over.length) ins.push(`${over.length} nhân viên vượt mục tiêu sản lượng trên 5% – cân nhắc khen thưởng hoặc điều chỉnh định mức.`);
+  const comps = state.cfg.comps.filter(c=>c.w>0).map(c=>({c, v:avg(ok.map(e=>Number(e[c.k])).filter(Number.isFinite))})).filter(x=>Number.isFinite(x.v)).sort((a,b)=>a.v-b.v);
+  if (comps.length) ins.push(`Tiêu chí năng lực yếu nhất toàn đơn vị: <b>${esc(comps[0].c.name)}</b> (TB ${fmt(comps[0].v)}/5) – ưu tiên trong kế hoạch đào tạo.`);
+  const coach = ok.filter(e=>e.oee<.6 && e.comp<50); if (coach.length) ins.push(`${coach.length} nhân viên ở ô "Cần kèm cặp": ${coach.slice(0,4).map(e=>esc(e.name)).join(", ")}${coach.length>4?"…":""}.`);
+  $("#insights").innerHTML = ins.length ? ins.map(x=>`<li>${x}</li>`).join("") : `<li>Chưa có nhận định – thêm dữ liệu nhân viên.</li>`;
+}
+
+const COLS = () => [
+  {k:"id",n:"Mã NV"},{k:"name",n:"Họ tên"},{k:"dept",n:"Phòng ban"},{k:"role",n:"Chức vụ"},
+  {k:"A",n:"Chuyên cần",num:1,p:1},{k:"Praw",n:"Hiệu suất",num:1,p:1},{k:"Q",n:"Chất lượng",num:1,p:1},
+  {k:"oee",n:"OEE NS",num:1,p:1,bar:1},{k:"comp",n:"Năng lực",num:1},{k:"total",n:"Điểm tổng",num:1},{k:"rank",n:"Xếp loại"}
+];
+function renderEmp(){
+  deptOptions($("#fDept2"));
+  const fr = $("#fRank"); if (fr.options.length===1) fr.innerHTML += state.cfg.ranks.map(r=>`<option value="${r.r}">${r.r} – ${esc(r.name)}</option>`).join("");
+  const q = $("#q").value.trim().toLowerCase(), d=$("#fDept2").value, rk=fr.value;
+  const list = all().filter(e => (!d||e.dept===d) && (!rk||e.rank===rk) && (!q || [e.id,e.name,e.role,e.dept].join(" ").toLowerCase().includes(q)));
+  list.sort((a,b)=>{const x=a[sortK],y=b[sortK]; if(typeof x==="number"||typeof y==="number") return ((Number.isFinite(x)?x:-1e9)-(Number.isFinite(y)?y:-1e9))*sortDir; return String(x).localeCompare(String(y),"vi")*sortDir;});
+  const cols = COLS();
+  $("#empTbl thead").innerHTML = `<tr>${cols.map(c=>`<th class="${c.num?"n":""}" data-k="${c.k}">${c.n}${sortK===c.k?(sortDir>0?" ▲":" ▼"):""}</th>`).join("")}</tr>`;
+  $("#empTbl tbody").innerHTML = list.length ? list.map(e=>`<tr class="click" data-id="${esc(e.id)}">${cols.map(c=>{
+    if (c.k==="rank") return `<td>${badge(e)}</td>`;
+    if (c.p) return `<td class="n">${pct(e[c.k])}${c.bar?`<span class="bar"><i style="width:${Math.max(0,Math.min(100,e[c.k]*100))}%"></i></span>`:""}</td>`;
+    if (c.num) return `<td class="n">${fmt(e[c.k])}</td>`;
+    return `<td>${esc(e[c.k])}</td>`;}).join("")}</tr>`).join("") : `<tr><td colspan="${cols.length}" class="empty">Không có nhân viên phù hợp</td></tr>`;
+  document.querySelectorAll("#empTbl th").forEach(th=>th.onclick=()=>{const k=th.dataset.k; if(sortK===k) sortDir*=-1; else {sortK=k; sortDir=COLS().find(c=>c.k===k).num?-1:1;} renderEmp();});
+  document.querySelectorAll("#empTbl tbody tr[data-id]").forEach(tr=>tr.onclick=()=>openDetail(tr.dataset.id));
+}
+
+function suggestions(e, peers){
+  const s = [];
+  if (e.A < .92) s.push(`Chuyên cần ${pct(e.A)} – trao đổi nguyên nhân vắng mặt, xem xét hỗ trợ hoặc nhắc nhở theo nội quy.`);
+  if (e.Praw < .85) s.push(`Hiệu suất ${pct(e.Praw)} so với mục tiêu – kèm cặp thao tác, kiểm tra định mức và điều kiện máy móc/công cụ.`);
+  else if (e.Praw > 1.05) s.push(`Vượt mục tiêu sản lượng (${pct(e.Praw)}) – ghi nhận, đề xuất khen thưởng; có thể làm người hướng dẫn.`);
+  if (e.Q < .95) s.push(`Tỷ lệ đạt chất lượng ${pct(e.Q)} – đào tạo lại tiêu chuẩn chất lượng, áp dụng kiểm tra chéo.`);
+  for (const c of state.cfg.comps) if (c.w>0 && Number(e[c.k]) <= 2.5) s.push(`Năng lực "${c.name}" thấp (${fmt(Number(e[c.k]))}/5) – đưa vào kế hoạch phát triển cá nhân (IDP).`);
+  const deptAvg = avg(peers.map(p=>p.total).filter(Number.isFinite));
+  if (Number.isFinite(e.total) && e.total >= deptAvg + 10) s.push(`Cao hơn trung bình phòng ban ${fmt(e.total-deptAvg)} điểm – ứng viên quy hoạch / giao thêm trách nhiệm.`);
+  if (!s.length) s.push("Duy trì phong độ. Không có điểm yếu đáng kể trong kỳ này.");
+  return s;
+}
+
+function renderDetail(){
+  const list = all();
+  const pick = $("#pick");
+  pick.innerHTML = list.map(e=>`<option value="${esc(e.id)}">${esc(e.id)} – ${esc(e.name)} (${esc(e.dept)})</option>`).join("");
+  if (!list.length){ $("#detail").innerHTML = `<div class="card empty">Chưa có nhân viên.</div>`; return; }
+  if (!list.some(e=>e.id===curId)) curId = list[0].id;
+  pick.value = curId;
+  const e = list.find(x=>x.id===curId);
+  const peers = list.filter(x=>x.dept===e.dept);
+  const rankAll = list.filter(x=>Number.isFinite(x.total)).sort((a,b)=>b.total-a.total).findIndex(x=>x.id===e.id)+1;
+  const rankDept = peers.filter(x=>Number.isFinite(x.total)).sort((a,b)=>b.total-a.total).findIndex(x=>x.id===e.id)+1;
+  const comps = state.cfg.comps.filter(c=>c.w>0);
+  const r = radar(comps.map(c=>c.name), [
+    {vals: comps.map(c=>avg(peers.map(p=>Number(p[c.k])).filter(Number.isFinite))), color:"var(--c6)", fill:.08, dash:1},
+    {vals: comps.map(c=>Number(e[c.k])), color:"var(--c1)", fill:.2},
+  ]);
+  $("#detail").innerHTML = `
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div><h3 style="font-size:20px">${esc(e.name)} ${badge(e)}</h3>
+        <div style="color:var(--muted)">${esc(e.id)} · ${esc(e.role||"")} · ${esc(e.dept)} · Kỳ ${esc(state.period||"")}</div></div>
+      <div style="text-align:right"><div style="font-size:32px;font-weight:700">${fmt(e.total)}</div>
+        <div style="color:var(--muted);font-size:12.5px">${esc(e.rankName)} · Hạng ${rankDept||"–"}/${peers.length} phòng · ${rankAll||"–"}/${list.length} toàn bộ</div></div>
+    </div>
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card">
+      <h3>OEE nhân sự</h3>
+      <p class="hint">Ngày công ${fmt(+e.actDays,0)}/${fmt(+e.stdDays,0)} · Sản lượng ${fmt(+e.output,0)}/${fmt(+e.target,0)} · Đạt ${fmt(+e.good,0)}</p>
+      <div class="apq">
+        <div><small>Chuyên cần</small><b>${pct(e.A)}</b></div>
+        <div><small>Hiệu suất</small><b>${pct(e.Praw)}</b></div>
+        <div><small>Chất lượng</small><b>${pct(e.Q)}</b></div>
+        <div style="background:var(--accent-soft)"><small>OEE</small><b>${pct(e.oee)}</b></div>
+      </div>
+      <h3 style="margin-top:18px">So sánh với phòng ban</h3>
+      <div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>Chỉ số</th><th class="n">Cá nhân</th><th class="n">TB phòng</th><th class="n">Chênh lệch</th></tr></thead><tbody>
+      ${[["Chuyên cần","A",1],["Hiệu suất","Praw",1],["Chất lượng","Q",1],["OEE","oee",1],["Năng lực","comp",0],["Điểm tổng","total",0]].map(([n,k,p])=>{
+        const me=e[k], av=avg(peers.map(x=>x[k]).filter(Number.isFinite)), d=me-av;
+        const f=v=>p?pct(v):fmt(v); const df = p?fmt(d*100)+" đ.%":fmt(d);
+        return `<tr><td>${n}</td><td class="n">${f(me)}</td><td class="n">${f(av)}</td><td class="n" style="color:${d>=0?"var(--good)":"var(--bad)"}">${d>=0?"+":""}${df}</td></tr>`;}).join("")}
+      </tbody></table></div>
+    </div>
+    <div class="card">
+      <h3>Hồ sơ năng lực</h3>
+      <p class="hint">Điểm năng lực ${fmt(e.comp)}/100 (TB ${fmt(e.compAvg,2)}/5)</p>
+      ${r}
+      <div class="legend"><span style="--sw:var(--c1)">${esc(e.name)}</span><span style="--sw:var(--c6)">TB ${esc(e.dept)}</span></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>Đề xuất phát triển</h3>
+    <ul class="insights">${suggestions(e,peers).map(s=>`<li>${esc(s)}</li>`).join("")}</ul>
+    ${e.note?`<p><b>Ghi chú:</b> ${esc(e.note)}</p>`:""}
+  </div>`;
+}
+
+function renderCfg(){
+  const c = state.cfg;
+  const num = (id,lbl,val,extra="") => `<label class="f">${lbl}<input type="number" min="0" step="1" data-c="${id}" value="${val}" ${extra}></label>`;
+  $("#cfgMain").innerHTML = num("wOEE","Trọng số OEE nhân sự (%)",c.wOEE) + num("wComp","Trọng số năng lực (%)",c.wComp);
+  $("#cfgComp").innerHTML = c.comps.map((x,i)=>`<div class="card" style="padding:10px"><label class="f">Tên tiêu chí ${i+1}<input data-cn="${i}" value="${esc(x.name)}"></label><label class="f" style="margin-top:6px">Trọng số<input type="number" min="0" data-cw="${i}" value="${x.w}"></label></div>`).join("");
+  $("#cfgRank").innerHTML = c.ranks.map((x,i)=>`<div class="card" style="padding:10px"><label class="f">Tên loại ${x.r}<input data-rn="${i}" value="${esc(x.name)}"></label><label class="f" style="margin-top:6px">Điểm tối thiểu<input type="number" min="0" max="100" data-rm="${i}" value="${x.min}" ${i===c.ranks.length-1?"disabled":""}></label></div>`).join("");
+  document.querySelectorAll("#s-cfg input").forEach(inp=>inp.onchange=()=>{
+    const d = inp.dataset, v = Number(inp.value);
+    if (d.c) c[d.c] = Math.max(0,v||0);
+    if (d.cn) c.comps[d.cn].name = inp.value.trim() || c.comps[d.cn].name;
+    if (d.cw) c.comps[d.cw].w = Math.max(0,v||0);
+    if (d.rn) c.ranks[d.rn].name = inp.value.trim() || c.ranks[d.rn].name;
+    if (d.rm) c.ranks[d.rm].min = Math.max(0,Math.min(100,v||0));
+    store.save(); toast("Đã lưu cấu hình");
+  });
+}
+
+const renders = {dash:renderDash, emp:renderEmp, detail:renderDetail, cfg:renderCfg, io:renderIO};
+let curTab = "dash";
+function show(t){
+  curTab = t;
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
+  document.querySelectorAll("main section").forEach(s=>s.classList.toggle("on",s.id==="s-"+t));
+  renders[t]();
+  window.scrollTo({top:0});
+}
+function openDetail(id){ curId = id; show("detail"); }
+function refresh(){ store.save(); renders[curTab](); }
+
+/* ---------- Form nhân viên ---------- */
+let editing = null;
+function openForm(id){
+  editing = id ? state.emps.find(e=>e.id===id) : null;
+  const e = editing || {stdDays:26, actDays:26};
+  $("#dlgT").textContent = editing ? `Sửa: ${editing.name}` : "Thêm nhân viên";
+  $("#delBtn").style.display = editing ? "" : "none";
+  const inp = f => `<label class="f">${f.name}${f.req?" *":""}<input name="${f.k}" ${f.type==="num"?'type="number" min="0" step="any"':""} ${f.req?"required":""} value="${esc(e[f.k]??"")}" ${f.list?`list="${f.list}"`:""}></label>`;
+  $("#dlgB").innerHTML =
+    `<h4>Thông tin chung</h4>` + FIELDS.filter(f=>!f.grp).map(f=>inp(f.k==="dept"?{...f,list:"deptList"}:f)).join("") +
+    `<datalist id="deptList">${depts().map(d=>`<option value="${esc(d)}">`).join("")}</datalist>` +
+    `<h4>Số liệu OEE trong kỳ</h4>` + FIELDS.filter(f=>f.grp).map(inp).join("") +
+    `<h4>Đánh giá năng lực (1–5)</h4>` + state.cfg.comps.map(c=>`<label class="f">${esc(c.name)}<input name="${c.k}" type="number" min="1" max="5" step="0.5" value="${esc(e[c.k]??"")}"></label>`).join("") +
+    `<label class="f" style="grid-column:1/-1">Ghi chú / nhận xét của quản lý<input name="note" value="${esc(e.note??"")}"></label>`;
+  $("#dlg").showModal();
+}
+$("#frm").addEventListener("submit", ev=>{
+  if (ev.submitter?.value !== "ok") return;
+  const data = Object.fromEntries(new FormData($("#frm")));
+  data.id = data.id.trim();
+  for (const f of FIELDS) if (f.type==="num") data[f.k] = data[f.k]===""?"":Number(data[f.k]);
+  for (const c of state.cfg.comps) data[c.k] = data[c.k]===""?"":Number(data[c.k]);
+  const dup = state.emps.find(e=>e.id===data.id && e!==editing);
+  if (dup){ ev.preventDefault(); toast("Mã NV đã tồn tại"); return; }
+  if (editing) Object.assign(editing, data); else state.emps.push(data);
+  curId = data.id; refresh(); toast("Đã lưu");
+});
+$("#delBtn").onclick = ()=>{ if (editing && confirm(`Xóa nhân viên ${editing.name}?`)){ state.emps = state.emps.filter(e=>e!==editing); $("#dlg").close(); refresh(); toast("Đã xóa"); } };
+$("#addBtn").onclick = ()=>openForm();
+$("#editBtn").onclick = ()=>curId && openForm(curId);
+
+/* ---------- Nhập / xuất ---------- */
+const csvCols = () => [...FIELDS.map(f=>[f.k,f.name]), ...state.cfg.comps.map(c=>[c.k,c.name]), ["note","Ghi chú"]];
+function renderIO(){ $("#colList").textContent = csvCols().map(c=>c[1]).join(", "); }
+const csvCell = v => { const s = String(v ?? ""); return /[",\n;]/.test(s) ? `"${s.replace(/"/g,'""')}"` : s; };
+function download(name, text, type="text/csv;charset=utf-8"){
+  const blob = new Blob([type.startsWith("text/csv")?"﻿"+text:text], {type});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+}
+function parseCSV(text){
+  text = text.replace(/^﻿/,"");
+  const first = text.split(/\r?\n/)[0]; const sep = (first.match(/;/g)||[]).length > (first.match(/,/g)||[]).length ? ";" : (first.includes("\t")?"\t":",");
+  const rows=[]; let row=[], cell="", q=false;
+  for (let i=0;i<text.length;i++){
+    const ch=text[i];
+    if (q){ if (ch==='"'){ if (text[i+1]==='"'){cell+='"';i++;} else q=false; } else cell+=ch; }
+    else if (ch==='"') q=true;
+    else if (ch===sep){ row.push(cell); cell=""; }
+    else if (ch==="\n"||ch==="\r"){ if (ch==="\r"&&text[i+1]==="\n") i++; row.push(cell); rows.push(row); row=[]; cell=""; }
+    else cell+=ch;
+  }
+  if (cell||row.length){ row.push(cell); rows.push(row); }
+  return rows.filter(r=>r.some(c=>c.trim()));
+}
+const norm = s => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/đ/g,"d").replace(/[^a-z0-9]/g,"");
+$("#file").onchange = async ev=>{
+  const f = ev.target.files[0]; if (!f) return;
+  const rows = parseCSV(await f.text());
+  if (rows.length < 2){ toast("File không có dữ liệu"); return; }
+  const cols = csvCols(); const head = rows[0].map(norm);
+  const idx = cols.map(([k,n]) => { const i = head.findIndex(h => h===norm(n) || h===norm(k)); return [k,i]; });
+  const miss = idx.filter(([k,i])=>i<0 && ["id","name","dept"].includes(k));
+  if (miss.length){ toast("Thiếu cột: " + miss.map(([k])=>cols.find(c=>c[0]===k)[1]).join(", ")); return; }
+  const numKeys = new Set([...FIELDS.filter(f=>f.type==="num").map(f=>f.k), ...state.cfg.comps.map(c=>c.k)]);
+  const parsed = rows.slice(1).map(r => { const o={}; for (const [k,i] of idx){ let v = i>=0 ? (r[i]??"").trim() : ""; if (numKeys.has(k) && v!=="") v = Number(v.replace(/\s/g,"").replace(/\.(?=\d{3}(\D|$))/g,"").replace(",",".")); o[k]=v; } return o; }).filter(o=>o.id);
+  if ($("#append").checked){ const map = new Map(state.emps.map(e=>[e.id,e])); parsed.forEach(p=>map.set(p.id,{...map.get(p.id),...p})); state.emps=[...map.values()]; }
+  else state.emps = parsed;
+  ev.target.value = ""; refresh(); toast(`Đã nhập ${parsed.length} nhân viên`);
+};
+$("#tplBtn").onclick = ()=>{
+  const cols = csvCols();
+  const ex = state.emps.slice(0,3);
+  download("mau_danh_gia_nhan_su.csv", [cols.map(c=>c[1]).join(","), ...ex.map(e=>cols.map(([k])=>csvCell(e[k])).join(","))].join("\n"));
+};
+$("#expBtn").onclick = ()=>{
+  const cols = [...csvCols(), ["A","Chuyên cần (%)"],["Praw","Hiệu suất (%)"],["Q","Chất lượng (%)"],["oee","OEE nhân sự (%)"],["comp","Điểm năng lực"],["total","Điểm tổng hợp"],["rank","Xếp loại"],["rankName","Mức"]];
+  const pctK = new Set(["A","Praw","Q","oee"]);
+  const list = all().sort((a,b)=>(b.total||0)-(a.total||0));
+  const lines = [cols.map(c=>c[1]).join(","), ...list.map(e=>cols.map(([k])=>{ let v=e[k]; if (typeof v==="number"&&["A","Praw","Q","oee","comp","total"].includes(k)) v = Number.isFinite(v)?(pctK.has(k)?v*100:v).toFixed(1):""; return csvCell(v); }).join(","))];
+  download(`ket_qua_danh_gia_${(state.period||"").replace(/\W+/g,"-")}.csv`, lines.join("\n"));
+};
+$("#jsonBtn").onclick = ()=>download("sao_luu_danh_gia_nhan_su.json", JSON.stringify(state,null,1), "application/json");
+$("#jsonIn").onchange = async ev=>{ try { const s = JSON.parse(await ev.target.files[0].text()); if (!Array.isArray(s.emps)) throw 0; state = {cfg: s.cfg||structuredClone(DEFAULT_CFG), emps:s.emps, period:s.period||""}; $("#period").value=state.period; refresh(); toast("Đã khôi phục"); } catch { toast("File JSON không hợp lệ"); } ev.target.value=""; };
+$("#sampleBtn").onclick = ()=>{ if (confirm("Thay dữ liệu hiện tại bằng dữ liệu mẫu?")){ state.emps = sampleData(); refresh(); toast("Đã nạp dữ liệu mẫu"); } };
+$("#clearBtn").onclick = ()=>{ if (confirm("Xóa toàn bộ nhân viên?")){ state.emps = []; refresh(); toast("Đã xóa dữ liệu"); } };
+$("#cfgReset").onclick = ()=>{ if (confirm("Khôi phục cấu hình mặc định?")){ state.cfg = structuredClone(DEFAULT_CFG); $("#fRank").innerHTML='<option value="">Mọi xếp loại</option>'; refresh(); toast("Đã khôi phục"); } };
+
+/* ---------- Khác ---------- */
+let tt; function toast(m){ const t=$("#toast"); t.textContent=m; t.classList.add("on"); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove("on"),2200); }
+$("#tabs").onclick = ev => { const b = ev.target.closest("button"); if (b) show(b.dataset.t); };
+$("#fDept").onchange = ev => { curDept = ev.target.value; renderDash(); };
+["#q","#fDept2","#fRank"].forEach(s=>$(s).addEventListener("input", renderEmp));
+$("#pick").onchange = ev => { curId = ev.target.value; renderDetail(); };
+$("#period").value = state.period || "";
+$("#period").onchange = ev => { state.period = ev.target.value.trim(); store.save(); };
+$("#themeBtn").onclick = ()=>{
+  const r=document.documentElement, dark = r.dataset.theme ? r.dataset.theme==="dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  r.dataset.theme = dark ? "light" : "dark"; try{localStorage.setItem(KEY+"-theme", r.dataset.theme);}catch{}
+};
+try { const th = localStorage.getItem(KEY+"-theme"); if (th) document.documentElement.dataset.theme = th; } catch {}
+show("dash");
+})();
+</script>
+</body>
+</html>
