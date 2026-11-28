@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>body{margin:0}[hidden]{display:none!important}</style>
+<title>Nhắc Nhở An Toàn Xưởng</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: hazard-stripe header band, tab bar, one working column (max 980px). Signs follow ISO 7010 colour roles. */
+:root{
+  --bg:#f3f2ee; --surface:#ffffff; --fg:#17181a; --muted:#5d6066; --line:#dcdad3;
+  --hazard:#f5c400; --ink:#141414;
+  --prohibit:#c8102e; --mandatory:#0a5aa8; --warning:#f5c400; --safe:#00845a;
+  --ok:#00845a; --bad:#c8102e; --chip:#ecebe5;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141517; --surface:#1d1f22; --fg:#efeee9; --muted:#a3a6ab; --line:#33363b;
+  --chip:#26292d; --ok:#2fbf87; --bad:#ff5a6e; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#141517; --surface:#1d1f22; --fg:#efeee9; --muted:#a3a6ab; --line:#33363b;
+  --chip:#26292d; --ok:#2fbf87; --bad:#ff5a6e; color-scheme:dark;}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.55}
+.wrap{max-width:980px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.05;margin:0;letter-spacing:.01em}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--mandatory);outline-offset:2px}
+
+/* Header */
+.top{background:var(--hazard);color:var(--ink);margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px)}
+.stripe{height:14px;background:repeating-linear-gradient(-45deg,var(--ink) 0 14px,var(--hazard) 14px 28px)}
+.top .wrap{padding-block:22px 18px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
+.top h1{font-size:clamp(2.2rem,6vw,3.6rem);font-weight:800;text-transform:uppercase}
+.top p{margin:4px 0 0;font-weight:500;max-width:46ch}
+.streak{display:flex;gap:10px;align-items:center;background:var(--ink);color:var(--hazard);padding:8px 14px;border-radius:4px;font-family:var(--display);font-weight:700;font-size:1.1rem;text-transform:uppercase;letter-spacing:.04em}
+.streak b{font-size:2rem;line-height:1;font-variant-numeric:tabular-nums}
+
+/* Tabs */
+nav.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--ink);}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--ink)}
+nav.tabs .wrap{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav.tabs a{color:#d9d9d4;text-decoration:none;font-family:var(--display);font-weight:700;font-size:1.15rem;text-transform:uppercase;letter-spacing:.05em;padding:12px 14px;white-space:nowrap;border-bottom:4px solid transparent}
+nav.tabs a[aria-current="page"]{color:var(--hazard);border-bottom-color:var(--hazard)}
+
+main{padding-block:28px 64px}
+section.view{display:grid;gap:28px}
+.eyebrow{font-family:var(--display);font-weight:700;text-transform:uppercase;letter-spacing:.12em;font-size:.9rem;color:var(--muted)}
+.lead{color:var(--muted);max-width:65ch;margin:6px 0 0}
+
+/* Rule of the day */
+.today{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:28px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:28px}
+.today .sign{width:100%;max-width:180px}
+.slogan{font-family:var(--display);font-weight:800;font-size:clamp(2rem,5.4vw,3.4rem);text-transform:uppercase;line-height:1;margin:6px 0 10px}
+.today h2{font-size:1.5rem;font-weight:700;color:var(--muted)}
+.why{max-width:62ch;margin:10px 0 0}
+.dodont{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px}
+.dodont h4{margin:0 0 6px;font-family:var(--display);text-transform:uppercase;letter-spacing:.06em;font-size:1.05rem}
+.dodont ul{margin:0;padding-left:1.1em}
+.dodont li{margin:2px 0}
+.do h4{color:var(--ok)} .dont h4{color:var(--bad)}
+.bignum{display:inline-flex;gap:10px;align-items:baseline;margin-top:16px;padding:8px 12px;background:var(--chip);border-radius:4px}
+.bignum b{font-family:var(--display);font-size:1.8rem;line-height:1}
+.bignum span{color:var(--muted);font-size:.92rem}
+
+/* 4-step */
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:2px solid var(--fg);border-radius:6px;overflow:hidden}
+.step{padding:16px;border-right:2px solid var(--fg);background:var(--surface);min-width:0}
+.step:last-child{border-right:0}
+.step .n{font-family:var(--display);font-weight:800;font-size:2.6rem;line-height:1}
+.step:nth-child(1) .n{color:var(--prohibit)} .step:nth-child(2) .n{color:var(--mandatory)}
+.step:nth-child(3) .n{color:#b88f00} .step:nth-child(4) .n{color:var(--safe)}
+.step p{margin:4px 0 0;font-size:.92rem;color:var(--muted)}
+
+/* Quick check + quiz */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:22px}
+.q{font-weight:600;font-size:1.08rem;margin:6px 0 14px;max-width:65ch}
+.opts{display:grid;gap:8px}
+.opt{text-align:left;background:var(--bg);color:var(--fg);border:2px solid var(--line);border-radius:5px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start}
+.opt:hover:not(:disabled){border-color:var(--fg)}
+.opt .k{font-family:var(--display);font-weight:800;min-width:1.2em}
+.opt.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--surface))}
+.opt.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--surface))}
+.opt:disabled{cursor:default}
+.explain{margin-top:14px;padding:12px 14px;border-left:5px solid var(--ok);background:var(--chip);border-radius:0 5px 5px 0}
+.explain.bad{border-left-color:var(--bad)}
+.explain .tag{font-family:var(--display);font-weight:800;text-transform:uppercase;letter-spacing:.05em}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.btn{background:var(--fg);color:var(--bg);border:0;border-radius:4px;padding:11px 18px;font-family:var(--display);font-weight:700;font-size:1.1rem;text-transform:uppercase;letter-spacing:.05em}
+.btn.ghost{background:transparent;color:var(--fg);border:2px solid var(--fg);padding:9px 16px}
+.btn.haz{background:var(--hazard);color:var(--ink)}
+.progress{height:8px;background:var(--chip);border-radius:4px;overflow:hidden;flex:1;min-width:120px}
+.progress i{display:block;height:100%;background:var(--fg);transition:width .3s}
+.meta{color:var(--muted);font-size:.9rem;font-variant-numeric:tabular-nums}
+
+/* Rules grid */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.flip{perspective:1000px;min-height:300px;background:none;border:0;padding:0;text-align:left;color:var(--fg)}
+.flip .in{position:relative;height:100%;min-height:300px;transition:transform .5s;transform-style:preserve-3d}
+.flip[aria-pressed="true"] .in{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:18px;display:flex;flex-direction:column;gap:10px;overflow:auto}
+.face.back{transform:rotateY(180deg)}
+.face .sign{width:84px}
+.face h3{font-size:1.6rem;font-weight:800;text-transform:uppercase}
+.face .t{color:var(--muted);font-size:.92rem}
+.face .hint{margin-top:auto;font-size:.8rem;color:var(--muted);font-family:var(--display);text-transform:uppercase;letter-spacing:.08em}
+.face.back p{margin:0;font-size:.93rem}
+.face.back ul{margin:0;padding-left:1.1em;font-size:.9rem}
+.mastery{display:flex;gap:3px}
+.mastery i{width:18px;height:6px;border-radius:2px;background:var(--chip)}
+.mastery i.on{background:var(--ok)}
+
+/* Toolbox talk */
+.talk-pick{display:flex;flex-wrap:wrap;gap:8px}
+.chipbtn{background:var(--chip);color:var(--fg);border:2px solid transparent;border-radius:999px;padding:6px 14px;font-weight:600;font-size:.92rem}
+.chipbtn[aria-pressed="true"]{border-color:var(--fg);background:var(--surface)}
+.script{display:grid;gap:0;margin-top:4px}
+.script .blk{display:grid;grid-template-columns:96px minmax(0,1fr);gap:16px;padding:14px 0;border-top:1px solid var(--line)}
+.script .blk:first-child{border-top:0}
+.script .tm{font-family:var(--display);font-weight:800;font-size:1.25rem;font-variant-numeric:tabular-nums}
+.script .tm span{display:block;font-size:.85rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.script p{margin:0;max-width:65ch}
+.script .say{font-style:italic}
+
+/* TV mode */
+.tv{position:fixed;inset:0;z-index:50;background:var(--ink);color:#fff;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+.tv .stripe{flex:none}
+.tv .body{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:4vw;align-items:center;padding:4vw 6vw}
+.tv .sign{width:100%;max-width:38vh}
+.tv .s{font-family:var(--display);font-weight:800;text-transform:uppercase;font-size:clamp(2.4rem,7.5vw,7rem);line-height:.95;color:var(--hazard)}
+.tv .t{font-size:clamp(1rem,2.2vw,1.8rem);margin-top:2vh;color:#e9e9e4}
+.tv .bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px max(16px,env(safe-area-inset-left,0px));font-family:var(--display);text-transform:uppercase;letter-spacing:.08em;color:#bdbdb6}
+.tv .bar button{background:transparent;color:#fff;border:2px solid #fff;border-radius:4px;padding:6px 14px;font-family:var(--display);font-weight:700;text-transform:uppercase}
+.tv .timer{height:4px;background:#333}
+.tv .timer i{display:block;height:100%;background:var(--hazard);width:0}
+
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:4px;font-weight:600;z-index:60}
+
+@media (max-width:640px){
+  .today{grid-template-columns:1fr;padding:20px}
+  .today .sign{max-width:120px}
+  .dodont{grid-template-columns:1fr}
+  .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .step:nth-child(2){border-right:0}
+  .step:nth-child(-n+2){border-bottom:2px solid var(--fg)}
+  .script .blk{grid-template-columns:1fr;gap:4px}
+  .tv .body{grid-template-columns:1fr;text-align:center;justify-items:center}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<header class="top">
+  <div class="stripe"></div>
+  <div class="wrap">
+    <div>
+      <h1>An toàn trước, sản lượng sau</h1>
+      <p>Mỗi ngày một quy tắc, một câu hỏi, năm phút giao ca. Học ít, nhớ lâu.</p>
+    </div>
+    <div class="streak" title="Số ngày liên tiếp bạn đã mở phần Hôm nay"><b id="streakN">0</b><span>ngày<br>liên tiếp</span></div>
+  </div>
+</header>
+
+<nav class="tabs" aria-label="Các phần">
+  <div class="wrap">
+    <a href="#hom-nay" data-v="hom-nay">Hôm nay</a>
+    <a href="#quy-tac" data-v="quy-tac">10 Quy tắc vàng</a>
+    <a href="#kiem-tra" data-v="kiem-tra">Kiểm tra</a>
+    <a href="#giao-ban" data-v="giao-ban">Giao ca 5 phút</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <!-- HÔM NAY -->
+  <section class="view" id="v-hom-nay">
+    <div>
+      <div class="eyebrow" id="todayDate">Quy tắc của ngày</div>
+      <article class="today" id="todayCard" style="margin-top:10px"></article>
+    </div>
+
+    <div>
+      <div class="eyebrow">Trước mỗi việc, đọc to 4 chữ</div>
+      <div class="steps" style="margin-top:10px">
+        <div class="step"><div class="n">DỪNG</div><p>Dừng tay 10 giây trước khi bắt đầu hoặc khi có gì khác thường.</p></div>
+        <div class="step"><div class="n">NHÌN</div><p>Nhìn quanh: máy, điện, hóa chất, xe nâng, người bên cạnh.</p></div>
+        <div class="step"><div class="n">NGHĨ</div><p>Điều gì có thể làm mình bị thương? Đã khóa, đã che chắn chưa?</p></div>
+        <div class="step"><div class="n">LÀM</div><p>Chỉ làm khi đã an toàn. Không chắc thì hỏi tổ trưởng.</p></div>
+      </div>
+    </div>
+
+    <div class="card" id="quick"></div>
+  </section>
+
+  <!-- QUY TẮC -->
+  <section class="view" id="v-quy-tac" hidden>
+    <div class="row">
+      <div>
+        <h2 style="font-size:2.2rem;text-transform:uppercase">10 Quy tắc vàng</h2>
+        <p class="lead">Bấm vào thẻ để lật xem lý do và việc nên làm. Thanh xanh dưới thẻ cho biết bạn đã trả lời đúng bao nhiêu lần câu hỏi của quy tắc đó.</p>
+      </div>
+      <button class="btn haz" id="tvBtn">Chiếu lên TV xưởng</button>
+    </div>
+    <div class="grid" id="rulesGrid"></div>
+    <p class="meta">Màu biển báo theo ISO 7010: <b style="color:var(--mandatory)">xanh dương</b> là bắt buộc, <b style="color:var(--prohibit)">đỏ</b> là cấm, <b style="color:#b88f00">vàng</b> là cảnh báo, <b style="color:var(--safe)">xanh lá</b> là an toàn, thoát hiểm.</p>
+  </section>
+
+  <!-- KIỂM TRA -->
+  <section class="view" id="v-kiem-tra" hidden>
+    <div>
+      <h2 style="font-size:2.2rem;text-transform:uppercase">Kiểm tra tình huống</h2>
+      <p class="lead">Mỗi lượt 5 câu. Câu bạn trả lời sai sẽ quay lại sớm hơn ở lượt sau, câu đã thuộc sẽ ít xuất hiện. Đó là cách lặp lại ngắt quãng giúp nhớ lâu.</p>
+    </div>
+    <div class="card" id="quiz"></div>
+  </section>
+
+  <!-- GIAO CA -->
+  <section class="view" id="v-giao-ban" hidden>
+    <div>
+      <h2 style="font-size:2.2rem;text-transform:uppercase">Kịch bản giao ca 5 phút</h2>
+      <p class="lead">Dành cho tổ trưởng. Chọn một quy tắc, đọc theo kịch bản trong buổi họp đầu ca. Câu chuyện là tình huống mẫu, hãy thay bằng chuyện thật ở xưởng mình nếu có.</p>
+    </div>
+    <div class="talk-pick" id="talkPick" role="group" aria-label="Chọn quy tắc"></div>
+    <div class="card">
+      <div class="row" style="margin-bottom:6px">
+        <h3 id="talkTitle" style="font-size:1.7rem;text-transform:uppercase"></h3>
+        <button class="btn ghost" id="copyTalk">Sao chép kịch bản</button>
+      </div>
+      <div class="script" id="talkScript"></div>
+    </div>
+  </section>
+</main>
+
+<div class="tv" id="tv" hidden>
+  <div class="stripe"></div>
+  <div class="body" id="tvBody"></div>
+  <div class="timer"><i id="tvTimer"></i></div>
+  <div class="bar"><span id="tvCount"></span><span><button id="tvNext">Tiếp</button> <button id="tvClose">Đóng</button></span></div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const RULES = [
+ {id:'loto',sign:'mandatory',g:'LOTO',title:'Khóa & treo thẻ',slogan:'Chưa khóa, chưa sờ',
+  why:'Phần lớn tai nạn kẹp, cuốn tay xảy ra khi máy bất ngờ chạy lại lúc đang vệ sinh, chỉnh khuôn hoặc gỡ kẹt. Tắt máy bằng nút là chưa đủ; người khác có thể bật lại.',
+  do:['Cắt nguồn điện, khí nén, thủy lực','Gắn khóa và thẻ tên của chính mình','Thử bấm khởi động để xác nhận máy đã chết'],
+  dont:['Nhờ người khác khóa giùm','Chỉ bấm dừng khẩn rồi thò tay vào'],
+  num:['1 người · 1 khóa · 1 chìa','Mỗi người làm trong máy giữ chìa khóa của riêng mình'],
+  story:'Ca đêm, một bạn vận hành thấy kẹt phôi ở băng tải. Bạn bấm dừng rồi thò tay gỡ. Người ở đầu chuyền không biết, bấm chạy lại. May mà bạn rút tay kịp, chỉ bị trầy.',
+  ask:'Ở chuyền mình, máy nào hay bị kẹt nhất? Hộp khóa LOTO đặt ở đâu?'},
+ {id:'ppe',sign:'mandatory',g:'PPE',title:'Đủ đồ bảo hộ',slogan:'Thiếu một món, chưa vào xưởng',
+  why:'Đồ bảo hộ là lớp bảo vệ cuối cùng. Mắt không mọc lại, ngón chân bị dập không lành như cũ. Đồ bảo hộ chỉ có tác dụng khi mặc đúng và mặc suốt ca.',
+  do:['Mũ, kính, giày mũi thép, găng phù hợp công việc','Nút tai ở khu trên 85 dB','Báo đổi ngay khi đồ hỏng'],
+  dont:['Đeo găng tay vải khi đứng máy khoan, máy tiện (dễ bị cuốn)','Đẩy kính lên trán khi đang làm'],
+  num:['85 dB','Từ mức ồn này trở lên phải đeo nút tai'],
+  story:'Một bạn mài ba-via, thấy kính mờ nên đẩy lên trán "chỉ một chút". Một mảnh kim loại văng vào mắt, phải nghỉ hai tuần.',
+  ask:'Khu nào của mình bắt buộc nút tai? Kính mờ thì lấy kính mới ở đâu?'},
+ {id:'guard',sign:'prohibit',g:'TAY',title:'Không tháo che chắn',slogan:'Máy còn chạy, tay còn xa',
+  why:'Tấm che, cửa liên động, cảm biến rèm sáng được lắp để tay không thể chạm vào vùng nguy hiểm. Vô hiệu hóa chúng để "chạy cho nhanh" là bỏ đi sự bảo vệ duy nhất.',
+  do:['Báo bảo trì khi che chắn lỏng hoặc cảm biến lỗi','Dùng dụng cụ gắp, không dùng tay'],
+  dont:['Dán băng keo, kê vật chặn công tắc cửa','Thò tay qua tấm che khi máy đang quay'],
+  num:['0 lần','Số lần được phép bỏ qua cảm biến an toàn để tăng sản lượng'],
+  story:'Cảm biến cửa máy dập hay báo lỗi làm dừng chuyền. Có người kê miếng nhựa vào công tắc cho máy chạy liên tục. Một tuần sau, người khác mở cửa lấy sản phẩm khi máy vẫn dập.',
+  ask:'Hôm nay có máy nào báo lỗi cảm biến không? Đã báo bảo trì chưa?'},
+ {id:'forklift',sign:'warning',g:'XE',title:'Nhường xe nâng',slogan:'Nhìn, nghe, nhường',
+  why:'Người lái xe nâng thường bị hàng che tầm nhìn phía trước. Xe nặng vài tấn, không thể dừng ngay. Người đi bộ phải là người chủ động tránh.',
+  do:['Đi trong vạch kẻ dành cho người đi bộ','Nhìn vào mắt tài xế trước khi băng qua','Dừng lại ở góc khuất, nghe còi'],
+  dont:['Vừa đi vừa xem điện thoại','Đứng dưới càng nâng đang có hàng'],
+  num:['3 m','Khoảng cách tối thiểu với xe nâng đang hoạt động'],
+  story:'Một bạn cầm phiếu kho đi tắt qua lối xe, đang nhìn điện thoại. Xe nâng lùi ra từ góc kệ, chỉ cách bạn chưa tới một mét thì phanh kịp.',
+  ask:'Góc khuất nào trong xưởng mình dễ đụng xe nâng nhất?'},
+ {id:'5s',sign:'safe',g:'5S',title:'Gọn gàng, sạch sẽ',slogan:'Tràn là lau, rơi là nhặt',
+  why:'Trượt, vấp, ngã là loại tai nạn phổ biến nhất trong nhà xưởng. Một vũng dầu hay sợi dây điện vắt ngang lối đi đủ để gây gãy tay.',
+  do:['Lau dầu, nước ngay khi thấy, đặt biển cảnh báo','Trả dụng cụ về đúng vị trí','Giữ lối đi và lối thoát hiểm trống'],
+  dont:['Để pallet, thùng chắn lối thoát hiểm','Bước qua vết dầu và để người sau lau'],
+  num:['5 phút','Dọn vị trí cuối mỗi ca, trước khi bàn giao'],
+  story:'Dầu rò từ máy ép, ai cũng thấy nhưng nghĩ ca sau sẽ lau. Một bạn bê thùng linh kiện đi qua, trượt ngã chống tay, nứt xương cổ tay.',
+  ask:'Chỗ nào ở khu mình hay bị rò dầu, đọng nước?'},
+ {id:'chem',sign:'warning',g:'SDS',title:'Đọc nhãn hóa chất',slogan:'Chưa đọc nhãn, chưa mở nắp',
+  why:'Dung môi, dầu cắt gọt, chất tẩy rửa có thể gây bỏng, ngộ độc hoặc cháy. Nhãn và phiếu an toàn hóa chất (SDS) cho biết cách dùng, đồ bảo hộ cần mặc và cách sơ cứu.',
+  do:['Đọc nhãn trước khi dùng','Chiết sang bình phải dán nhãn mới','Biết vị trí vòi rửa mắt gần nhất'],
+  dont:['Đựng hóa chất trong chai nước uống','Trộn hai loại hóa chất "cho mạnh hơn"'],
+  num:['15 phút','Thời gian rửa mắt liên tục bằng nước sạch khi bị hóa chất bắn vào'],
+  story:'Dung môi được chiết vào chai nước suối để tiện dùng, không dán nhãn. Một bạn khát nước cầm nhầm, may là ngửi thấy mùi trước khi uống.',
+  ask:'Vòi rửa mắt gần nhất ở đâu? Ai biết SDS để ở đâu?'},
+ {id:'elec',sign:'warning',g:'220V',title:'Tủ điện có chủ',slogan:'Không phận sự, không mở tủ',
+  why:'Điện không có mùi, không có màu, không báo trước. Chỉ người có chứng chỉ mới được mở tủ điện, đấu nối hay sửa thiết bị điện.',
+  do:['Báo thợ điện khi thấy dây hở, ổ cắm cháy xém','Giữ trống 1 m trước tủ điện'],
+  dont:['Tự đấu nối, câu điện','Dùng tay ướt chạm công tắc, phích cắm'],
+  num:['1 m','Khoảng trống phải giữ trước mặt tủ điện'],
+  story:'Quạt công nghiệp bị đứt dây, một bạn tự nối lại bằng băng keo. Vài ngày sau, chỗ nối nóng chảy, chập điện bốc khói giữa ca.',
+  ask:'Khu mình có ổ cắm, dây điện nào đang hỏng không?'},
+ {id:'height',sign:'mandatory',g:'2m',title:'Làm việc trên cao',slogan:'Cao từ hai mét, móc dây mới bước',
+  why:'Ngã cao là một trong những nguyên nhân gây tử vong hàng đầu trong lao động. Ngã từ độ cao chỉ 2 mét đã đủ gây chấn thương sọ não.',
+  do:['Đeo dây an toàn toàn thân, móc vào điểm neo chắc','Kiểm tra thang trước khi leo, có người giữ chân thang','Giữ 3 điểm tiếp xúc khi leo'],
+  dont:['Đứng lên ghế, thùng carton, càng xe nâng để với','Leo thang khi tay đang cầm đồ'],
+  num:['2 m','Từ độ cao này trở lên bắt buộc dùng dây an toàn'],
+  story:'Cần thay bóng đèn trên kệ, một bạn đứng lên thùng nhựa chồng hai lớp. Thùng lật, bạn ngã xuống sàn bê tông.',
+  ask:'Việc gì ở xưởng mình phải làm trên cao? Thang và dây an toàn để ở đâu?'},
+ {id:'fire',sign:'safe',g:'EXIT',title:'Biết lối thoát',slogan:'Vào ca nhìn quanh: lối thoát, bình chữa cháy',
+  why:'Khi có cháy, khói làm mất tầm nhìn trong vài phút. Lúc đó không còn thời gian để tìm. Phải biết trước đường thoát và cách dùng bình.',
+  do:['Nhớ 2 lối thoát gần vị trí mình','Dùng bình: Rút chốt, Hướng vòi vào gốc lửa, Bóp cò, Quét qua lại','Gọi 114 (cứu hỏa), 115 (cấp cứu)'],
+  dont:['Quay lại lấy đồ cá nhân','Dùng thang máy khi có cháy'],
+  num:['114 · 115','Cứu hỏa · Cấp cứu'],
+  story:'Diễn tập cháy, đèn tắt, có khói giả. Một nửa tổ đi về cửa chính vì quen, trong khi lối thoát gần nhất ở ngay sau lưng họ.',
+  ask:'Chỉ tay: lối thoát gần nhất của mình ở đâu? Bình chữa cháy gần nhất ở đâu?'},
+ {id:'report',sign:'warning',g:'!',title:'Báo cáo suýt sự cố',slogan:'Thấy nguy, báo ngay',
+  why:'Theo tháp Heinrich, cứ 1 tai nạn nghiêm trọng thì có khoảng 29 tai nạn nhẹ và 300 lần suýt xảy ra. Báo cáo những lần "suýt" là cách chặn tai nạn trước khi nó đến.',
+  do:['Báo tổ trưởng trong ca khi thấy nguy cơ hoặc suýt sự cố','Ghi rõ: ở đâu, chuyện gì, đề xuất sửa'],
+  dont:['Im lặng vì sợ bị phạt','Nghĩ "chưa ai bị sao thì thôi"'],
+  num:['1 · 29 · 300','Nghiêm trọng · nhẹ · suýt xảy ra'],
+  story:'Bạn A thấy móc cẩu bị mòn nhưng nghĩ chắc bảo trì biết rồi. Tuần sau, móc gãy khi đang nâng khuôn, rơi xuống chỗ vừa có người đứng.',
+  ask:'Tuần này ai đã thấy một tình huống suýt xảy ra? Kể cho cả tổ nghe.'}
+];
+
+const QUIZ = [
+ {r:'loto',q:'Máy đóng gói bị kẹt màng. Bạn đã bấm nút dừng khẩn. Việc tiếp theo là gì?',o:['Thò tay gỡ nhanh vì máy đã dừng','Cắt nguồn, gắn khóa và thẻ của mình, thử khởi động rồi mới gỡ','Nhờ bạn bên cạnh đứng canh nút bấm'],a:1,e:'Nút dừng khẩn có thể bị nhả ra hoặc người khác bật lại. Chỉ khóa của chính bạn mới bảo vệ bạn.'},
+ {r:'loto',q:'Ba người cùng sửa một máy. Cần bao nhiêu ổ khóa?',o:['1 khóa của trưởng nhóm','3 khóa, mỗi người một khóa','Không cần nếu đã báo miệng'],a:1,e:'1 người, 1 khóa, 1 chìa. Máy chỉ được mở lại khi người cuối cùng tháo khóa của mình.'},
+ {r:'ppe',q:'Bạn đứng máy khoan bàn. Đeo găng tay vải có an toàn hơn không?',o:['Có, găng nào cũng tốt hơn tay trần','Không, găng vải dễ bị mũi khoan cuốn vào kéo cả tay','Chỉ cần găng khi khoan thép'],a:1,e:'Với máy quay (khoan, tiện), găng vải là nguy cơ bị cuốn. Dùng kính, buộc tóc, không đeo găng vải.'},
+ {r:'ppe',q:'Kính bảo hộ bị mờ, khó nhìn. Bạn nên làm gì?',o:['Đẩy kính lên trán làm tạm','Dừng tay, lau hoặc đổi kính mới rồi làm tiếp','Nheo mắt làm cho xong'],a:1,e:'Một giây đẩy kính lên là đủ để mảnh vụn bay vào mắt. Đổi kính mất 2 phút.'},
+ {r:'guard',q:'Cảm biến cửa máy dập hay báo lỗi làm dừng chuyền, chậm sản lượng. Cách xử lý đúng?',o:['Kê vật chặn công tắc để máy chạy liên tục','Báo bảo trì sửa cảm biến, ghi lại lỗi','Tháo cửa ra cho tiện'],a:1,e:'Cảm biến an toàn không bao giờ được vô hiệu hóa. Dừng chuyền vì lỗi là mất OEE; mất ngón tay là không lấy lại được.'},
+ {r:'forklift',q:'Bạn cần băng qua lối xe nâng, có xe đang chạy tới. Bạn làm gì?',o:['Chạy nhanh qua trước khi xe tới','Dừng lại, nhìn vào mắt tài xế, chờ tài xế ra hiệu','Giơ tay ra hiệu cho xe dừng rồi đi'],a:1,e:'Nhìn, nghe, nhường. Chỉ đi khi chắc chắn tài xế đã thấy bạn.'},
+ {r:'5s',q:'Bạn thấy vũng dầu nhỏ trên lối đi. Không phải khu của bạn. Bạn làm gì?',o:['Bước qua, báo khu đó tự lau','Đặt biển cảnh báo, lau hoặc rải giẻ thấm và báo tổ trưởng','Kệ, vũng nhỏ thôi'],a:1,e:'Tràn là lau, rơi là nhặt. Người trượt ngã có thể là đồng nghiệp đang bê hàng ngay sau bạn.'},
+ {r:'chem',q:'Bạn cần chiết dung môi ra bình nhỏ để dùng. Bình nào được dùng?',o:['Chai nước suối đã rửa sạch','Bình chuyên dụng, dán nhãn đúng tên hóa chất','Cốc nhựa, dùng xong đổ đi'],a:1,e:'Không bao giờ đựng hóa chất trong vỏ chai đồ uống. Mọi bình phải có nhãn.'},
+ {r:'chem',q:'Hóa chất bắn vào mắt đồng nghiệp. Sơ cứu đầu tiên là gì?',o:['Dụi mắt cho ra','Rửa mắt liên tục bằng nước sạch ít nhất 15 phút, rồi đi y tế','Nhỏ thuốc nhỏ mắt'],a:1,e:'Đưa ngay tới vòi rửa mắt, rửa ít nhất 15 phút, mang theo nhãn hoặc SDS khi đi khám.'},
+ {r:'elec',q:'Ổ cắm cạnh máy bị cháy xém, có mùi khét. Bạn làm gì?',o:['Tự thay ổ cắm mới','Ngưng dùng, báo thợ điện, dán cảnh báo','Cắm sang ổ khác rồi thôi'],a:1,e:'Không phận sự, không sửa điện. Báo ngay để thợ điện kiểm tra cả đường dây.'},
+ {r:'height',q:'Cần lấy thùng hàng trên kệ cao khoảng 2,5 m. Cách nào đúng?',o:['Đứng lên càng xe nâng','Dùng thang chữ A đạt chuẩn, có người giữ, giữ 3 điểm tiếp xúc','Chồng hai thùng nhựa rồi đứng lên'],a:1,e:'Từ 2 m trở lên là làm việc trên cao. Chỉ dùng phương tiện được thiết kế để đứng.'},
+ {r:'fire',q:'Thứ tự đúng khi dùng bình chữa cháy là gì?',o:['Bóp cò, rút chốt, quét, hướng vòi','Rút chốt, hướng vòi vào gốc lửa, bóp cò, quét qua lại','Hướng vòi vào ngọn lửa, bóp cò liên tục'],a:1,e:'Rút, Hướng, Bóp, Quét. Luôn nhắm vào gốc lửa, không phải ngọn lửa, và đứng đầu gió.'},
+ {r:'fire',q:'Chuông báo cháy kêu. Điện thoại của bạn để ở tủ cá nhân. Bạn làm gì?',o:['Chạy về lấy điện thoại rồi thoát','Đi ngay theo lối thoát gần nhất tới điểm tập kết','Đợi xem có cháy thật không'],a:1,e:'Không quay lại lấy đồ. Vài chục giây có thể là khác biệt giữa thoát được và không.'},
+ {r:'report',q:'Bạn suýt bị vật rơi trúng nhưng không ai bị thương. Có cần báo cáo không?',o:['Không, chưa có tai nạn thì không cần','Có, báo ngay cho tổ trưởng để sửa nguyên nhân','Chỉ báo nếu có camera ghi lại'],a:1,e:'1 · 29 · 300. Mỗi lần suýt sự cố được báo là một tai nạn thật được chặn trước.'}
+];
+
+const SIGN_COL = {prohibit:'var(--prohibit)',mandatory:'var(--mandatory)',warning:'var(--warning)',safe:'var(--safe)'};
+function sign(type,g){
+  const fs = g.length>3?20:g.length>2?24:g.length>1?32:44;
+  const t = (fill,y=55)=>`<text x="50" y="${y}" text-anchor="middle" dominant-baseline="middle" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-weight="800" font-size="${fs}" fill="${fill}">${g}</text>`;
+  let s='';
+  if(type==='mandatory') s=`<circle cx="50" cy="50" r="46" fill="#0a5aa8"/><circle cx="50" cy="50" r="42" fill="none" stroke="#fff" stroke-width="2"/>${t('#fff',52)}`;
+  else if(type==='prohibit') s=`<circle cx="50" cy="50" r="46" fill="#fff"/>${t('#141414',52)}<circle cx="50" cy="50" r="40" fill="none" stroke="#c8102e" stroke-width="11"/><line x1="22" y1="22" x2="78" y2="78" stroke="#c8102e" stroke-width="11"/>`;
+  else if(type==='warning') s=`<path d="M50 6 L96 90 L4 90 Z" fill="#141414" stroke="#141414" stroke-width="4" stroke-linejoin="round"/><path d="M50 18 L86 84 L14 84 Z" fill="#f5c400"/>${t('#141414',64)}`;
+  else s=`<rect x="4" y="4" width="92" height="92" rx="6" fill="#00845a"/><rect x="10" y="10" width="80" height="80" rx="3" fill="none" stroke="#fff" stroke-width="2"/>${t('#fff',52)}`;
+  return `<svg class="sign" viewBox="0 0 100 100" role="img" aria-label="Biển báo ${g}">${s}</svg>`;
+}
+
+/* --- per-viewer progress (best effort) --- */
+const KEY='antoan-v1';
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return {}}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const S=Object.assign({streak:0,last:null,box:{}},load());
+const dayKey=d=>d.toISOString().slice(0,10);
+const today=new Date();
+const tk=dayKey(new Date(today.getTime()-today.getTimezoneOffset()*6e4));
+function bumpStreak(){
+  if(S.last===tk) return;
+  const y=new Date(tk); y.setDate(y.getDate()-1);
+  S.streak = (S.last===dayKey(y)) ? S.streak+1 : 1;
+  S.last=tk; save();
+}
+const box=i=>S.box[i]||0; // 0 new, 1 wrong, 2..4 learned
+function mark(i,ok){ S.box[i]= ok ? Math.min(4,Math.max(2,box(i)+1)) : 1; save(); }
+
+const $=s=>document.querySelector(s);
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2200)}
+
+/* --- Today --- */
+const doy=Math.floor((Date.parse(tk)-Date.parse(tk.slice(0,4)+'-01-01'))/864e5);
+const TR=RULES[doy%RULES.length];
+function renderToday(){
+  $('#todayDate').textContent='Quy tắc của ngày · '+today.toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'numeric'});
+  $('#todayCard').innerHTML=`<div>${sign(TR.sign,TR.g)}</div>
+   <div style="min-width:0"><h2>${TR.title}</h2><div class="slogan">${TR.slogan}</div>
+   <p class="why">${TR.why}</p>
+   <div class="bignum"><b>${TR.num[0]}</b><span>${TR.num[1]}</span></div>
+   <div class="dodont"><div class="do"><h4>Làm</h4><ul>${TR.do.map(x=>`<li>${x}</li>`).join('')}</ul></div>
+   <div class="dont"><h4>Không làm</h4><ul>${TR.dont.map(x=>`<li>${x}</li>`).join('')}</ul></div></div></div>`;
+  const qi=QUIZ.findIndex(q=>q.r===TR.id);
+  const q=QUIZ[qi];
+  const el=$('#quick');
+  el.innerHTML=`<div class="eyebrow">Câu hỏi nhanh hôm nay</div><div class="q">${q.q}</div><div class="opts"></div><div class="res"></div>`;
+  renderOpts(el.querySelector('.opts'),q,qi,ok=>{
+    el.querySelector('.res').innerHTML=explain(q,ok)+`<div class="row" style="margin-top:14px"><span class="meta">Muốn ôn thêm? Làm 5 câu tình huống.</span><a class="btn" href="#kiem-tra" style="text-decoration:none">Làm bài kiểm tra</a></div>`;
+  });
+}
+function renderOpts(wrap,q,qi,done){
+  const ord=q.o.map((_,i)=>i).sort(()=>Math.random()-.5);
+  wrap.innerHTML=ord.map((i,pos)=>`<button class="opt" data-i="${i}"><span class="k">${'ABC'[pos]}</span><span>${q.o[i]}</span></button>`).join('');
+  wrap.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.i, ok=i===q.a;
+    wrap.querySelectorAll('.opt').forEach(x=>{x.disabled=true; if(+x.dataset.i===q.a)x.classList.add('right')});
+    if(!ok) b.classList.add('wrong');
+    mark(qi,ok); renderRules(); done(ok);
+  });
+}
+function explain(q,ok){
+  const r=RULES.find(x=>x.id===q.r);
+  return `<div class="explain ${ok?'':'bad'}"><span class="tag">${ok?'Đúng':'Chưa đúng'}</span> · ${q.e}<br><span class="meta">Nhớ: “${r.slogan}”</span></div>`;
+}
+
+/* --- Rules --- */
+function renderRules(){
+  $('#rulesGrid').innerHTML=RULES.map((r,ix)=>{
+    const qs=QUIZ.map((q,i)=>q.r===r.id?i:-1).filter(i=>i>=0);
+    const learned=qs.reduce((a,i)=>a+Math.max(0,box(i)-1),0), max=qs.length*3;
+    const bars=Math.round(learned/max*5);
+    return `<button class="flip" aria-pressed="false" aria-label="${r.title}: bấm để lật">
+     <div class="in">
+      <div class="face">${sign(r.sign,r.g)}<span class="t">${String(ix+1).padStart(2,'0')} · ${r.title}</span><h3>${r.slogan}</h3>
+       <div class="mastery" title="Mức thuộc">${[0,1,2,3,4].map(k=>`<i class="${k<bars?'on':''}"></i>`).join('')}</div>
+       <span class="hint">Lật thẻ</span></div>
+      <div class="face back"><span class="t">Vì sao</span><p>${r.why}</p>
+       <span class="t">Làm</span><ul>${r.do.map(x=>`<li>${x}</li>`).join('')}</ul>
+       <span class="hint">${r.num[0]} · ${r.num[1]}</span></div>
+     </div></button>`}).join('');
+  document.querySelectorAll('.flip').forEach(f=>f.onclick=()=>f.setAttribute('aria-pressed',f.getAttribute('aria-pressed')==='true'?'false':'true'));
+}
+
+/* --- Quiz (spaced repetition: box 0/1 first, then low boxes) --- */
+let Q={set:[],i:0,score:0};
+function newRound(){
+  const order=QUIZ.map((q,i)=>({i,w:(box(i)===1?0:box(i)===0?1:box(i))+Math.random()*1.5})).sort((a,b)=>a.w-b.w);
+  Q={set:order.slice(0,5).map(x=>x.i),i:0,score:0}; renderQuiz();
+}
+function renderQuiz(){
+  const el=$('#quiz');
+  const learned=QUIZ.filter((_,i)=>box(i)>=3).length;
+  if(Q.i>=Q.set.length){
+    const msg=Q.score===5?'Xuất sắc. Bạn đang là người giữ an toàn cho cả tổ.':Q.score>=3?'Khá tốt. Những câu sai sẽ quay lại ở lượt sau.':'Cần ôn thêm. Lật lại thẻ quy tắc rồi thử lượt mới.';
+    el.innerHTML=`<div class="eyebrow">Kết quả lượt này</div><div class="slogan" style="font-size:4rem">${Q.score}/5</div><p>${msg}</p>
+     <p class="meta">Đã thuộc ${learned}/${QUIZ.length} tình huống (trả lời đúng ít nhất 2 lần).</p>
+     <button class="btn" id="again">Lượt mới</button>`;
+    $('#again').onclick=newRound; return;
+  }
+  const qi=Q.set[Q.i], q=QUIZ[qi], r=RULES.find(x=>x.id===q.r);
+  el.innerHTML=`<div class="row"><span class="eyebrow">Câu ${Q.i+1}/5 · ${r.title}</span><span class="meta">Đã thuộc ${learned}/${QUIZ.length}</span></div>
+   <div class="row" style="margin:8px 0 4px"><div class="progress"><i style="width:${Q.i/5*100}%"></i></div></div>
+   <div class="q">${q.q}</div><div class="opts"></div><div class="res"></div>`;
+  renderOpts(el.querySelector('.opts'),q,qi,ok=>{
+    if(ok)Q.score++;
+    el.querySelector('.res').innerHTML=explain(q,ok)+`<div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" id="nextQ">${Q.i===4?'Xem kết quả':'Câu tiếp'}</button></div>`;
+    $('#nextQ').onclick=()=>{Q.i++;renderQuiz()}; $('#nextQ').focus();
+  });
+}
+
+/* --- Toolbox talk --- */
+let talkId=TR.id;
+function talkText(r){
+  return [
+   ['0:00','Mở đầu',`Hôm nay mình nói về: ${r.title}. Cả tổ đọc to cùng tôi: “${r.slogan}”.`],
+   ['0:30','Câu chuyện',r.story],
+   ['1:30','Vì sao',r.why],
+   ['2:30','Con số cần nhớ',`${r.num[0]}: ${r.num[1]}.`],
+   ['3:00','Làm / Không làm',`Làm: ${r.do.join('; ')}. Không làm: ${r.dont.join('; ')}.`],
+   ['4:00','Hỏi tổ',r.ask],
+   ['4:45','Chốt lại',`Trước khi vào ca: Dừng, Nhìn, Nghĩ, Làm. Nhắc lại lần nữa: “${r.slogan}”.`]
+  ];
+}
+function renderTalk(){
+  $('#talkPick').innerHTML=RULES.map(r=>`<button class="chipbtn" aria-pressed="${r.id===talkId}" data-id="${r.id}">${r.title}</button>`).join('');
+  $('#talkPick').querySelectorAll('.chipbtn').forEach(b=>b.onclick=()=>{talkId=b.dataset.id;renderTalk()});
+  const r=RULES.find(x=>x.id===talkId);
+  $('#talkTitle').textContent=r.title;
+  $('#talkScript').innerHTML=talkText(r).map(([t,l,p],i)=>`<div class="blk"><div class="tm">${t}<span>${l}</span></div><p class="${i===0||i===6?'say':''}">${p}</p></div>`).join('');
+}
+$('#copyTalk').onclick=()=>{
+  const r=RULES.find(x=>x.id===talkId);
+  const txt=`GIAO CA 5 PHÚT: ${r.title.toUpperCase()}\n\n`+talkText(r).map(([t,l,p])=>`[${t}] ${l}\n${p}`).join('\n\n');
+  navigator.clipboard.writeText(txt).then(()=>toast('Đã sao chép kịch bản'),()=>{
+    const range=document.createRange();range.selectNodeContents($('#talkScript'));const s=getSelection();s.removeAllRanges();s.addRange(range);toast('Đã chọn văn bản, bấm Ctrl+C để sao chép');
+  });
+};
+
+/* --- TV mode --- */
+let tvI=0,tvH=null; const TV_MS=15000;
+function tvShow(){
+  const r=RULES[tvI%RULES.length];
+  $('#tvBody').innerHTML=`<div style="width:100%;display:flex;justify-content:center">${sign(r.sign,r.g)}</div><div style="min-width:0"><div class="s">${r.slogan}</div><div class="t">${r.title} · ${r.num[0]}: ${r.num[1]}</div></div>`;
+  $('#tvCount').textContent=`Quy tắc ${tvI%RULES.length+1}/${RULES.length} · Dừng · Nhìn · Nghĩ · Làm`;
+  const bar=$('#tvTimer'); bar.style.transition='none'; bar.style.width='0';
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{bar.style.transition=`width ${TV_MS}ms linear`;bar.style.width='100%'}));
+  clearTimeout(tvH); tvH=setTimeout(()=>{tvI++;tvShow()},TV_MS);
+}
+let wake=null;
+$('#tvBtn').onclick=()=>{
+  $('#tv').hidden=false; tvI=RULES.indexOf(TR); tvShow();
+  try{document.documentElement.requestFullscreen?.().catch(()=>{})}catch(e){}
+  try{navigator.wakeLock?.request('screen').then(w=>wake=w).catch(()=>{})}catch(e){}
+};
+$('#tvNext').onclick=()=>{tvI++;tvShow()};
+function tvClose(){$('#tv').hidden=true;clearTimeout(tvH);try{wake?.release()}catch(e){};try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}}
+$('#tvClose').onclick=tvClose;
+addEventListener('keydown',e=>{if($('#tv').hidden)return;if(e.key==='Escape')tvClose();if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();tvI++;tvShow()}});
+
+/* --- Routing --- */
+const VIEWS=['hom-nay','quy-tac','kiem-tra','giao-ban'];
+function route(){
+  const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'hom-nay';
+  VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);
+  document.querySelectorAll('nav.tabs a').forEach(a=>a.toggleAttribute('aria-current',false)||a.dataset.v===v&&a.setAttribute('aria-current','page'));
+  if(v==='hom-nay'){bumpStreak();$('#streakN').textContent=S.streak}
+  if(v==='kiem-tra'&&!Q.set.length)newRound();
+}
+addEventListener('hashchange',route);
+renderToday(); renderRules(); renderTalk(); route();
+$('#streakN').textContent=S.streak||0;
+</script>
+
+</html>
