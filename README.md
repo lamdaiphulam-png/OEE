@@ -1,5 +1,9 @@
 # OEE
 
+Repo gồm hai công cụ:
+- **Đội Bảo Trì Ca** (bên dưới): ứng dụng FastAPI nhiều người dùng, giao việc theo ca.
+- **Nhân Sự Bảo Trì** (`hr/`): một file HTML cho quản lý, gồm KPI, đánh giá, kỹ năng, đào tạo, mục tiêu. Xem [hr/README.md](hr/README.md).
+
 ## Đội Bảo Trì Ca
 
 Ứng dụng web quản lý đội bảo trì theo ca: nhân sự, công việc, dự án và lịch ca theo tuần.
