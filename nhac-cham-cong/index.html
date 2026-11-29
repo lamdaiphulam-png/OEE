@@ -23,10 +23,8 @@
     <div class="topline">
       <div class="brand"><div class="punch-icon" aria-hidden="true">XE</div><h1>Nhắc giờ xe đón</h1></div>
       <div class="who">
-        <label class="label" for="worker">Công nhân</label>
-        <input id="worker" placeholder="Họ tên – Mã NV">
-        <label class="label" for="myStop">Điểm đón</label>
-        <select id="myStop"></select>
+        <span id="meText" class="me">Chưa chọn công nhân</span>
+        <button class="btn-link" id="btnChangeMe">Đổi người</button>
         <span class="clock num" id="clock">--:--:--</span>
       </div>
     </div>
@@ -58,17 +56,18 @@
 
 <main class="wrap">
   <div class="banner" id="updBanner" hidden><span id="updText"></span><button class="sbtn" id="updBtn" hidden>Tải lại</button></div>
+  <section class="panel pick" id="pickPanel" aria-labelledby="h-pick" hidden>
+    <div class="panel-head"><h2 id="h-pick">Bạn là ai?</h2><span class="label">Danh sách công nhân của xưởng</span></div>
+    <div class="field"><label class="label" for="pickSearch">Tìm theo mã nhân viên hoặc tên</label><input id="pickSearch" type="search" placeholder="Ví dụ: NV012 hoặc Lan" autocomplete="off"></div>
+    <ul class="picklist" id="pickList"></ul>
+    <p class="note">Không thấy tên mình? Báo tổ trưởng để được thêm vào danh sách. Ứng dụng chỉ dùng cho công nhân có trong danh sách.</p>
+  </section>
   <div class="grid2">
     <section class="panel" aria-labelledby="h-roster">
-      <div class="panel-head"><h2 id="h-roster">Phân ca tuần</h2><span class="label">Lặp lại hằng tuần</span></div>
+      <div class="panel-head"><h2 id="h-roster">Phân ca tuần</h2><span class="label" id="teamLabel">Do tổ trưởng xếp</span></div>
       <div class="week" id="week"></div>
       <div class="legend" id="legend"></div>
-      <div class="swap">
-        <div class="field"><label class="label" for="ovDate">Đổi ca ngày</label><input type="date" id="ovDate"></div>
-        <div class="field"><label class="label" for="ovShift">Sang ca</label><select id="ovShift"></select></div>
-        <button class="sbtn primary" id="ovAdd">Lưu đổi ca</button>
-      </div>
-      <p class="note">Đổi ca là đổi luôn giờ xe đón. Ghi lại ở đây để công cụ nhắc đúng chuyến xe của ca mới.</p>
+      <p class="note">Ca và điểm đón do tổ trưởng xếp, tự cập nhật khi có thay đổi. Ngày đổi ca được đánh dấu "đổi".</p>
       <ul class="overrides" id="ovList"></ul>
     </section>
 
@@ -129,13 +128,35 @@
     <p class="ttinfo" id="ttInfo"></p>
     <div class="tablebox"><table class="tt"><thead id="ttHead"></thead><tbody id="ttBody"></tbody></table></div>
     <details class="admin" id="admin">
-      <summary>Dành cho tổ trưởng: sửa lịch xe</summary>
-      <p class="note">Sửa giờ trong bảng rồi bấm "Xuất file lịch xe". Tải file lên thư mục <code>nhac-cham-cong/data/</code> trên GitHub, thay file <code>lich-xe.json</code> cũ. Mọi điện thoại nhận lịch mới ở lần mở ứng dụng tiếp theo.</p>
+      <summary>Dành cho tổ trưởng: danh sách công nhân, phân ca, lịch xe</summary>
+      <p class="note">Bấm "Sửa trên máy này", sửa các bảng, rồi bấm "Xuất file lịch xe". Tải file lên thư mục <code>nhac-cham-cong/data/</code> trên GitHub, thay file <code>lich-xe.json</code> cũ. Mọi điện thoại nhận danh sách mới ở lần mở ứng dụng tiếp theo.</p>
       <div class="inline">
-        <button class="sbtn" id="btnEdit">Sửa lịch trên máy này</button>
-        <button class="sbtn" id="addStop" hidden>Thêm điểm đón</button>
+        <button class="sbtn" id="btnEdit">Sửa trên máy này</button>
         <button class="sbtn primary" id="btnExportTT" hidden>Xuất file lịch xe</button>
-        <button class="sbtn" id="btnDropTT" hidden>Bỏ bản sửa, dùng lịch công ty</button>
+        <button class="sbtn" id="btnDropTT" hidden>Bỏ bản sửa, dùng bản công ty</button>
+      </div>
+      <div id="adminBody" hidden>
+        <h3 class="adm-h">Điểm đón và giờ xe</h3>
+        <p class="note" style="margin-top:0">Sửa trực tiếp trong bảng "Lịch xe theo điểm đón" ở trên.</p>
+        <div class="inline"><button class="sbtn" id="addStop">Thêm điểm đón</button></div>
+
+        <h3 class="adm-h">Tổ và phân ca tuần</h3>
+        <div class="tablebox"><table class="tt"><thead id="teamHead"></thead><tbody id="teamBody"></tbody></table></div>
+        <div class="inline"><button class="sbtn" id="addTeam">Thêm tổ</button></div>
+
+        <h3 class="adm-h">Đổi ca theo ngày</h3>
+        <div class="swap" style="margin-top:0;border-top:0;padding-top:0">
+          <div class="field"><label class="label" for="ovTeam">Tổ</label><select id="ovTeam"></select></div>
+          <div class="field"><label class="label" for="ovDate">Ngày</label><input type="date" id="ovDate"></div>
+          <div class="field"><label class="label" for="ovShift">Sang ca</label><select id="ovShift"></select></div>
+          <button class="sbtn primary" id="ovAdd">Thêm đổi ca</button>
+        </div>
+        <ul class="overrides" id="ovAdminList"></ul>
+
+        <h3 class="adm-h">Danh sách công nhân <span class="label" id="wCount"></span></h3>
+        <div class="tablebox"><table class="tt"><thead><tr><th>Mã NV</th><th>Họ tên</th><th>Tổ</th><th>Điểm đón</th><th></th></tr></thead><tbody id="wBody"></tbody></table></div>
+        <div class="inline"><button class="sbtn" id="addWorker">Thêm công nhân</button></div>
+        <p class="note">File lịch xe được đăng công khai cùng ứng dụng. Chỉ ghi mã nhân viên và tên gọi ngắn, không ghi số điện thoại, CCCD hay địa chỉ nhà.</p>
       </div>
     </details>
   </section>
