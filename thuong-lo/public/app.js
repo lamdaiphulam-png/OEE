@@ -37,6 +37,7 @@ function toast(msg, bad = false) {
 }
 
 const OFFLINE = !!window.TL_OFFLINE;
+const API = String(window.TL_API || '').replace(/\/+$/, '');
 async function api(path, body) {
   if (OFFLINE) {
     try { return JSON.parse(JSON.stringify(await window.tlOfflineApi(path, body, token))); }
@@ -45,11 +46,16 @@ async function api(path, body) {
       throw new Error(e.message || 'Có lỗi xảy ra');
     }
   }
-  const res = await fetch(path, {
-    method: body ? 'POST' : 'GET',
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let res;
+  try {
+    res = await fetch(API + path, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new Error('Không kết nối được máy chủ game. Nếu máy chủ vừa "ngủ", chờ 30–60 giây rồi thử lại.');
+  }
   const data = await res.json().catch(() => ({ error: 'Mất kết nối máy chủ' }));
   if (res.status === 401 || res.status === 403 || res.status === 503) {
     if (path !== '/api/login' && path !== '/api/register') logout(data.error);
@@ -99,7 +105,7 @@ $('#authForm').addEventListener('submit', async (e) => {
 function logout(reason) {
   if (token) {
     if (OFFLINE) window.tlOfflineApi('/api/logout', {}, token).catch(() => {});
-    else fetch('/api/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } }).catch(() => {});
+    else fetch(API + '/api/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } }).catch(() => {});
   }
   token = null; S = null;
   try { localStorage.removeItem('tl_token'); } catch {}
@@ -133,7 +139,7 @@ async function startGame() {
 function connectStream() {
   if (OFFLINE) return;
   if (es) es.close();
-  es = new EventSource('/api/stream?token=' + encodeURIComponent(token));
+  es = new EventSource(API + '/api/stream?token=' + encodeURIComponent(token));
   es.onmessage = (ev) => {
     const m = JSON.parse(ev.data);
     if (m.type === 'chat') addChat(m.msg);
@@ -179,6 +185,7 @@ function render() {
   $('#xpFill').style.width = xpPct + '%';
   $('#xpText').textContent = me.level >= S.maxLevel ? 'Cấp tối đa' : `${fmt(me.xp)} / ${fmt(me.xpNext)} (${xpPct.toFixed(1)}%)`;
   $('#adminLink').hidden = me.role !== 'admin';
+  if (API) $('#adminLink').href = API + '/admin';
 
   const ev = S.settings.event;
   $('#eventRibbon').hidden = !ev;

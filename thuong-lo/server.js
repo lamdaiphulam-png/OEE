@@ -461,8 +461,26 @@ function serveStatic(url, res) {
 
 const PUBLIC_ROUTES = new Set(['GET /api/health', 'POST /api/register', 'POST /api/login', 'GET /api/leaderboard', 'GET /api/chat']);
 
+// Trang game có thể nằm ở tên miền khác (ví dụ GitHub Pages) và gọi API ở đây.
+// Đăng nhập dùng mã trong tiêu đề Authorization, không dùng cookie, nên mở cho mọi nguồn là an toàn.
+// Muốn giới hạn thì đặt ALLOWED_ORIGINS="https://a.github.io,https://b.com".
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '*').split(',').map((x) => x.trim()).filter(Boolean);
+function cors(req, res) {
+  const origin = req.headers.origin;
+  if (!origin) return;
+  if (ALLOWED_ORIGINS.includes('*')) res.setHeader('Access-Control-Allow-Origin', '*');
+  else if (ALLOWED_ORIGINS.includes(origin)) { res.setHeader('Access-Control-Allow-Origin', origin); res.setHeader('Vary', 'Origin'); }
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Max-Age', '86400');
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
+  if (url.pathname.startsWith('/api/')) {
+    cors(req, res);
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+  }
   try {
     if (url.pathname === '/api/stream') {
       const a = authUser(req, url);

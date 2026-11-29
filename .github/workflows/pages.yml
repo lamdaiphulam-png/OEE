@@ -1,7 +1,9 @@
 name: Đăng ứng dụng lên GitHub Pages
 
 # Trang gốc: ứng dụng nhắc giờ xe đón (nhac-cham-cong).
-# /thuong-lo/: bản chơi một người của game Thương Lộ (chạy hoàn toàn trong trình duyệt, không cần máy chủ).
+# /thuong-lo/: game Thương Lộ. Nếu đã đặt biến GAME_URL (địa chỉ máy chủ game), trang chạy online nhiều người chơi
+# qua máy chủ đó; chưa đặt thì là bản chơi một người chạy hoàn toàn trong trình duyệt.
+# Sau khi đặt hoặc đổi GAME_URL: tab Actions → workflow này → Run workflow để đăng lại.
 on:
   push:
     branches: [main]
@@ -29,11 +31,21 @@ jobs:
         with:
           enablement: true
       - name: Ghép trang
+        env:
+          GAME_URL: ${{ vars.GAME_URL }}
         run: |
           mkdir -p _site
           cp -r nhac-cham-cong/. _site/
           cp -r thuong-lo/public _site/thuong-lo
-          echo 'window.TL_OFFLINE = true;' > _site/thuong-lo/config.js
+          URL="${GAME_URL%/}"
+          case "$URL" in
+            https://*)
+              printf 'window.TL_OFFLINE = false;\nwindow.TL_API = %s;\n' "$(printf '%s' "$URL" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))')" > _site/thuong-lo/config.js
+              echo "Game online qua máy chủ: $URL" >> "$GITHUB_STEP_SUMMARY" ;;
+            *)
+              echo 'window.TL_OFFLINE = true;' > _site/thuong-lo/config.js
+              echo "Chưa có biến GAME_URL: đăng bản chơi một người." >> "$GITHUB_STEP_SUMMARY" ;;
+          esac
           rm -f _site/thuong-lo/admin.html _site/thuong-lo/admin.js
       - uses: actions/upload-pages-artifact@v3
         with:
