@@ -18,11 +18,27 @@ Thế giới, tên thành, quái vật và vật phẩm trong game đều là s�
 - **Cửa hàng**: vũ khí, giáp, phương tiện chở hàng (lừa, lạc đà, xe ngựa…) và bình máu.
 - **Hệ phái**: Kiếm khách (cận chiến, máu trâu, giáp dày), Cung thủ (bắn xa, sát thương cao, chí mạng lớn, được bắn trước 2 lượt khi quái chưa áp sát), Pháp sư (phép từ xa, sát thương cao nhất, xuyên 50% giáp, hút máu, được đánh trước 1 lượt). Trong 3D, Cung thủ và Pháp sư đứng xa bắn mũi tên, cầu phép; quái lao tới để đánh trả.
 
-## Chơi ngay trên web (bản một người)
+## Chơi trên web
 
 <https://lamdaiphulam-png.github.io/OEE/thuong-lo/>
 
-Bản này chạy hoàn toàn trong trình duyệt, không cần máy chủ: có thế giới 3D, đánh quái, buôn bán, đi đường, lên cấp. Nhân vật lưu trên máy đang chơi (đổi máy hay xóa dữ liệu trình duyệt thì mất). Không có chat chung, bảng xếp hạng chung và trang admin. Những thứ đó cần bản online ở phần dưới. Trang tự cập nhật mỗi khi `thuong-lo/public/` trên nhánh `main` thay đổi.
+- **Khi đã có máy chủ online** (biến `GAME_URL` trên GitHub, xem phần dưới): link này là **game online nhiều người chơi**. Mọi người đăng ký tài khoản, thấy nhau trong thế giới 3D, chat, có bảng xếp hạng chung. Nhân vật lưu trên máy chủ nên đổi máy vẫn chơi tiếp được. Ứng dụng CH Play dùng chung máy chủ này.
+- **Khi chưa có máy chủ**: link là bản chơi một người chạy trong trình duyệt, nhân vật lưu trên máy đang chơi. Không có chat chung, bảng xếp hạng chung và admin.
+
+Trang tự cập nhật mỗi khi `thuong-lo/public/` trên nhánh `main` thay đổi.
+
+## Bật chơi online nhiều người (làm một lần)
+
+1. **Tạo máy chủ**: bấm [**Deploy to Render**](https://render.com/deploy?repo=https://github.com/lamdaiphulam-png/OEE), đăng nhập bằng tài khoản GitHub, nhập mật khẩu admin vào ô `ADMIN_PASSWORD`, bấm **Apply**. Render đọc file `render.yaml` và dựng máy chủ ở Singapore (gần Việt Nam), gói `starter` khoảng 7 USD/tháng, có ổ đĩa 1 GB giữ dữ liệu người chơi.
+2. Đợi vài phút. Render cấp địa chỉ dạng `https://thuong-lo-xxxx.onrender.com`. Mở `https://…/api/health`, thấy `{"ok":true,…}` là máy chủ đã chạy.
+3. **Nối link GitHub Pages vào máy chủ**: trên GitHub vào kho → **Settings → Secrets and variables → Actions → Variables → New repository variable**, tên `GAME_URL`, giá trị là địa chỉ ở bước 2.
+4. Tab **Actions** → **Đăng ứng dụng lên GitHub Pages** → **Run workflow**. Khoảng 1 phút sau, link ở trên thành game online.
+5. Đăng nhập trang quản trị tại `https://…onrender.com/admin` (tài khoản `admin`, mật khẩu ở bước 1).
+
+Lưu ý:
+- **Gói miễn phí của Render không giữ dữ liệu**: máy chủ ngủ sau 15 phút không ai chơi, mỗi lần ngủ hay cập nhật là mất hết tài khoản. Chỉ dùng để thử. Muốn thử miễn phí thì trong Render chọn **New → Web Service** → kho này, *Root Directory* `thuong-lo`, *Start Command* `npm start`, *Instance Type* **Free**, thêm biến `ADMIN_PASSWORD`. Lần đầu vào sau khi máy chủ ngủ phải chờ khoảng 30–60 giây.
+- Bản chơi một người trước đó lưu trên máy từng người, không chuyển sang máy chủ online được. Người chơi tạo tài khoản mới trên bản online.
+- Muốn chỉ cho phép trang của mình gọi máy chủ, đặt biến môi trường `ALLOWED_ORIGINS=https://lamdaiphulam-png.github.io` trên Render (mặc định cho phép mọi trang, vẫn an toàn vì đăng nhập dùng mã riêng chứ không dùng cookie).
 
 ## Chạy máy chủ
 
