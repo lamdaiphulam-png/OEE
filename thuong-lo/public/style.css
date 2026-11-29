@@ -248,3 +248,81 @@ tr:last-child td{border-bottom:0}
 /* Bản chơi một người */
 .offline-note{display:none;background:var(--sunk);border:1px dashed var(--gold);border-radius:10px;padding:8px 12px;font-size:.85rem}
 .offline .offline-note{display:block}
+
+/* Hành trang */
+.itag{color:var(--rt);font-weight:700}
+.inv-modal{position:fixed;inset:0;z-index:80;background:rgba(15,8,20,.62);display:grid;place-items:center;padding:16px;backdrop-filter:blur(2px)}
+.inv-box{width:min(1040px,100%);max-height:calc(100vh - 32px);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.inv-head{display:flex;align-items:center;gap:14px;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface);z-index:1}
+.inv-head h2{flex:1;font-size:1.35rem}
+.inv-x{border:0;background:var(--sunk);width:38px;height:38px;border-radius:10px;font-size:1.1rem;cursor:pointer}
+.inv-body{display:grid;grid-template-columns:300px 1fr 280px;gap:16px;padding:16px 18px 20px}
+.doll{background:linear-gradient(180deg,var(--ink),#3a2340);color:var(--ink-fg);border-radius:14px;padding:14px}
+.doll-grid{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
+.dcol{display:grid;gap:10px}
+.dfig{display:grid;justify-items:center;gap:4px;text-align:center}
+.dfig .muted{color:var(--ink-muted)}
+.dava{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;font-size:2.6rem;background:radial-gradient(circle at 40% 35%,var(--gold),var(--accent));box-shadow:0 0 0 4px rgba(255,255,255,.08),0 0 30px rgba(200,144,30,.35)}
+.slotwrap{display:grid;justify-items:center;gap:2px}
+.sn{font-size:.68rem;color:var(--ink-muted)}
+.doll-stats{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:14px 0 0;padding-top:10px;border-top:1px solid rgba(255,255,255,.12);font-size:.9rem}
+.doll-stats dt{color:var(--ink-muted)} .doll-stats dd{margin:0;font-weight:700;text-align:right}
+.bag-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:6px;margin-top:4px}
+.cell{position:relative;aspect-ratio:1;min-width:48px;border-radius:10px;border:2px solid var(--rc,var(--line));cursor:pointer;
+  background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--rc,#888) 28%,transparent),transparent 70%),var(--sunk);
+  box-shadow:inset 0 0 12px color-mix(in srgb,var(--rc,#000) 25%,transparent);display:grid;place-items:center;padding:0}
+.doll .cell{width:56px;background-color:rgba(255,255,255,.06)}
+.cell.empty{--rc:transparent;border:2px dashed var(--line);box-shadow:none;cursor:default;background:var(--sunk)}
+.doll .cell.empty{border-color:rgba(255,255,255,.18);background:rgba(255,255,255,.04)}
+.doll .cell.empty .ci{opacity:.3}
+.cell.sel{outline:3px solid var(--gold);outline-offset:2px}
+.ci{font-size:1.5rem;line-height:1}
+.cl{position:absolute;right:4px;bottom:2px;font-size:.66rem;font-weight:700;color:var(--fg);opacity:.75}
+.doll .cl{color:#fff}
+.lk{position:absolute;left:2px;top:0;font-size:.7rem}
+.bag-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.detail{background:var(--sunk);border-radius:14px;padding:14px;align-self:start;min-height:200px}
+.d-head{display:flex;gap:10px;align-items:center;padding-bottom:10px;border-bottom:2px solid var(--rc);margin-bottom:8px}
+.d-ic{font-size:2rem;width:52px;height:52px;display:grid;place-items:center;border-radius:12px;border:2px solid var(--rc);background:color-mix(in srgb,var(--rc) 22%,transparent)}
+.d-name{color:var(--rt);font-size:1.05rem}
+.rtag{color:var(--rt);font-weight:700}
+.bagwrap .cell:not(.empty){border-color:var(--rt)}
+:root[data-theme="dark"] .d-name,:root[data-theme="dark"] .rtag,:root[data-theme="dark"] .itag{color:var(--rc)}
+:root[data-theme="dark"] .bagwrap .cell:not(.empty){border-color:var(--rc)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .d-name,:root:not([data-theme="light"]) .rtag,:root:not([data-theme="light"]) .itag{color:var(--rc)}
+  :root:not([data-theme="light"]) .bagwrap .cell:not(.empty){border-color:var(--rc)}}
+.d-stats{list-style:none;margin:6px 0;padding:0;display:grid;gap:3px;font-weight:600}
+.d-stats .up{color:var(--ok)} .d-stats .down{color:var(--bad)}
+.d-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+@media (max-width:900px){
+  .inv-modal{padding:0;place-items:stretch}
+  .inv-box{max-height:100vh;border-radius:0}
+  .inv-body{grid-template-columns:1fr;padding:12px}
+  .detail{order:-1;min-height:0}
+}
+
+/* Thanh công cụ trên màn hình game */
+.has3d #monsters{display:none}
+.world-hint{top:10px;bottom:auto;right:60px}
+.world-btn{top:10px;bottom:auto}
+.world-bar{position:absolute;left:0;right:0;bottom:0;padding:8px 10px 10px;display:grid;gap:6px;
+  background:linear-gradient(180deg,transparent,rgba(15,8,20,.55) 35%,rgba(15,8,20,.78));pointer-events:none}
+.world-bar button{pointer-events:auto}
+.wb-mons{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
+.wb-mons::-webkit-scrollbar{display:none}
+.wchip{flex:none;display:flex;align-items:center;gap:7px;padding:5px 10px 5px 6px;border-radius:12px;cursor:pointer;color:#f8efe0;text-align:left;
+  background:rgba(30,18,40,.82);border:2px solid rgba(255,255,255,.14);min-height:44px;transition:transform .08s,border-color .15s}
+.wchip:active{transform:scale(.97)}
+.wchip .wc-ic{font-size:1.45rem;width:30px;height:30px;display:grid;place-items:center;border-radius:8px;background:rgba(255,255,255,.08)}
+.wchip .wc-tx{display:grid;line-height:1.15}
+.wchip b{font-size:.82rem;white-space:nowrap}
+.wchip small{font-size:.7rem;font-weight:700}
+.wchip.easy small{color:#9be39f} .wchip.even small{color:#ffd572} .wchip.hard small{color:#ff9a90}
+.wchip.on{border-color:#ffd572;background:rgba(90,50,20,.9);box-shadow:0 0 0 2px rgba(255,213,114,.25),0 0 18px rgba(255,180,60,.35)}
+.wb-acts{display:flex;gap:6px;align-items:center}
+.wbtn{border:1px solid rgba(255,255,255,.18);background:rgba(30,18,40,.82);color:#f8efe0;border-radius:10px;padding:6px 11px;min-height:38px;font-weight:700;font-size:.85rem;cursor:pointer;white-space:nowrap}
+.wbtn:disabled{opacity:.45;cursor:default}
+.wbtn.auto.on{background:#1f6f6b;border-color:#4fb3aa}
+.wbtn.bag{margin-left:auto}
+.wbtn.bag.full{border-color:#ff7b72;color:#ffb3ab}
+.float.loot{font-size:15px;font-weight:800}

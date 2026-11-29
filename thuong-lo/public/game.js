@@ -82,6 +82,94 @@ const POTIONS = {
   lon: { name: 'Đại hoàn đan', heal: 1, price: 180 },
 };
 
+// ---------- Trang bị ----------
+const RARITIES = [
+  { id: 0, name: 'Thường', color: '#e8e2d6', text: '#7a6e60', mul: 1.0, bonus: 0, weight: 60 },
+  { id: 1, name: 'Tốt', color: '#5fd36a', text: '#2b8a36', mul: 1.25, bonus: 0, weight: 26 },
+  { id: 2, name: 'Hiếm', color: '#4da3ff', text: '#1f6fc8', mul: 1.55, bonus: 1, weight: 10 },
+  { id: 3, name: 'Sử thi', color: '#b46cff', text: '#8a3fd6', mul: 1.95, bonus: 2, weight: 3.4 },
+  { id: 4, name: 'Huyền thoại', color: '#ff9a2e', text: '#c8640a', mul: 2.5, bonus: 3, weight: 0.6 },
+];
+const SLOTS = {
+  weapon: { name: 'Vũ khí', icon: '⚔️' },
+  armor: { name: 'Áo giáp', icon: '🥋' },
+  helm: { name: 'Mũ', icon: '⛑️' },
+  boots: { name: 'Giày', icon: '🥾' },
+  ring: { name: 'Nhẫn', icon: '💍' },
+  amulet: { name: 'Dây chuyền', icon: '📿' },
+};
+const SLOT_IDS = Object.keys(SLOTS);
+// Tên gốc theo dải cấp (mỗi 10 cấp một tên).
+const ITEM_NAMES = {
+  weapon: ['Đoản kiếm', 'Loan đao', 'Trường thương', 'Bảo kiếm', 'Hắc Long đao', 'Thần binh'],
+  armor: ['Áo da', 'Giáp xích', 'Giáp vảy', 'Giáp thép', 'Giáp Hồng Thạch', 'Chiến bào'],
+  helm: ['Khăn vấn', 'Mũ da', 'Mũ sắt', 'Mũ trụ', 'Kim khôi', 'Long khôi'],
+  boots: ['Giày cỏ', 'Ủng da', 'Ủng lữ hành', 'Chiến hài', 'Phong hài', 'Vân hài'],
+  ring: ['Nhẫn đồng', 'Nhẫn bạc', 'Nhẫn ngọc', 'Nhẫn vàng', 'Nhẫn hồng ngọc', 'Nhẫn tinh tú'],
+  amulet: ['Bùa gỗ', 'Dây đồng', 'Bội ngọc', 'Hộ phù', 'Ngọc bội rồng', 'Thần châu'],
+};
+const RARITY_SUFFIX = ['', 'tinh xảo', 'của Gió Cát', 'Long Văn', 'Thiên Mệnh'];
+const BAG_SIZE = 24, CHEST_SIZE = 60;
+
+let itemSeq = 0;
+const itemId = () => Date.now().toString(36) + (itemSeq++).toString(36) + Math.random().toString(36).slice(2, 6);
+
+function rollRarity(boost = 0) {
+  const ws = RARITIES.map((r, i) => r.weight * (i ? 1 + boost * i : Math.max(0.2, 1 - boost)));
+  let x = Math.random() * ws.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < ws.length; i++) { x -= ws[i]; if (x <= 0) return i; }
+  return 0;
+}
+
+// Tạo một món đồ. Chỉ số tăng theo cấp và độ hiếm; đồ hiếm trở lên có thêm dòng thưởng ngẫu nhiên.
+function makeItem(slot, lv, rarity, base = null) {
+  lv = Math.max(1, Math.min(MAX_LEVEL, Math.round(lv)));
+  const R = RARITIES[rarity], m = R.mul;
+  const st = { atk: 0, def: 0, hp: 0, crit: 0 };
+  if (base) Object.assign(st, base);
+  else if (slot === 'weapon') st.atk = Math.round((2 + lv * 1.8) * m);
+  else if (slot === 'armor') { st.def = Math.round((2 + lv * 1.0) * m); st.hp = Math.round((10 + lv * 10) * m); }
+  else if (slot === 'helm') { st.def = Math.round((1 + lv * 0.5) * m); st.hp = Math.round((6 + lv * 5) * m); }
+  else if (slot === 'boots') { st.def = Math.round((1 + lv * 0.45) * m); st.crit = +(0.004 * (rarity + 1)).toFixed(3); }
+  else if (slot === 'ring') { st.atk = Math.round((1 + lv * 0.9) * m); st.crit = +(0.008 * (rarity + 1)).toFixed(3); }
+  else if (slot === 'amulet') { st.hp = Math.round((10 + lv * 7) * m); st.def = Math.round((lv * 0.3) * m); }
+  for (let i = 0; i < R.bonus; i++) {
+    const k = ['atk', 'def', 'hp', 'crit'][Math.floor(Math.random() * 4)];
+    if (k === 'atk') st.atk += Math.round(1 + lv * 0.5);
+    else if (k === 'def') st.def += Math.round(1 + lv * 0.35);
+    else if (k === 'hp') st.hp += Math.round(8 + lv * 4);
+    else st.crit = +(st.crit + 0.01).toFixed(3);
+  }
+  const names = ITEM_NAMES[slot];
+  const baseName = base?.name || names[Math.min(names.length - 1, Math.floor((lv - 1) / 10))];
+  const name = RARITY_SUFFIX[rarity] ? `${baseName} ${RARITY_SUFFIX[rarity]}` : baseName;
+  return { id: itemId(), slot, name, lv: Math.max(1, lv - 2), rarity, ...st, price: Math.round((8 + lv * 5) * (1 + rarity * 1.3)) };
+}
+
+// Quái rơi đồ: thường 16%, boss luôn rơi và dễ ra đồ hiếm.
+function rollDrop(foe, dropRate = 1) {
+  const chance = (foe.boss ? 1 : 0.16) * dropRate;
+  if (Math.random() >= chance) return null;
+  const slot = SLOT_IDS[Math.floor(Math.random() * SLOT_IDS.length)];
+  return makeItem(slot, foe.lv + Math.floor(Math.random() * 3) - 1, rollRarity(foe.boss ? 1.5 : 0));
+}
+
+function gearTotals(c) {
+  const t = { atk: 0, def: 0, hp: 0, crit: 0 };
+  for (const it of Object.values(c.equip || {})) if (it) { t.atk += it.atk || 0; t.def += it.def || 0; t.hp += it.hp || 0; t.crit += it.crit || 0; }
+  return t;
+}
+
+// Nhân vật cũ (trước khi có trang bị): đổi vũ khí, giáp mua ở cửa hàng thành đồ đang mặc.
+function ensureGear(c) {
+  if (c.equip) return;
+  c.equip = Object.fromEntries(SLOT_IDS.map((k) => [k, null]));
+  c.bag = []; c.chest = [];
+  if (c.weapon > 0) { const w = WEAPONS[c.weapon]; c.equip.weapon = makeItem('weapon', w.lv + 2, 0, { name: w.name, atk: w.atk }); }
+  if (c.armor > 0) { const a = ARMORS[c.armor]; c.equip.armor = makeItem('armor', a.lv + 2, 0, { name: a.name, def: a.def, hp: a.hp }); }
+  c.weapon = 0; c.armor = 0;
+}
+
 const MAX_LEVEL = 60;
 const HUNT_COOLDOWN_MS = 1100;
 
@@ -116,6 +204,7 @@ function newCharacter(name, cls) {
   return {
     name, cls, level: 1, xp: 0, gold: 200, hp: 1, statPoints: 0, str: 0, vit: 0,
     weapon: 0, armor: 0, caravan: 0, potions: { nho: 3, lon: 0 },
+    equip: { weapon: null, armor: null, helm: null, boots: null, ring: null, amulet: null }, bag: [], chest: [],
     town: 'donglac', cargo: {}, cargoCost: {}, travel: null,
     kills: 0, deaths: 0, tradeProfit: 0, bossKills: 0,
     lastRegen: Date.now(), lastHunt: 0, log: [],
@@ -124,12 +213,13 @@ function newCharacter(name, cls) {
 
 function stats(c) {
   const k = CLASSES[c.cls] || CLASSES.kiem;
-  const w = WEAPONS[c.weapon], a = ARMORS[c.armor];
+  const w = WEAPONS[c.weapon] || WEAPONS[0], a = ARMORS[c.armor] || ARMORS[0];
+  const gx = gearTotals(c);
   return {
-    maxHp: Math.round((100 + c.level * 22 + c.vit * 12 + a.hp) * k.hp),
-    atk: Math.round((8 + c.level * 3 + c.str * 2.5 + w.atk) * k.atk),
-    def: Math.round((2 + c.level * 1.1 + c.vit * 0.8 + a.def) * k.def),
-    crit: k.crit, steal: k.steal, regen: k.regen,
+    maxHp: Math.round((100 + c.level * 22 + c.vit * 12 + a.hp + gx.hp) * k.hp),
+    atk: Math.round((8 + c.level * 3 + c.str * 2.5 + w.atk + gx.atk) * k.atk),
+    def: Math.round((2 + c.level * 1.1 + c.vit * 0.8 + a.def + gx.def) * k.def),
+    crit: Math.min(0.75, k.crit + gx.crit), steal: k.steal, regen: k.regen,
     capacity: CARAVANS[c.caravan].cap + c.level,
   };
 }
@@ -211,6 +301,7 @@ function die(c) {
 }
 
 const api = {
+  RARITIES, SLOTS, SLOT_IDS, BAG_SIZE, CHEST_SIZE, makeItem, rollDrop, rollRarity, ensureGear, gearTotals,
   CLASSES, GOODS, TOWNS, WEAPONS, ARMORS, CARAVANS, GUARDS, POTIONS, MAX_LEVEL, HUNT_COOLDOWN_MS,
   DEFAULT_SETTINGS, rand, clamp, xpToNext, townIndex, monster, newCharacter, stats, cargoCount,
   addLog, regen, xpMul, gainXp, fight, die,

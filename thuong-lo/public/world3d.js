@@ -582,9 +582,10 @@ function sendPos(force = false) {
 }
 
 // ---------- Chữ bay (sát thương, phần thưởng) ----------
-function floatText(text, cls, pos, delay = 0) {
+function floatText(text, cls, pos, delay = 0, color = null) {
   setTimeout(() => {
     const d = document.createElement('div'); d.className = 'float ' + cls; d.textContent = text; labelsEl.append(d);
+    if (color) d.style.color = color;
     floats.push({ d, p: pos.clone().add(new THREE.Vector3(rnd(-0.4, 0.4), 0, rnd(-0.4, 0.4))), t: 0 });
   }, delay);
 }
@@ -640,6 +641,7 @@ async function doFight(m) {
       floatText(`+${x.xp} KN`, 'xp', top(player, 2.6));
       floatText(`+${x.gold} vàng`, 'gold', top(player, 2.6), 250);
       if (x.drop) floatText('🎁 ' + x.drop, 'gold', top(player, 2.6), 500);
+      if (x.item) lootFx(mp.clone(), x.item);
       if (x.levelUp) { floatText(`🎉 Cấp ${x.levelUp}!`, 'crit', top(player, 3), 700); levelUpFx(); }
       attackTarget = null;
     } else {
@@ -652,6 +654,95 @@ async function doFight(m) {
 }
 
 let shake = 0;
+// Cột sáng theo màu độ hiếm ở chỗ quái rơi đồ.
+const beams = [];
+function lootFx(pos, item) {
+  const R = window.TLGame.RARITIES[item.rarity];
+  const col = new THREE.Color(R.color);
+  const h = 3 + item.rarity * 1.5;
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.1 + item.rarity * 0.04, 0.4, h, 16, 1, true).translate(0, h / 2, 0),
+    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  const y = heightAt(pos.x, pos.z);
+  beam.position.set(pos.x, y, pos.z);
+  const halo = FX.glowSprite(col, 1.6 + item.rarity * 0.5, 0.9); halo.position.set(pos.x, y + 0.4, pos.z);
+  const gem = mesh(new THREE.OctahedronGeometry(0.22, 0), mat(col.getHex(), { emissive: col.getHex(), emissiveIntensity: 2.5 }), pos.x, y + 0.6, pos.z, false);
+  scene.add(beam, halo, gem);
+  beams.push({ beam, halo, gem, t: 0, life: 2.6 + item.rarity * 0.5, y });
+  sparks.emit(20 + item.rarity * 15, { x: pos.x, y: y + 0.5, z: pos.z, color: col.getHex(), speed: 2 + item.rarity, up: 1.2, life: 1.1, size: 0.18, gravity: 1.5, spread: 0.5 });
+  floatText(`${window.TLGame.SLOTS[item.slot].icon} ${item.name}`, 'loot', new THREE.Vector3(pos.x, y + 1.6, pos.z), 300, R.color);
+  if (item.rarity >= 3) shake = 0.2;
+}
+function updateBeams(dt, t) {
+  for (let i = beams.length - 1; i >= 0; i--) {
+    const b = beams[i]; b.t += dt;
+    const k = 1 - b.t / b.life;
+    b.beam.material.opacity = 0.55 * Math.min(1, b.t * 4) * Math.max(0, k);
+    b.beam.scale.x = b.beam.scale.z = 1 + Math.sin(t * 6) * 0.08;
+    b.halo.material.opacity = 0.9 * Math.max(0, k);
+    b.gem.rotation.y += dt * 3; b.gem.position.y = b.y + 0.6 + Math.sin(t * 4) * 0.12 + b.t * 0.3;
+    if (b.t >= b.life) { scene.remove(b.beam, b.halo, b.gem); b.beam.geometry.dispose(); b.beam.material.dispose(); b.halo.material.dispose(); b.gem.geometry.dispose(); beams.splice(i, 1); }
+  }
+}
+
+// ---------- Thanh công cụ trên màn hình game: chọn quái, tự săn, bình máu, hành trang ----------
+const MON_ICON = ['🐇', '🐺', '🥷', '🐍', '🦂', '🏇', '🐕', '🐪', '🧙', '🗿', '🦎', '🌑', '🐅', '👹', '🪓', '🐙', '🏴‍☠️', '🐉'];
+const bar = document.createElement('div');
+bar.className = 'world-bar';
+box.append(bar);
+// Dựng nút một lần cho mỗi thành, sau đó chỉ cập nhật chữ và màu: thay nút giữa lúc người chơi đang bấm sẽ làm mất cú bấm.
+let barTown = null;
+const barEls = { chips: [], auto: null, pots: {}, bag: null };
+function mkBtn(cls, title, on) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.title = title; b.setAttribute('aria-label', title); b.onclick = on; return b;
+}
+function buildBar() {
+  barTown = S.me.town;
+  const row1 = document.createElement('div'); row1.className = 'wb-mons';
+  barEls.chips = S.town.monsters.map((m, i) => {
+    const b = mkBtn('wchip', `${m.name} · Cấp ${m.lv} · ${m.xp} KN`, () => { window.tlSelect?.(m.id); W.attackType(m.id); renderBar(); });
+    const ic = document.createElement('span'); ic.className = 'wc-ic'; ic.textContent = MON_ICON[S.town.index * 3 + i] || '👾';
+    const tx = document.createElement('span'); tx.className = 'wc-tx';
+    const nm = document.createElement('b'); nm.textContent = m.name.replace(' (Boss)', '');
+    const lv = document.createElement('small'); lv.textContent = `Cấp ${m.lv}${m.boss ? ' · Boss' : ''}`;
+    tx.append(nm, lv); b.append(ic, tx); b.dataset.id = m.id; b.dataset.lv = m.lv;
+    row1.append(b);
+    return b;
+  });
+  const auto = document.getElementById('autoHunt');
+  barEls.auto = mkBtn('wbtn auto', 'Tự động săn quái đang chọn', () => {
+    if (!auto) return;
+    if (!window.tlSelected?.()) window.tlSelect?.(S.town.monsters[0].id);
+    auto.checked = !auto.checked; renderBar();
+  });
+  barEls.pots.nho = mkBtn('wbtn pot', 'Uống bình máu nhỏ', () => window.tlPotion?.('nho'));
+  barEls.pots.lon = mkBtn('wbtn pot', 'Uống đại hoàn đan', () => window.tlPotion?.('lon'));
+  barEls.bag = mkBtn('wbtn bag', 'Mở hành trang (phím I)', () => window.tlOpenInv?.());
+  const row2 = document.createElement('div'); row2.className = 'wb-acts';
+  row2.append(barEls.auto, barEls.pots.nho, barEls.pots.lon, barEls.bag);
+  bar.replaceChildren(row1, row2);
+}
+function renderBar() {
+  if (!S) return;
+  if (barTown !== S.me.town) buildBar();
+  const sel = window.tlSelected?.();
+  for (const b of barEls.chips) {
+    const diff = +b.dataset.lv - S.me.level;
+    const cls = diff >= 3 ? 'hard' : diff <= -3 ? 'easy' : 'even';
+    const on = sel === b.dataset.id;
+    b.className = 'wchip ' + cls + (on ? ' on' : '');
+    b.setAttribute('aria-pressed', String(on));
+  }
+  const autoOn = !!document.getElementById('autoHunt')?.checked;
+  barEls.auto.textContent = autoOn ? '⏸ Tự săn' : '▶ Tự săn';
+  barEls.auto.classList.toggle('on', autoOn);
+  barEls.auto.setAttribute('aria-pressed', String(autoOn));
+  barEls.pots.nho.textContent = `🧪 ${S.me.potions.nho || 0}`; barEls.pots.nho.disabled = !(S.me.potions.nho > 0);
+  barEls.pots.lon.textContent = `💊 ${S.me.potions.lon || 0}`; barEls.pots.lon.disabled = !(S.me.potions.lon > 0);
+  const n = S.me.bag?.length || 0;
+  barEls.bag.textContent = `🎒 ${n}/${window.TLGame.BAG_SIZE}`;
+  barEls.bag.classList.toggle('full', n >= window.TLGame.BAG_SIZE);
+}
+document.getElementById('autoHunt')?.addEventListener('change', renderBar);
 function levelUpFx() {
   const y = player.position.y;
   for (let i = 0; i < 4; i++) setTimeout(() => sparks.emit(40, { x: me.x, y: y + 0.2, z: me.z, color: i % 2 ? 0xffe27a : 0xfff6d0, speed: 1.2, up: 0.3, vy: 5, life: 1.3, size: 0.2, gravity: -1, spread: 1.1, drag: 0.6 }), i * 160);
@@ -724,6 +815,8 @@ W.update = (state) => {
   if (!state) return;
   S = state;
   card.hidden = false;
+  document.documentElement.classList.add('has3d');
+  renderBar();
   document.getElementById('worldTravel').hidden = !S.me.travel;
   if (S.me.travel) return;
   if (S.me.town !== townId) enterTown(S.me.town);
@@ -876,7 +969,7 @@ function tick() {
     targetRing.scale.setScalar(attackTarget.obj.scale.x * (1 + Math.sin(t * 6) * 0.06));
     targetRing.rotation.z = t;
   }
-  sparks.update(dt); dust.update(dt);
+  sparks.update(dt); dust.update(dt); updateBeams(dt, t);
   if (ambient) ambient.update(dt, t, me.x, me.z);
   FX.animateWater(dt);
   if (clouds) FX.animateClouds(clouds, dt);

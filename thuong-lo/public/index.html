@@ -77,6 +77,7 @@
     <button data-tab="travel">🐪 Hành trình</button>
     <button data-tab="shop">🛒 Cửa hàng</button>
     <button data-tab="char">🧭 Nhân vật</button>
+    <button data-open-inv>🎒 Hành trang</button>
     <button data-tab="rank">🏆 Xếp hạng</button>
     <button data-tab="chat" class="mobile-only">💬 Chat</button>
   </nav>
@@ -206,6 +207,35 @@
     </aside>
   </main>
 </section>
+
+<div class="inv-modal" id="invModal" hidden role="dialog" aria-modal="true" aria-labelledby="invTitle">
+  <div class="inv-box">
+    <header class="inv-head">
+      <h2 id="invTitle">🎒 Hành trang</h2>
+      <div class="gold num"><span class="coin" aria-hidden="true"></span><b id="invGold"></b></div>
+      <button class="inv-x" id="invClose" aria-label="Đóng">✕</button>
+    </header>
+    <div class="inv-body">
+      <section class="doll">
+        <div class="doll-grid" id="dollGrid"></div>
+        <dl class="doll-stats" id="dollStats"></dl>
+      </section>
+      <section class="bagwrap">
+        <div class="seg" id="bagSeg">
+          <button class="seg-btn on" data-bag="bag">Túi đồ <span id="bagCount"></span></button>
+          <button class="seg-btn" data-bag="chest">Rương kho <span id="chestCount"></span></button>
+        </div>
+        <div class="bag-grid" id="bagGrid"></div>
+        <div class="bag-actions" id="bagActions">
+          <button class="btn sm" data-sellmax="0">Bán hết đồ trắng</button>
+          <button class="btn sm" data-sellmax="1">Bán đồ trắng + xanh lá</button>
+        </div>
+        <p class="muted small" id="chestNote" hidden>Rương kho giữ đồ an toàn, mở được ở mọi thành (không mở được khi đang đi đường).</p>
+      </section>
+      <section class="detail" id="invDetail"><p class="muted">Chọn một món đồ để xem chi tiết.</p></section>
+    </div>
+  </div>
+</div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="config.js"></script>
