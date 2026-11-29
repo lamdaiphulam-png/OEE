@@ -20,6 +20,7 @@ function caiDat() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var log = ss.getSheetByName(SHEET_LOG) || ss.insertSheet(SHEET_LOG);
   if (log.getLastRow() === 0) { log.appendRow(LOG_HEADERS); log.setFrozenRows(1); }
+  log.getRange('B:B').setNumberFormat('@'); // giữ "Ngày ca" dạng chữ yyyy-mm-dd
   var mgr = ss.getSheetByName(SHEET_MGR) || ss.insertSheet(SHEET_MGR);
   if (mgr.getLastRow() === 0) {
     mgr.appendRow(MGR_HEADERS); mgr.setFrozenRows(1);
@@ -31,6 +32,11 @@ function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 function str_(v, max) { return String(v == null ? '' : v).slice(0, max || 120); }
+/** Ngày ca luôn đọc ra dạng yyyy-mm-dd, kể cả khi Google Sheet đã tự đổi thành ngày. */
+function dateKey_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), 'yyyy-MM-dd');
+  return String(v).replace(/^'/, '').trim();
+}
 
 /** Công nhân gửi điểm danh. Mỗi người mỗi ngày ca giữ một dòng; gửi lại thì cập nhật dòng đó. */
 function doPost(e) {
@@ -44,20 +50,19 @@ function doPost(e) {
   try {
     var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_LOG);
     if (!sh) { caiDat(); sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_LOG); }
-    var row = [new Date(), d.date, str_(d.workerId, 30), str_(d.name), str_(d.team), str_(d.shift, 20), str_(d.stop),
+    var row = [new Date(), "'" + d.date, str_(d.workerId, 30), str_(d.name), str_(d.team), str_(d.shift, 20), str_(d.stop),
       str_(d.pick, 5), d.arrival ? new Date(d.arrival) : '', str_(d.status, 20), d.lateMin == null ? '' : Number(d.lateMin) || 0,
       str_(d.deviceId, 40), d.queued ? 'có' : ''];
     var last = sh.getLastRow();
     var found = -1;
     if (last > 1) {
-      var keys = sh.getRange(2, 2, last - 1, 2).getDisplayValues();
+      var keys = sh.getRange(2, 2, last - 1, 2).getValues();
       for (var i = keys.length - 1; i >= 0; i--) {
-        if (keys[i][0] === d.date && keys[i][1] === row[2]) { found = i + 2; break; }
+        if (dateKey_(keys[i][0]) === d.date && String(keys[i][1]) === row[2]) { found = i + 2; break; }
       }
     }
     if (found > 0) sh.getRange(found, 1, 1, row.length).setValues([row]);
     else sh.appendRow(row);
-    sh.getRange(found > 0 ? found : sh.getLastRow(), 2).setNumberFormat('@');
   } finally { lock.releaseLock(); }
   return json_({ ok: true, received: new Date().toISOString() });
 }
@@ -88,9 +93,8 @@ function doGet(e) {
     var out = [];
     if (sh && sh.getLastRow() > 1) {
       var vals = sh.getRange(2, 1, sh.getLastRow() - 1, LOG_HEADERS.length).getValues();
-      var disp = sh.getRange(2, 2, sh.getLastRow() - 1, 1).getDisplayValues();
       for (var i = 0; i < vals.length; i++) {
-        var r = vals[i], date = disp[i][0];
+        var r = vals[i], date = dateKey_(r[1]);
         if (date < from || date > to) continue;
         if (m.teams.length && m.teams.indexOf(String(r[4])) < 0) continue;
         out.push({ received: r[0] instanceof Date ? r[0].toISOString() : '', date: date, workerId: String(r[2]), name: r[3], team: r[4], shift: r[5],

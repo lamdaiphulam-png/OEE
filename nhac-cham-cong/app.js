@@ -202,10 +202,13 @@ async function flushOutbox(){
     while(S.outbox.length){
       const item=S.outbox[0];
       const body=JSON.stringify({...item,queued:Date.now()-item.createdAt>5*MIN});
-      const r=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body});
-      const j=await r.json();
-      if(!j.ok)throw new Error(j.error||"lỗi");
-      S.outbox.shift();S.lastSent={date:item.date,status:item.status,at:Date.now()};save();
+      let r;
+      try{r=await fetch(url,{method:"POST",redirect:"follow",headers:{"Content-Type":"text/plain;charset=utf-8"},body})}
+      catch(e){throw new Error(navigator.onLine?"Máy chủ từ chối kết nối. Kiểm tra quyền truy cập của ứng dụng web là \"Bất kỳ ai\".":"Điện thoại đang mất mạng.")}
+      const text=await r.text();let j;
+      try{j=JSON.parse(text)}catch(e){throw new Error("Máy chủ trả về trang lạ (mã "+r.status+"). Có thể ứng dụng web chưa để quyền \"Bất kỳ ai\" hoặc cần triển khai lại.")}
+      if(!j.ok)throw new Error("Máy chủ báo lỗi: "+(j.error||"không rõ"));
+      S.outbox.shift();S.lastSent={date:item.date,status:item.status,at:Date.now()};S.sendError="";save();
     }
   }catch(e){S.sendError=String(e.message||e);save()}
   flushing=false;renderSend();
@@ -214,7 +217,9 @@ function renderSend(){
   const el=$("sendState");if(!el)return;
   if(!T().reportUrl){el.textContent="Chưa kết nối máy chủ báo cáo của quản lý. Điểm danh chỉ lưu trên máy này.";return}
   if(flushing){el.textContent="Đang gửi điểm danh cho quản lý…";return}
-  if(S.outbox.length){el.textContent="⚠ Còn "+S.outbox.length+" lần điểm danh chưa gửi được. Ứng dụng tự gửi lại khi có mạng.";return}
+  if(S.outbox.length){
+    el.innerHTML="⚠ Còn "+S.outbox.length+" lần điểm danh chưa gửi được."+(S.sendError?"<br><small>Lý do: "+esc(S.sendError)+"</small>":"")+'<br><button class="sbtn" id="btnResend" style="margin-top:6px">Gửi lại</button>';
+    $("btnResend").onclick=flushOutbox;return}
   if(S.lastSent){const l=S.lastSent;el.textContent="✓ Quản lý đã nhận điểm danh ngày "+(pad(parseYmd(l.date).getDate())+"/"+pad(parseYmd(l.date).getMonth()+1))+" (lúc "+hm(new Date(l.at))+").";return}
   el.textContent="Bấm \"có mặt\" khi tới điểm đón. Quản lý nhận được ngay.";
 }
