@@ -4,142 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Nhắc Giờ Xe Đón</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Nhắc công nhân ra điểm đón xe đúng giờ theo ca.">
+<meta name="theme-color" content="#1d2a38">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Xe đón">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
-<style>
-/* Layout: a full-width "bus stop board" status band on top, then roster | history, rules, then the stop timetable and reminder settings. */
-:root{
-  --bg:#eef1f4; --surface:#ffffff; --sunk:#e3e8ee; --line:#cfd6df;
-  --fg:#18212c; --muted:#5a6676;
-  --accent:#e8a100; --accent-ink:#1b1400;
-  --band:#1d2a38; --band-fg:#f2f5f8; --band-muted:#a9b6c5;
-  --ok:#1f8a4c; --ok-bg:#dcf2e4; --warn:#a86a00; --warn-bg:#fff0cc; --bad:#c2321f; --bad-bg:#fbe0db;
-  --f-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
-  --f-body:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  --f-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
-  --r:10px;
-}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#10161d; --surface:#18212b; --sunk:#202b37; --line:#2e3b49;
-  --fg:#e6ebf0; --muted:#97a4b3; --accent:#f5b31d; --accent-ink:#1b1400;
-  --band:#0a0f15; --band-fg:#f2f5f8; --band-muted:#8d9bab;
-  --ok:#4cc27e; --ok-bg:#16301f; --warn:#f0b43c; --warn-bg:#352a10; --bad:#ff7a66; --bad-bg:#3a1a15; color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#10161d; --surface:#18212b; --sunk:#202b37; --line:#2e3b49;
-  --fg:#e6ebf0; --muted:#97a4b3; --accent:#f5b31d; --accent-ink:#1b1400;
-  --band:#0a0f15; --band-fg:#f2f5f8; --band-muted:#8d9bab;
-  --ok:#4cc27e; --ok-bg:#16301f; --warn:#f0b43c; --warn-bg:#352a10; --bad:#ff7a66; --bad-bg:#3a1a15; color-scheme:dark}
-*{box-sizing:border-box}
-[hidden]{display:none!important}
-body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.5}
-.wrap{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-h1,h2,h3{font-family:var(--f-display);letter-spacing:.01em;text-wrap:balance;margin:0;line-height:1.1}
-h2{font-size:1.55rem;text-transform:uppercase}
-.label{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
-button,select,input{font:inherit;color:inherit}
-button{cursor:pointer}
-:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.num{font-variant-numeric:tabular-nums}
-
-/* status band */
-.band{background:var(--band);color:var(--band-fg);margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 20px);padding-bottom:24px;border-bottom:6px solid var(--accent)}
-.band .label{color:var(--band-muted)}
-.topline{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
-.brand{display:flex;align-items:center;gap:10px}
-.brand h1{font-size:1.5rem;text-transform:uppercase}
-.punch-icon{width:30px;height:30px;border-radius:6px;background:var(--accent);display:grid;place-items:center;color:var(--accent-ink);font-family:var(--f-display);font-weight:700}
-.who{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.who input{background:transparent;border:1px solid #3c4c5e;border-radius:6px;padding:6px 10px;color:var(--band-fg);width:200px;max-width:100%}
-.clock{font-family:var(--f-mono);font-size:1.1rem;color:var(--band-muted)}
-.status{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px;margin-top:22px;align-items:end}
-.state-chip{display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border-radius:999px;font-weight:700;font-size:.85rem;text-transform:uppercase;letter-spacing:.05em}
-.state-chip::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
-.chip-ok{background:var(--ok-bg);color:var(--ok)} .chip-warn{background:var(--warn-bg);color:var(--warn)} .chip-bad{background:var(--bad-bg);color:var(--bad)} .chip-idle{background:#2b3a4a;color:#c9d4df}
-.headline{font-family:var(--f-display);font-size:clamp(2rem,5.5vw,3.4rem);font-weight:700;margin:10px 0 4px;text-wrap:balance;line-height:1.02}
-.sub{color:var(--band-muted);max-width:60ch}
-.countdown{font-family:var(--f-mono);font-weight:700;font-size:clamp(2.4rem,7vw,4.2rem);letter-spacing:-.02em;line-height:1}
-.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
-.btn{border:0;border-radius:8px;padding:12px 18px;font-weight:700;font-size:1rem}
-.btn-in{background:var(--accent);color:var(--accent-ink)}
-.btn-out{background:var(--band-fg);color:var(--band)}
-.btn-ghost{background:transparent;border:1px solid #3c4c5e;color:var(--band-fg);font-weight:600}
-.btn[disabled]{opacity:.35;cursor:not-allowed}
-.shiftcard{background:#ffffff10;border:1px solid #ffffff1c;border-radius:var(--r);padding:14px 16px}
-.shiftcard .row{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed #ffffff1c}
-.shiftcard .row:last-child{border-bottom:0}
-.shiftcard b{font-family:var(--f-mono);font-weight:500}
-
-/* alert toast */
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:20;width:min(560px,calc(100% - 32px));background:var(--surface);color:var(--fg);border:2px solid var(--bad);border-radius:var(--r);box-shadow:0 12px 30px #0004;padding:14px 16px;display:flex;gap:12px;align-items:flex-start}
-.toast.warn{border-color:var(--warn)}
-.toast p{margin:2px 0 0;color:var(--muted)}
-.toast button{margin-left:auto;background:var(--sunk);border:0;border-radius:6px;padding:6px 12px;font-weight:600;flex:none}
-
-/* main */
-main{padding-block:28px 48px;display:grid;gap:28px}
-.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:28px}
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px;min-width:0}
-.panel-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:14px}
-.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
-.day{background:var(--sunk);border-radius:8px;padding:8px 4px;text-align:center;border:2px solid transparent}
-.day.today{border-color:var(--accent)}
-.day .d{font-weight:700;font-size:.8rem}
-.day .dt{font-size:.72rem;color:var(--muted)}
-.day select{width:100%;margin-top:6px;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:4px 0;font-size:.8rem;text-align:center}
-.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:.82rem;color:var(--muted)}
-.legend b{color:var(--fg);font-family:var(--f-mono);font-weight:500}
-.swap{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:end}
-.field{display:grid;gap:4px}
-.field input,.field select{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:7px 9px;min-width:0}
-.sbtn{border:1px solid var(--line);background:var(--sunk);border-radius:6px;padding:7px 12px;font-weight:600}
-.sbtn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.note{font-size:.82rem;color:var(--muted);margin:8px 0 0}
-.overrides{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:4px;font-size:.85rem}
-.overrides li{display:flex;justify-content:space-between;gap:8px;background:var(--sunk);padding:5px 10px;border-radius:6px}
-.overrides button{border:0;background:none;color:var(--bad);font-weight:600}
-
-.tablebox{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:.88rem}
-th{text-align:left;font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
-td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-td.mono{font-family:var(--f-mono);font-size:.82rem;white-space:nowrap}
-.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.75rem;font-weight:600;margin:1px 2px 1px 0;white-space:nowrap}
-.t-ok{background:var(--ok-bg);color:var(--ok)} .t-warn{background:var(--warn-bg);color:var(--warn)} .t-bad{background:var(--bad-bg);color:var(--bad)}
-.sample{font-size:.7rem;color:var(--muted);border:1px dashed var(--line);padding:0 5px;border-radius:4px;margin-left:4px}
-.stats{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:12px}
-.stat .v{font-family:var(--f-display);font-size:1.8rem;font-weight:700;line-height:1}
-.stat .v.bad{color:var(--bad)}
-
-.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px}
-.rule{border-top:4px solid var(--bad);background:var(--surface);border-radius:0 0 var(--r) var(--r);padding:14px 16px;border-left:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
-.rule h3{font-size:1.2rem;margin-bottom:6px}
-.rule p{margin:0;font-size:.88rem;color:var(--muted)}
-.rule .fix{margin-top:8px;color:var(--fg);font-size:.88rem}
-.rule .fix::before{content:"Cách tránh: ";font-weight:700;color:var(--ok)}
-
-.settings{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px 28px;align-items:start}
-.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-@media (max-width:700px){.settings{grid-template-columns:minmax(0,1fr)}}
-.shiftset{display:grid;grid-template-columns:auto minmax(110px,1fr) minmax(110px,1fr);gap:6px 10px;align-items:center;font-size:.88rem}
-.shiftset input{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:5px 6px;font-family:var(--f-mono);font-size:.85rem;min-width:0;width:100%}
-.inline{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-
-@media (max-width:820px){.status,.grid2{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:460px){.week{gap:3px}.day{padding:6px 2px}.day select{font-size:.72rem}}
-@media (prefers-reduced-motion:no-preference){.pulse{animation:pulse 1.2s ease-in-out infinite}@keyframes pulse{50%{opacity:.55}}}
-.who select{background:var(--band);border:1px solid #3c4c5e;border-radius:6px;padding:6px 8px;color:var(--band-fg);max-width:100%}
-.stopline{display:inline-flex;gap:8px;align-items:baseline;margin-top:6px;color:var(--band-fg);font-weight:600}
-.stopline .label{color:var(--accent)}
-.tt{min-width:560px}
-.tt td,.tt th{padding:6px 6px}
-.tt input{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:5px 6px;min-width:0;width:100%}
-.tt input[type=time]{font-family:var(--f-mono);font-size:.85rem}
-.tt .del{border:0;background:none;color:var(--bad);font-weight:600}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-
 <header class="band">
   <div class="wrap">
     <div class="topline">
@@ -179,6 +57,7 @@ td.mono{font-family:var(--f-mono);font-size:.82rem;white-space:nowrap}
 </header>
 
 <main class="wrap">
+  <div class="banner" id="updBanner" hidden><span id="updText"></span><button class="sbtn" id="updBtn" hidden>Tải lại</button></div>
   <div class="grid2">
     <section class="panel" aria-labelledby="h-roster">
       <div class="panel-head"><h2 id="h-roster">Phân ca tuần</h2><span class="label">Lặp lại hằng tuần</span></div>
@@ -206,6 +85,34 @@ td.mono{font-family:var(--f-mono);font-size:.82rem;white-space:nowrap}
     </section>
   </div>
 
+  <section aria-labelledby="h-tools">
+    <div class="panel-head"><h2 id="h-tools">Nhắc trên điện thoại</h2><span class="label">Làm một lần</span></div>
+    <div class="tools">
+      <div class="tool">
+        <h3>1. Cài ứng dụng</h3>
+        <p id="installHint">Android: bấm nút bên dưới hoặc menu ⋮ → "Thêm vào màn hình chính". iPhone: mở bằng Safari, bấm nút Chia sẻ → "Thêm vào MH chính".</p>
+        <div class="inline"><button class="sbtn primary" id="btnInstall" hidden>Cài vào điện thoại</button><span class="tag t-ok" id="installed" hidden>Đã cài</span></div>
+      </div>
+      <div class="tool">
+        <h3>2. Đưa giờ xe vào Lịch</h3>
+        <p>Tạo lịch 4 tuần tới, mỗi chuyến xe có báo thức <span id="alarmTxt">30 và 10 phút trước</span> và nhắc tối hôm trước. Lịch điện thoại vẫn báo khi ứng dụng đang tắt.</p>
+        <div class="inline"><button class="sbtn primary" id="btnIcs">Tải lịch xe (.ics)</button></div>
+        <p class="note">Đổi ca hoặc đổi điểm đón thì tải lại lịch và xoá lịch cũ.</p>
+      </div>
+      <div class="tool">
+        <h3>3. Thông báo và chuông</h3>
+        <p>Khi ứng dụng đang mở, điện thoại báo và đổ chuông trước giờ xe.</p>
+        <div class="inline"><button class="sbtn" id="btnNotify">Cho phép thông báo</button><button class="sbtn" id="btnTest">Thử chuông</button></div>
+      </div>
+      <div class="tool">
+        <h3>Sao lưu dữ liệu</h3>
+        <p>Lưu phân ca, điểm đón và lịch sử ra file để chuyển sang máy mới hoặc khôi phục khi lỡ xoá.</p>
+        <div class="inline"><button class="sbtn" id="btnBackup">Xuất file sao lưu</button><label class="sbtn" for="fileRestore" tabindex="0">Nhập file sao lưu</label><input type="file" id="fileRestore" class="filein" accept=".json,application/json"></div>
+        <p class="note" id="backupMsg" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+
   <section aria-labelledby="h-rules">
     <div class="panel-head"><h2 id="h-rules">5 lỗi khi đi xe đưa đón</h2></div>
     <div class="rules">
@@ -218,33 +125,29 @@ td.mono{font-family:var(--f-mono);font-size:.82rem;white-space:nowrap}
   </section>
 
   <section class="panel" aria-labelledby="h-tt">
-    <div class="panel-head"><h2 id="h-tt">Lịch xe theo điểm đón</h2><span class="label">Giờ xe đón cho từng ca</span></div>
-    <div class="tablebox"><table class="tt">
-      <thead id="ttHead"></thead><tbody id="ttBody"></tbody>
-    </table></div>
-    <div class="inline"><button class="sbtn" id="addStop">Thêm điểm đón</button></div>
-    <p class="note">Các điểm và giờ có sẵn là ví dụ. Sửa theo lịch xe thật của công ty.</p>
+    <div class="panel-head"><h2 id="h-tt">Lịch xe theo điểm đón</h2><span class="label" id="ttSource">Lịch công ty</span></div>
+    <p class="ttinfo" id="ttInfo"></p>
+    <div class="tablebox"><table class="tt"><thead id="ttHead"></thead><tbody id="ttBody"></tbody></table></div>
+    <details class="admin" id="admin">
+      <summary>Dành cho tổ trưởng: sửa lịch xe</summary>
+      <p class="note">Sửa giờ trong bảng rồi bấm "Xuất file lịch xe". Tải file lên thư mục <code>nhac-cham-cong/data/</code> trên GitHub, thay file <code>lich-xe.json</code> cũ. Mọi điện thoại nhận lịch mới ở lần mở ứng dụng tiếp theo.</p>
+      <div class="inline">
+        <button class="sbtn" id="btnEdit">Sửa lịch trên máy này</button>
+        <button class="sbtn" id="addStop" hidden>Thêm điểm đón</button>
+        <button class="sbtn primary" id="btnExportTT" hidden>Xuất file lịch xe</button>
+        <button class="sbtn" id="btnDropTT" hidden>Bỏ bản sửa, dùng lịch công ty</button>
+      </div>
+    </details>
   </section>
 
   <section class="panel" aria-labelledby="h-set">
-    <div class="panel-head"><h2 id="h-set">Giờ ca và nhắc nhở</h2><span class="label">Theo quy định của xưởng</span></div>
-    <div class="settings">
-      <div>
-        <div class="label" style="margin-bottom:8px">Giờ ca (vào – ra)</div>
-        <div class="shiftset" id="shiftSet"></div>
-      </div>
-      <div class="nums">
+    <div class="panel-head"><h2 id="h-set">Nhắc nhở</h2><span class="label">Cài trên máy này</span></div>
+    <div class="nums" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))">
         <div class="field"><label class="label" for="early">Có mặt trước giờ xe (phút)</label><input type="number" id="early" min="0" max="30"></div>
         <div class="field"><label class="label" for="lead1">Nhắc chuẩn bị đi (phút trước)</label><input type="number" id="lead1" min="1" max="180"></div>
         <div class="field"><label class="label" for="lead2">Nhắc ra điểm đón (phút trước)</label><input type="number" id="lead2" min="1" max="60"></div>
         <div class="field"><label class="label" for="evening">Giờ nhắc ca ngày mai</label><input type="time" id="evening"></div>
-      </div>
     </div>
-    <div class="inline">
-      <button class="sbtn" id="btnNotify">Cho phép thông báo trình duyệt</button>
-      <button class="sbtn" id="btnTest">Thử chuông nhắc</button>
-    </div>
-    <p class="note">Dữ liệu chỉ lưu trên trình duyệt của máy này. Giữ trang mở (hoặc ghim tab) để nhận nhắc nhở đúng giờ.</p>
   </section>
 </main>
 
@@ -252,280 +155,6 @@ td.mono{font-family:var(--f-mono);font-size:.82rem;white-space:nowrap}
   <div><strong id="tTitle"></strong><p id="tBody"></p></div>
   <button id="tClose">Đã hiểu</button>
 </div>
-
-<script>
-(function(){
-const KEY="nhac-xe-don-v1";
-const DOW=["CN","T2","T3","T4","T5","T6","T7"];
-const pad=n=>String(n).padStart(2,"0");
-const ymd=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
-const hm=d=>pad(d.getHours())+":"+pad(d.getMinutes());
-const parseYmd=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
-const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
-const atTime=(base,t)=>{const[h,m]=t.split(":").map(Number);const x=new Date(base);x.setHours(h,m,0,0);return x};
-const MIN=60000;
-const uid=()=>"s"+Math.random().toString(36).slice(2,8);
-
-function defaults(){
-  const st={
-    worker:"",
-    shifts:{C1:{name:"Ca 1",start:"06:00",end:"14:00"},C2:{name:"Ca 2",start:"14:00",end:"22:00"},C3:{name:"Ca 3",start:"22:00",end:"06:00"},HC:{name:"Hành chính",start:"08:00",end:"17:00"}},
-    stops:[
-      {id:"a",name:"Điểm 1 – Chợ phường (mẫu)",times:{C1:"05:10",C2:"13:10",C3:"21:10",HC:"07:10"}},
-      {id:"b",name:"Điểm 2 – Ngã ba trạm y tế (mẫu)",times:{C1:"05:20",C2:"13:20",C3:"21:20",HC:"07:20"}},
-      {id:"c",name:"Điểm 3 – Cổng trường THCS (mẫu)",times:{C1:"05:30",C2:"13:30",C3:"21:30",HC:"07:30"}}
-    ],
-    myStop:"b",
-    roster:["OFF","C1","C1","C1","C2","C2","C2"],
-    overrides:{}, log:{}, fired:{},
-    early:5, lead1:30, lead2:10, evening:"20:00"
-  };
-  const t=new Date(); t.setHours(0,0,0,0);
-  [[1,-6],[2,-2],[3,4],[4,"skip"],[5,-8],[6,"miss"]].forEach(([back,off])=>{
-    const ds=ymd(addDays(t,-back)), inst=instanceOf(st,ds); if(!inst)return;
-    st.log[ds]=off==="skip"?{skip:true,sample:true}:off==="miss"?{sample:true,miss:true}:{arr:inst.pick.getTime()+off*MIN,stop:st.myStop,sample:true};
-  });
-  st.since=ymd(addDays(t,-6));
-  return st;
-}
-function load(){try{const r=localStorage.getItem(KEY);if(r)return Object.assign(defaults(),JSON.parse(r))}catch(e){}return defaults()}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-
-function stopOf(st){return st.stops.find(s=>s.id===st.myStop)||st.stops[0]||null}
-function shiftIdFor(st,dstr){return st.overrides[dstr]??st.roster[parseYmd(dstr).getDay()]}
-function instanceOf(st,dstr){
-  const id=shiftIdFor(st,dstr), sh=st.shifts[id]; if(!sh)return null;
-  const base=parseYmd(dstr), start=atTime(base,sh.start);
-  const stop=stopOf(st); const pt=stop&&stop.times[id];
-  let pick=pt?atTime(base,pt):new Date(start.getTime()-45*MIN);
-  if(pick>start)pick=addDays(pick,-1);
-  return {date:dstr,id,name:sh.name,start,pick,stopName:stop?stop.name:"(chưa chọn điểm đón)",hasTime:!!pt};
-}
-
-let S=load();
-const $=id=>document.getElementById(id);
-
-/* the pickup that needs attention now */
-function primary(now){
-  const today=new Date(now);today.setHours(0,0,0,0);
-  for(let i=-1;i<=8;i++){
-    const inst=instanceOf(S,ymd(addDays(today,i)));if(!inst)continue;
-    const rec=S.log[inst.date]||{};
-    if(rec.arr||rec.skip){if(now<inst.start.getTime())return inst;continue}
-    if(now<=inst.pick.getTime()+60*MIN)return inst;
-  }
-  return null;
-}
-function nextAfter(inst){
-  for(let i=1;i<=8;i++){const n=instanceOf(S,ymd(addDays(parseYmd(inst.date),i)));if(n)return n}
-  return null;
-}
-
-function verdict(inst,rec,now){
-  if(rec.skip)return [["warn","Không đi xe"]];
-  if(rec.arr){
-    const late=Math.round((rec.arr-inst.pick.getTime())/MIN);
-    if(late>0)return [["bad","Đến muộn "+late+"′"]];
-    if(-late<S.early)return [["warn","Sát giờ ("+(-late)+"′ trước)"]];
-    return [["ok","Đúng giờ ("+(-late)+"′ trước)"]];
-  }
-  if(now>inst.pick.getTime())return [["bad","Lỡ xe / chưa xác nhận"]];
-  return [];
-}
-
-function fmtDur(ms){ms=Math.abs(ms);const t=Math.floor(ms/1000),h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return (h>0?h+":"+pad(m):pad(m))+":"+pad(s)}
-function fmtMin(ms){const m=Math.round(ms/MIN);return m>=60?Math.floor(m/60)+" giờ "+(m%60)+" phút":m+" phút"}
-function dayLabel(ds,now){
-  const t=ymd(new Date(now)),tm=ymd(addDays(new Date(now),1));
-  return ds===t?"hôm nay":ds===tm?"ngày mai":DOW[parseYmd(ds).getDay()]+" "+parseYmd(ds).toLocaleDateString("vi-VN",{day:"2-digit",month:"2-digit"});
-}
-
-function renderStatus(){
-  const now=Date.now(), nd=new Date(now);
-  $("clock").textContent=nd.toLocaleTimeString("vi-VN",{hour12:false})+" · "+DOW[nd.getDay()]+" "+nd.toLocaleDateString("vi-VN");
-  const inst=primary(now), chip=$("chip"), cd=$("countdown");
-  const set=(cls,txt,head,sub,cdl,cdv)=>{chip.className="state-chip "+cls;chip.textContent=txt;$("headline").textContent=head;$("sub").textContent=sub;$("cdLabel").textContent=cdl;cd.textContent=cdv};
-  cd.classList.remove("pulse");
-  if(!inst){set("chip-idle","Chưa có ca","Chưa có ca nào trong 7 ngày tới","Xếp ca ở mục Phân ca tuần bên dưới.","Xe đến sau","--:--");
-    $("btnArrive").disabled=true;$("btnSkip").disabled=true;["sName","sPick","sBy","sTime"].forEach(i=>$(i).textContent="–");return}
-  const rec=S.log[inst.date]||{}, p=inst.pick.getTime(), by=p-S.early*MIN, dl=dayLabel(inst.date,now);
-  $("sName").textContent=inst.name+" · "+dl;
-  $("sPick").textContent=hm(inst.pick);
-  $("sBy").textContent=hm(new Date(by));
-  $("sTime").textContent=hm(inst.start);
-  $("btnArrive").disabled=!!rec.arr||now<p-3*60*MIN;
-  $("btnSkip").disabled=!!rec.arr;
-  $("btnSkip").textContent=rec.skip?"Huỷ: tôi vẫn đi xe":"Hôm nay không đi xe";
-  const where=" tại "+inst.stopName;
-  if(rec.skip){set("chip-idle","Không đi xe",inst.name+" "+dl+": không đi xe","Nhớ báo tổ trưởng hoặc tài xế để xe không phải chờ. Tự đến xưởng trước "+hm(inst.start)+".","Vào ca sau",fmtDur(inst.start-now));return}
-  if(rec.arr){const n=nextAfter(inst);set("chip-ok","Đã có mặt","Đã ở điểm đón lúc "+hm(new Date(rec.arr)),"Ca tiếp theo: "+(n?n.name+" "+dayLabel(n.date,now)+", xe đón "+hm(n.pick):"chưa xếp")+".","Vào ca sau",fmtDur(inst.start-now));return}
-  if(now<p-S.lead1*MIN) set("chip-idle","Chuyến xe tiếp theo","Xe đón "+inst.name+" "+dl+" lúc "+hm(inst.pick),"Có mặt"+where+" trước "+hm(new Date(by))+". Công cụ nhắc trước "+S.lead1+" và "+S.lead2+" phút.","Xe đến sau",fmtDur(p-now));
-  else if(now<p-S.lead2*MIN) set("chip-warn","Chuẩn bị đi","Còn "+fmtMin(p-now)+" là xe đến","Chuẩn bị đồ, mang thẻ nhân viên và đi ra"+where+".","Xe đến sau",fmtDur(p-now));
-  else if(now<p){set("chip-bad","Ra điểm đón ngay","Xe đến trong "+fmtMin(p-now)+"!","Đi ngay ra"+where+". Xe không chờ người đến muộn.","Xe đến sau",fmtDur(p-now));cd.classList.add("pulse")}
-  else {set("chip-bad","Đã qua giờ xe","Xe đã đến giờ đón "+hm(inst.pick),"Nếu đã lên xe, bấm \"có mặt\". Nếu lỡ xe, gọi tổ trưởng ngay và tự đến xưởng trước "+hm(inst.start)+".","Đã qua giờ xe",fmtDur(now-p));cd.classList.add("pulse")}
-}
-
-/* reminders */
-let soundOn=false, ctx=null;
-function beep(times){
-  if(!soundOn)return;
-  try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();
-    for(let i=0;i<times;i++){const o=ctx.createOscillator(),g=ctx.createGain();o.type="square";o.frequency.value=880;
-      const t=ctx.currentTime+i*0.35;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.25,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.25);
-      o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+0.3)}}catch(e){}
-}
-function alertUser(level,title,body){
-  $("tTitle").textContent=title;$("tBody").textContent=body;
-  $("toast").className="toast"+(level==="warn"?" warn":"");$("toast").hidden=false;
-  beep(level==="warn"?2:4);
-  try{if("Notification" in window&&Notification.permission==="granted")new Notification(title,{body})}catch(e){}
-}
-function fire(k,at,now,lvl,t,b){if(now>=at&&now<at+10*MIN&&!S.fired[k]){S.fired[k]=1;save();alertUser(lvl,t,b)}}
-function checkReminders(){
-  const now=Date.now(), today=new Date(now);today.setHours(0,0,0,0);
-  // evening reminder about tomorrow's shift and bus
-  const tm=instanceOf(S,ymd(addDays(today,1)));
-  if(tm&&!(S.log[tm.date]||{}).skip){
-    const ev=atTime(today,S.evening).getTime();
-    if(ev<tm.pick.getTime()-60*MIN) fire(tm.date+"#eve",ev,now,"warn","Ngày mai đi "+tm.name,"Xe đón lúc "+hm(tm.pick)+" tại "+tm.stopName+". Có mặt trước "+hm(new Date(tm.pick.getTime()-S.early*MIN))+".");
-  }
-  const inst=primary(now); if(!inst)return;
-  const rec=S.log[inst.date]||{}; if(rec.arr||rec.skip)return;
-  const p=inst.pick.getTime();
-  fire(inst.date+"#1",p-S.lead1*MIN,now,"warn","Còn "+S.lead1+" phút xe đón "+inst.name,"Chuẩn bị đi ra "+inst.stopName+". Xe đón lúc "+hm(inst.pick)+".");
-  fire(inst.date+"#2",p-S.lead2*MIN,now,"bad","Ra điểm đón ngay!","Còn "+S.lead2+" phút xe đến "+inst.stopName+".");
-  fire(inst.date+"#3",p,now,"bad","Đến giờ xe đón","Bạn chưa xác nhận có mặt. Lỡ xe thì gọi tổ trưởng ngay.");
-}
-
-/* roster */
-function shiftOptions(sel,val,short){
-  sel.innerHTML="";
-  [...Object.entries(S.shifts).map(([k,v])=>[k,short?k:v.name]),["OFF","Nghỉ"]].forEach(([k,n])=>{const o=document.createElement("option");o.value=k;o.textContent=n;if(k===val)o.selected=true;sel.appendChild(o)});
-}
-function renderWeek(){
-  const w=$("week");w.innerHTML="";
-  const today=new Date();today.setHours(0,0,0,0);
-  const monday=addDays(today,-((today.getDay()+6)%7));
-  for(let i=0;i<7;i++){
-    const d=addDays(monday,i),dow=d.getDay(),ds=ymd(d),inst=instanceOf(S,ds);
-    const cell=document.createElement("div");cell.className="day"+(ds===ymd(today)?" today":"");
-    cell.innerHTML='<div class="d">'+DOW[dow]+'</div><div class="dt num">'+pad(d.getDate())+"/"+pad(d.getMonth()+1)+'</div>';
-    const sel=document.createElement("select");sel.id="roster-"+dow;sel.setAttribute("aria-label","Ca thường lệ "+DOW[dow]);
-    shiftOptions(sel,S.roster[dow],true);
-    sel.onchange=()=>{S.roster[dow]=sel.value;save();renderAll()};
-    cell.appendChild(sel);
-    const pk=document.createElement("div");pk.className="dt num";pk.style.marginTop="4px";
-    pk.textContent=inst?"xe "+hm(inst.pick)+(S.overrides[ds]?" · đổi":""):"–";
-    cell.appendChild(pk);w.appendChild(cell);
-  }
-  $("legend").innerHTML=Object.entries(S.shifts).map(([k,s])=>"<b>"+k+"</b> "+s.name+" "+s.start+"–"+s.end).join(" · ");
-  shiftOptions($("ovShift"),"C2");
-  const ol=$("ovList");ol.innerHTML="";
-  Object.keys(S.overrides).sort().forEach(ds=>{
-    const li=document.createElement("li"),id=S.overrides[ds],inst=instanceOf(S,ds);
-    li.innerHTML='<span class="num">'+DOW[parseYmd(ds).getDay()]+" "+parseYmd(ds).toLocaleDateString("vi-VN")+" → <b>"+(S.shifts[id]?.name||"Nghỉ")+"</b>"+(inst?" · xe "+hm(inst.pick):"")+"</span>";
-    const b=document.createElement("button");b.textContent="Bỏ";b.onclick=()=>{delete S.overrides[ds];save();renderAll()};
-    li.appendChild(b);ol.appendChild(li);
-  });
-}
-
-/* history */
-function historyRows(){
-  const now=Date.now(),rows=[];const today=new Date();today.setHours(0,0,0,0);
-  for(let i=0;i<14;i++){
-    const ds=ymd(addDays(today,-i)),inst=instanceOf(S,ds),rec=S.log[ds]||{};
-    if(!inst||ds<S.since)continue;
-    if(inst.pick.getTime()>now&&!rec.arr&&!rec.skip)continue;
-    rows.push({ds,inst,rec,v:verdict(inst,rec,now)});
-  }
-  return rows;
-}
-function renderLog(){
-  const rows=historyRows(),tb=$("logBody");tb.innerHTML="";
-  let bad=0,ok=0;
-  rows.forEach(r=>{
-    if(r.v.some(x=>x[0]==="bad"))bad++;else if(r.v.some(x=>x[0]==="ok"))ok++;
-    const d=parseYmd(r.ds),tr=document.createElement("tr");
-    tr.innerHTML='<td class="mono">'+DOW[d.getDay()]+" "+pad(d.getDate())+"/"+pad(d.getMonth()+1)+(r.rec.sample?'<span class="sample">mẫu</span>':"")+"</td><td>"+r.inst.name+'</td><td class="mono">'+hm(r.inst.pick)+'</td><td class="mono">'+(r.rec.arr?hm(new Date(r.rec.arr)):"–")+"</td><td>"+r.v.map(([l,t])=>'<span class="tag t-'+l+'">'+t+"</span>").join("")+"</td>";
-    tb.appendChild(tr);
-  });
-  if(!rows.length)tb.innerHTML='<tr><td colspan="5" style="color:var(--muted)">Chưa có chuyến xe nào được ghi. Bấm "Tôi đã có mặt ở điểm đón" khi tới nơi.</td></tr>';
-  $("stats").innerHTML='<div class="stat"><div class="v num">'+rows.length+'</div><div class="label">Chuyến xe</div></div><div class="stat"><div class="v num">'+ok+'</div><div class="label">Đến đúng giờ</div></div><div class="stat"><div class="v num'+(bad?" bad":"")+'">'+bad+'</div><div class="label">Muộn / lỡ xe</div></div>';
-  $("clearSample").hidden=!Object.values(S.log).some(r=>r.sample);
-}
-
-/* stop timetable */
-function renderStops(){
-  const ids=Object.keys(S.shifts);
-  $("ttHead").innerHTML="<tr><th>Điểm đón</th>"+ids.map(k=>"<th>"+S.shifts[k].name+"</th>").join("")+"<th></th></tr>";
-  const tb=$("ttBody");tb.innerHTML="";
-  S.stops.forEach(st=>{
-    const tr=document.createElement("tr");
-    const td0=document.createElement("td"),nm=document.createElement("input");nm.id="stop-"+st.id;nm.value=st.name;nm.setAttribute("aria-label","Tên điểm đón");
-    nm.onchange=()=>{st.name=nm.value.trim()||st.name;save();renderAll()};td0.appendChild(nm);tr.appendChild(td0);
-    ids.forEach(k=>{const td=document.createElement("td"),i=document.createElement("input");i.type="time";i.id="stop-"+st.id+"-"+k;i.value=st.times[k]||"";
-      i.setAttribute("aria-label",st.name+" "+S.shifts[k].name);i.onchange=()=>{st.times[k]=i.value;save();renderAll()};td.appendChild(i);tr.appendChild(td)});
-    const td=document.createElement("td"),b=document.createElement("button");b.className="del";b.textContent="Xoá";
-    b.onclick=()=>{if(S.stops.length<2)return;S.stops=S.stops.filter(x=>x!==st);if(S.myStop===st.id)S.myStop=S.stops[0].id;save();renderStops();renderAll()};
-    td.appendChild(b);tr.appendChild(td);tb.appendChild(tr);
-  });
-  const sel=$("myStop");sel.innerHTML="";
-  S.stops.forEach(st=>{const o=document.createElement("option");o.value=st.id;o.textContent=st.name;if(st.id===S.myStop)o.selected=true;sel.appendChild(o)});
-}
-
-function renderSettings(){
-  const box=$("shiftSet");box.innerHTML="";
-  Object.entries(S.shifts).forEach(([k,s])=>{
-    const n=document.createElement("span");n.textContent=s.name;box.appendChild(n);
-    ["start","end"].forEach(f=>{const i=document.createElement("input");i.type="time";i.id="set-"+k+"-"+f;i.value=s[f];i.setAttribute("aria-label",s.name+(f==="start"?" bắt đầu":" kết thúc"));
-      i.onchange=()=>{if(i.value){s[f]=i.value;save();renderStops();renderAll()}};box.appendChild(i)});
-  });
-  ["early","lead1","lead2"].forEach(k=>{const i=$(k);i.value=S[k];i.onchange=()=>{const v=parseInt(i.value,10);if(!isNaN(v)&&v>=0){S[k]=v;save();renderAll()}}});
-  $("evening").value=S.evening;$("evening").onchange=e=>{if(e.target.value){S.evening=e.target.value;save()}};
-}
-
-function renderAll(){renderStatus();renderWeek();renderLog()}
-
-/* events */
-$("worker").value=S.worker;
-$("worker").oninput=e=>{S.worker=e.target.value;save()};
-$("myStop").onchange=e=>{S.myStop=e.target.value;save();renderAll()};
-$("btnArrive").onclick=()=>{
-  const now=Date.now(),inst=primary(now);if(!inst)return;
-  const rec=S.log[inst.date]={arr:now,stop:S.myStop};save();
-  const late=Math.round((now-inst.pick.getTime())/MIN);
-  if(late>0)alertUser("bad","Đã ghi: đến muộn "+late+" phút","Nếu xe đã đi, gọi tổ trưởng ngay và tự đến xưởng trước "+hm(inst.start)+".");
-  renderAll();
-};
-$("btnSkip").onclick=()=>{
-  const inst=primary(Date.now());if(!inst)return;
-  const rec=S.log[inst.date]||{};
-  if(rec.skip)delete S.log[inst.date];else S.log[inst.date]={skip:true};
-  save();renderAll();
-};
-$("btnSound").onclick=()=>{soundOn=!soundOn;$("btnSound").textContent=soundOn?"Âm thanh: BẬT":"Bật âm thanh nhắc";if(soundOn)beep(1)};
-$("btnTest").onclick=()=>{soundOn=true;$("btnSound").textContent="Âm thanh: BẬT";alertUser("warn","Thử chuông nhắc","Bạn sẽ nghe tiếng này trước giờ xe đón.")};
-$("btnNotify").onclick=async()=>{
-  try{if(!("Notification" in window))throw 0;const p=await Notification.requestPermission();$("btnNotify").textContent=p==="granted"?"Đã bật thông báo":"Trình duyệt không cho phép thông báo"}
-  catch(e){$("btnNotify").textContent="Trình duyệt không hỗ trợ, dùng chuông nhắc trên trang"}
-};
-$("tClose").onclick=()=>{$("toast").hidden=true};
-$("ovDate").value=ymd(addDays(new Date(),1));
-$("ovAdd").onclick=()=>{const d=$("ovDate").value;if(!d)return;S.overrides[d]=$("ovShift").value;save();renderAll()};
-$("addStop").onclick=()=>{S.stops.push({id:uid(),name:"Điểm đón mới",times:{}});save();renderStops()};
-$("clearSample").onclick=()=>{Object.keys(S.log).forEach(k=>{if(S.log[k].sample)delete S.log[k]});S.since=ymd(new Date());save();renderAll()};
-$("copyCsv").onclick=()=>{
-  const rows=historyRows();
-  const csv=["Cong nhan,Ngay,Ca,Diem don,Gio xe,Co mat,Ket qua"].concat(rows.map(r=>[S.worker||"",r.ds,r.inst.name,r.inst.stopName,hm(r.inst.pick),r.rec.arr?hm(new Date(r.rec.arr)):"",r.v.map(x=>x[1]).join("; ")].map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(","))).join("\n");
-  navigator.clipboard.writeText(csv).then(()=>{$("copyMsg").textContent="Đã sao chép "+rows.length+" dòng. Dán vào Excel hoặc Zalo để gửi tổ trưởng."})
-    .catch(()=>{$("copyMsg").textContent="Không sao chép được trên trình duyệt này."});
-};
-
-renderSettings();renderStops();renderAll();
-setInterval(()=>{renderStatus();checkReminders()},1000);
-setInterval(renderLog,60000);
-try{navigator.wakeLock&&navigator.wakeLock.request("screen").catch(()=>{})}catch(e){}
-})();
-</script>
+<script src="app.js"></script>
 </body>
 </html>
