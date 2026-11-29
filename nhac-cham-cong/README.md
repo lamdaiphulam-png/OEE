@@ -40,6 +40,24 @@ Cũng có thể sửa trực tiếp file `lich-xe.json` trên GitHub. Mỗi lầ
 
 Khi sửa `index.html`, `app.js` hoặc `style.css`, hãy tăng `VERSION` trong `sw.js`. Ứng dụng trên điện thoại sẽ hiện "Có phiên bản ứng dụng mới".
 
+## Nhập / xuất Excel (tổ trưởng)
+
+Trong mục **Dành cho tổ trưởng**:
+
+1. Bấm **Xuất Excel**. File `phan-ca-diem-don-<ngày>.xlsx` gồm các trang:
+   - **Ca**: mã ca, tên ca, giờ bắt đầu, giờ kết thúc.
+   - **DiemDon**: mã điểm, tên điểm, và giờ xe đón theo từng mã ca (mỗi cột một ca).
+   - **PhanCa**: mã tổ, tên tổ, ca từ T2 đến CN (ghi mã ca hoặc "Nghỉ").
+   - **DoiCa**: mã tổ, ngày, ca, dùng cho đổi ca theo ngày.
+   - **CongNhan**: mã NV, họ tên, mã tổ, mã điểm đón.
+2. Sửa file trong Excel hoặc Google Sheets. Có thể thêm hoặc xoá dòng, nhưng **không đổi tên cột**.
+3. Bấm **Nhập từ Excel** và chọn file. Ứng dụng báo lỗi theo từng dòng (trùng mã, sai giờ, mã tổ hoặc điểm đón không tồn tại…) và cho xem trước những gì sẽ được thêm, xoá hoặc sửa.
+4. Bấm **Áp dụng**, sau đó bấm **Xuất file lịch xe** và tải `lich-xe.json` lên GitHub.
+
+Trang nào không có trong file khi nhập thì giữ nguyên dữ liệu cũ. Ví dụ, nhập một file CSV chỉ có bảng công nhân thì chỉ thay danh sách công nhân.
+Giờ ghi được dạng `05:10`, `5h10` hoặc giờ của Excel. Ngày ghi được dạng `2026-12-01`, `01/12/2026` hoặc ngày của Excel.
+Nhập và xuất Excel cần có mạng, vì thư viện đọc Excel được tải khi dùng.
+
 ## Tài khoản quản lý và báo cáo điểm danh
 
 - Khi công nhân bấm **Tôi đã có mặt ở điểm đón** hoặc **Hôm nay không đi xe**, điểm danh được gửi về Google Sheet của xưởng. Mất mạng thì tự gửi lại sau.
@@ -60,4 +78,5 @@ Mã ca: **S1, S2, S3, S6, S7, HC**. Tổ trưởng sửa giờ, thêm hoặc xo�
 | `manifest.webmanifest`, `icons/` | Thông tin để cài lên màn hình chính |
 | `quanly.html`, `quanly.js` | Trang quản lý xem báo cáo điểm danh |
 | `may-chu/Code.gs` | Máy chủ Google Apps Script nhận điểm danh |
+| `excel.js` | Nhập / xuất Excel phân ca, điểm đón, công nhân |
 | `sw.js` | Lưu ứng dụng để chạy khi mất mạng, tự lấy lịch xe mới |
