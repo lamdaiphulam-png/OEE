@@ -3,6 +3,7 @@
 const {DOW,WEEK,MIN,pad,ymd,hm,parseYmd,addDays,today0,clone,esc,norm,uid,migrate,teamsOf,stopById,instance,api,ROLES}=XD;
 const KEY="nhac-xe-don-quanly";
 const DRAFT="nhac-xe-don-banthao";
+const NEED_SERVER="2026-11-30.2"; // phiên bản Code.gs mà trang này cần
 const $=id=>document.getElementById(id);
 
 let TT=null, cred=null, mgr=null, reportRows=[], filterStatus="";
@@ -74,7 +75,7 @@ async function refresh(){
   try{
     const j=await call({action:"report",date:ds});
     if(!j.ok){if(j.auth===false){logout();msg("Phiên đăng nhập hết hạn. Đăng nhập lại.")}else msg(j.error);return}
-    reportRows=j.rows||[];msg("");$("updated").textContent="Cập nhật lúc "+hm(new Date());
+    reportRows=j.rows||[];msg("");serverCheck(mgr.serverVersion);$("updated").textContent="Cập nhật lúc "+hm(new Date());
   }catch(e){$("updated").textContent=e.message}
   renderReport();
 }
@@ -251,11 +252,15 @@ function showTab(name){
   if(name==="acc"){if(!wacc)loadWacc();if(!accounts&&mgr.role==="admin")loadAccounts()}
   try{sessionStorage.setItem(KEY+"-tab",name)}catch(e){}
 }
+function serverCheck(v){
+  if(mgr&&(!v||v<NEED_SERVER))msg("Máy chủ Google đang chạy mã cũ"+(v?" ("+v+")":"")+", cần bản "+NEED_SERVER+". Dán Code.gs mới vào Apps Script, chạy caiDat, rồi Triển khai → Quản lý các bản triển khai → Sửa → Phiên bản mới → Triển khai.");
+}
 function showDash(){
   $("loginBox").hidden=true;$("tabs").hidden=false;$("btnLogout").hidden=false;
   $("mgrName").innerHTML=esc(mgr.name||mgr.user)+'<span class="role">'+esc(ROLES[mgr.role]||mgr.role)+"</span>"+(mgr.role==="totruong"?' <span class="muted" style="color:var(--band-muted)">· '+esc(mgr.teams.join(", ")||"chưa gán tổ")+"</span>":"");
   $("tab-plan").hidden=!full();$("tab-acc").hidden=!full();$("mgrAccBox").hidden=mgr.role!=="admin";
   fillReportFilters();if(!$("fDate").value)$("fDate").value=ymd(new Date());refresh();
+  serverCheck(mgr.serverVersion);
   if(full()){
     draft=clone(TT);
     try{const saved=JSON.parse(localStorage.getItem(DRAFT)||"null");if(saved&&saved.data){draft=migrate(saved.data);draft.reportUrl=TT.reportUrl;dirty=true;msg("Đã mở lại bản đang sửa chưa lưu từ lần trước.",true)}}catch(e){}
@@ -278,7 +283,7 @@ $("loginForm").onsubmit=async e=>{
   try{
     const j=await call({action:"login"});
     if(!j.ok){msg(j.error||"Sai tài khoản hoặc mật khẩu");cred=null}
-    else{mgr=j.manager;msg("");try{($("remember").checked?localStorage:sessionStorage).setItem(KEY,JSON.stringify(cred))}catch(e){}$("pass").value="";await loadTT();showDash()}
+    else{mgr=j.manager;msg("");mgr.serverVersion=j.version;try{($("remember").checked?localStorage:sessionStorage).setItem(KEY,JSON.stringify(cred))}catch(e){}$("pass").value="";await loadTT();showDash()}
   }catch(err){msg(err.message);cred=null}
   $("btnLogin").disabled=false;$("btnLogin").textContent="Đăng nhập";
 };
@@ -438,7 +443,7 @@ window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.return
   const ok=await loadCfg();
   if(!ok){$("loginBox").hidden=false;$("btnLogin").disabled=true;return}
   if(cred){
-    try{const j=await call({action:"login"});if(j.ok){mgr=j.manager;await loadTT();showDash()}else logout()}catch(e){$("loginBox").hidden=false;msg(e.message)}
+    try{const j=await call({action:"login"});if(j.ok){mgr=j.manager;mgr.serverVersion=j.version;await loadTT();showDash()}else logout()}catch(e){$("loginBox").hidden=false;msg(e.message)}
   }else $("loginBox").hidden=false;
   setInterval(()=>{if(mgr&&!document.hidden&&!$("pane-report").hidden)refresh()},60000);
 })();

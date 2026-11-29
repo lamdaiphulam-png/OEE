@@ -14,6 +14,7 @@
  * Sau khi dán bản mới: chạy hàm caiDat một lần, rồi Triển khai → Quản lý các bản triển khai → Sửa → Phiên bản mới.
  */
 
+var SERVER_VERSION = '2026-11-30.2'; // trang quản lý kiểm tra số này để biết máy chủ đã cập nhật chưa
 var SHEET_LOG = 'DiemDanh';
 var SHEET_ACC = 'QuanLy';
 var SHEET_DATA = 'DuLieu';
@@ -333,7 +334,7 @@ function saveAccounts_(m, list) {
 /* ---------- cổng vào ---------- */
 function doGet(e) {
   var p = e.parameter || {};
-  if (p.action === 'ping') return json_({ ok: true });
+  if (p.action === 'ping') return json_({ ok: true, version: SERVER_VERSION });
   return json_({ ok: false, error: 'Không rõ yêu cầu' });
 }
 
@@ -356,7 +357,7 @@ function doPost(e) {
     if (!m) { Utilities.sleep(800); return json_({ ok: false, error: 'Sai tài khoản hoặc mật khẩu', auth: false }); }
     var full = m.role === 'admin' || m.role === 'quanly';
 
-    if (d.action === 'login') return json_({ ok: true, manager: m });
+    if (d.action === 'login') return json_({ ok: true, manager: m, version: SERVER_VERSION });
     if (d.action === 'report') return json_(report_(m, d.from || d.date, d.to || d.date));
     if (d.action === 'data') {
       var x0 = readData_();
