@@ -6,18 +6,24 @@ const DRAFT="nhac-xe-don-banthao";
 const $=id=>document.getElementById(id);
 
 let TT=null, cred=null, mgr=null, reportRows=[], filterStatus="";
-let draft=null, dirty=false, accounts=null;
+let draft=null, dirty=false, accounts=null, CFG=null, wacc=null, waChanges={};
 try{cred=JSON.parse(localStorage.getItem(KEY)||sessionStorage.getItem(KEY)||"null")}catch(e){}
 const full=()=>mgr&&(mgr.role==="admin"||mgr.role==="quanly");
 
 function msg(text,ok){$("msg").hidden=!text;$("msg").className="banner"+(ok?" ok":"");$("msgText").textContent=text||""}
-function call(payload){return api(TT.reportUrl,{...payload,user:cred.user,pass:cred.pass})}
+function call(payload){return api(CFG.reportUrl,{...payload,user:cred.user,pass:cred.pass})}
 
-async function loadTT(){
-  try{TT=await XD.loadSchedule()}catch(e){}
-  if(!TT){msg("Không tải được danh sách công nhân. Kiểm tra mạng.");return false}
-  if(!TT.reportUrl){msg("Chưa có máy chủ. Cần tạo Google Sheet điểm danh theo hướng dẫn trong may-chu/README.md và điền địa chỉ vào data/lich-xe.json.");return false}
+async function loadCfg(){
+  try{CFG=await XD.loadConfig()}catch(e){}
+  if(!CFG){msg("Không tải được cấu hình. Kiểm tra mạng.");return false}
+  if(!CFG.reportUrl){msg("Chưa có máy chủ. Cần tạo Google Sheet điểm danh theo hướng dẫn trong may-chu/README.md và điền địa chỉ vào data/lich-xe.json.");return false}
   return true;
+}
+/* Danh sách công nhân chỉ tải sau khi đăng nhập (tổ trưởng chỉ nhận tổ mình). */
+async function loadTT(){
+  const r=await XD.loadSchedule(cred);
+  if(r.error)throw new Error(r.error);
+  TT=r.data;return TT;
 }
 
 /* ================= Điểm danh ================= */
@@ -166,7 +172,7 @@ async function saveDraft(){
     const j=await call({action:"saveData",data});
     if(!j.ok){msg(j.error||"Không lưu được");renderSaveBar();return}
     TT=migrate({...data,version:j.version,updatedBy:mgr.name||mgr.user});TT.reportUrl=draft.reportUrl;TT.source="server";
-    draft=clone(TT);setDirty(false);msg("Đã lưu phiên bản "+j.version+". Điện thoại công nhân nhận lịch mới ở lần mở ứng dụng tiếp theo.",true);
+    wacc=null;draft=clone(TT);setDirty(false);msg("Đã lưu phiên bản "+j.version+". Điện thoại công nhân nhận lịch mới ở lần mở ứng dụng tiếp theo.",true);
     fillReportFilters();renderPlan();
   }catch(e){msg(e.message);renderSaveBar()}
 }
@@ -196,16 +202,48 @@ function renderAccounts(){
   });
 }
 
+/* ================= Tài khoản công nhân (admin, quản lý) ================= */
+async function loadWacc(){
+  $("waMsg").textContent="Đang tải…";
+  try{const j=await call({action:"workerAccounts"});if(!j.ok){$("waMsg").textContent=j.error;return}
+    wacc=j.accounts;waChanges={};renderWacc();$("waMsg").textContent=""}
+  catch(e){$("waMsg").textContent=e.message}
+}
+function waStatus(a){const c=waChanges[a.id]||{};if(c.reset)return ["warn","Sẽ đặt lại"];if(a.locked)return ["bad","Đang bị khoá"];if(a.active)return ["ok","Đã tạo tài khoản"];return [a.code||c.code?"warn":"bad",a.code||c.code?"Chưa tạo tài khoản":"Chưa có mã xác minh"]}
+function waChange(id,patch){waChanges[id]=Object.assign(waChanges[id]||{},patch);$("waSave").disabled=false;renderWacc()}
+function renderWacc(){
+  if(!wacc)return;
+  const q=norm($("waSearch").value),f=$("waFilter").value;
+  const codeOf=a=>(waChanges[a.id]&&waChanges[a.id].code!==undefined)?waChanges[a.id].code:a.code;
+  const list=wacc.filter(a=>(!q||norm(a.id).includes(q)||norm(a.name).includes(q))&&(!f||(f==="none"&&!a.active)||(f==="nocode"&&!codeOf(a))||(f==="active"&&a.active)||(f==="locked"&&a.locked)));
+  const act=wacc.filter(a=>a.active).length;
+  $("waCount").textContent=act+" / "+wacc.length+" người đã tạo tài khoản";
+  const tb=$("waBody");tb.innerHTML="";
+  list.slice(0,300).forEach(a=>{
+    const tr=document.createElement("tr");if(waChanges[a.id])tr.className="changed";
+    const st=waStatus(a);
+    tr.innerHTML='<td class="mono">'+esc(a.id)+"</td><td>"+esc(a.name)+"</td><td>"+esc(a.team)+'</td><td><span class="tag t-'+st[0]+'">'+st[1]+"</span>"+(a.last?'<br><small class="muted">'+new Date(a.last).toLocaleString("vi-VN")+"</small>":"")+"</td>";
+    const c=document.createElement("td"),i=document.createElement("input");i.className="codein";i.value=codeOf(a)||"";i.setAttribute("aria-label","Mã xác minh "+a.id);i.placeholder="Chưa có";i.onchange=()=>waChange(a.id,{code:i.value.trim()});c.appendChild(i);tr.appendChild(c);
+    const b=document.createElement("td");
+    if(a.active){const r=document.createElement("button");r.className="del";r.textContent=(waChanges[a.id]||{}).reset?"Huỷ đặt lại":"Đặt lại mật khẩu";r.onclick=()=>waChange(a.id,{reset:!(waChanges[a.id]||{}).reset});b.appendChild(r)}
+    if(a.locked){const u=document.createElement("button");u.className="del";u.style.color="var(--ok)";u.textContent=" Mở khoá";u.onclick=()=>waChange(a.id,{unlock:true});b.appendChild(u)}
+    tr.appendChild(b);tb.appendChild(tr);
+  });
+  if(list.length>300){const tr=document.createElement("tr");tr.innerHTML='<td colspan="6" class="muted">Đang hiện 300 người đầu. Dùng ô Tìm để xem người khác.</td>';tb.appendChild(tr)}
+  if(!list.length)tb.innerHTML='<tr><td colspan="6" class="muted">Không có ai trong mục này. Danh sách lấy từ lịch đã lưu trên máy chủ.</td></tr>';
+}
+function randCode(){const a=new Uint32Array(1);crypto.getRandomValues(a);return String(100000+a[0]%900000)}
+
 /* ================= khung chung ================= */
 function showTab(name){
   ["report","plan","acc"].forEach(t=>{$("pane-"+t).hidden=t!==name;$("tab-"+t).setAttribute("aria-selected",String(t===name))});
-  if(name==="acc"&&!accounts)loadAccounts();
+  if(name==="acc"){if(!wacc)loadWacc();if(!accounts&&mgr.role==="admin")loadAccounts()}
   try{sessionStorage.setItem(KEY+"-tab",name)}catch(e){}
 }
 function showDash(){
   $("loginBox").hidden=true;$("tabs").hidden=false;$("btnLogout").hidden=false;
   $("mgrName").innerHTML=esc(mgr.name||mgr.user)+'<span class="role">'+esc(ROLES[mgr.role]||mgr.role)+"</span>"+(mgr.role==="totruong"?' <span class="muted" style="color:var(--band-muted)">· '+esc(mgr.teams.join(", ")||"chưa gán tổ")+"</span>":"");
-  $("tab-plan").hidden=!full();$("tab-acc").hidden=mgr.role!=="admin";
+  $("tab-plan").hidden=!full();$("tab-acc").hidden=!full();$("mgrAccBox").hidden=mgr.role!=="admin";
   fillReportFilters();if(!$("fDate").value)$("fDate").value=ymd(new Date());refresh();
   if(full()){
     draft=clone(TT);
@@ -215,10 +253,10 @@ function showDash(){
     renderSaveBar();renderPlan();
   }
   let tab="report";try{tab=sessionStorage.getItem(KEY+"-tab")||"report"}catch(e){}
-  if((tab==="plan"&&!full())||(tab==="acc"&&mgr.role!=="admin"))tab="report";
+  if((tab==="plan"||tab==="acc")&&!full())tab="report";
   showTab(tab);
 }
-function logout(){cred=null;mgr=null;accounts=null;try{localStorage.removeItem(KEY);sessionStorage.removeItem(KEY)}catch(e){}
+function logout(){cred=null;mgr=null;accounts=null;wacc=null;waChanges={};TT=null;try{localStorage.removeItem(KEY);sessionStorage.removeItem(KEY)}catch(e){}
   ["pane-report","pane-plan","pane-acc"].forEach(i=>$(i).hidden=true);$("tabs").hidden=true;$("loginBox").hidden=false;$("btnLogout").hidden=true;$("mgrName").textContent=""}
 
 /* ================= sự kiện ================= */
@@ -229,7 +267,7 @@ $("loginForm").onsubmit=async e=>{
   try{
     const j=await call({action:"login"});
     if(!j.ok){msg(j.error||"Sai tài khoản hoặc mật khẩu");cred=null}
-    else{mgr=j.manager;msg("");try{($("remember").checked?localStorage:sessionStorage).setItem(KEY,JSON.stringify(cred))}catch(e){}$("pass").value="";showDash()}
+    else{mgr=j.manager;msg("");try{($("remember").checked?localStorage:sessionStorage).setItem(KEY,JSON.stringify(cred))}catch(e){}$("pass").value="";await loadTT();showDash()}
   }catch(err){msg(err.message);cred=null}
   $("btnLogin").disabled=false;$("btnLogin").textContent="Đăng nhập";
 };
@@ -332,13 +370,38 @@ $("saveAcc").onclick=async()=>{
     accounts=null;await loadAccounts();$("accMsg").textContent="Đã lưu tài khoản.";
   }catch(e){$("accMsg").textContent=e.message}
 };
+// tài khoản công nhân
+$("waSearch").oninput=renderWacc;$("waFilter").onchange=renderWacc;
+$("waGen").onclick=()=>{if(!wacc)return;let n=0;wacc.forEach(a=>{const c=waChanges[a.id]||{};if(!a.active&&!(c.code!==undefined?c.code:a.code)){waChanges[a.id]=Object.assign(c,{code:randCode()});n++}});
+  $("waSave").disabled=!Object.keys(waChanges).length;renderWacc();$("waMsg").textContent=n?"Đã tạo "+n+" mã. Bấm \"Lưu tài khoản công nhân\", rồi \"Xuất danh sách mã\" để in phát cho công nhân.":"Ai chưa có tài khoản cũng đã có mã."};
+$("waOut").onclick=async()=>{if(!wacc)return;
+  if(Object.keys(waChanges).length){$("waMsg").textContent="Lưu thay đổi trước khi xuất danh sách.";return}
+  try{const blob=await window.XeDonExcel.exportSimple("MaXacMinh",[["Mã NV","Họ tên","Tổ","Mã xác minh","Trạng thái"]].concat(wacc.map(a=>[a.id,a.name,a.team,a.code,a.active?"Đã tạo tài khoản":"Chưa tạo"])),[10,26,14,14,18]);
+    saveBlob("ma-xac-minh-"+ymd(new Date())+".xlsx",blob);$("waMsg").textContent="Đã xuất. File có mã xác minh: giữ kín, chỉ phát cho đúng người."}
+  catch(e){$("waMsg").textContent=e.message}};
+$("waFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f||!wacc)return;
+  try{const t=await window.XeDonExcel.readRows(f,["ma nv","ma xac minh"]);
+    if(!t){$("waMsg").textContent="Không thấy trang nào có cột \"Mã NV\" và \"Mã xác minh\".";return}
+    const ids=Object.fromEntries(wacc.map(a=>[norm(a.id),a.id]));let ok=0;const miss=[];
+    t.rows.forEach(r=>{const id=ids[norm(r.get("ma nv"))],code=r.get("ma xac minh");if(!id){if(r.get("ma nv"))miss.push(r.get("ma nv"));return}if(code){waChanges[id]=Object.assign(waChanges[id]||{},{code});ok++}});
+    $("waSave").disabled=!Object.keys(waChanges).length;renderWacc();
+    $("waMsg").textContent="Đã đọc "+ok+" mã từ trang "+t.sheet+"."+(miss.length?" Không có trong danh sách: "+miss.slice(0,8).join(", ")+(miss.length>8?"…":"")+".":"")+" Bấm \"Lưu tài khoản công nhân\"."}
+  catch(err){$("waMsg").textContent=err.message||"Không đọc được file."}};
+document.querySelector('label[for="waFile"]').onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("waFile").click()}};
+$("waSave").onclick=async()=>{
+  const changes=Object.entries(waChanges).map(([id,c])=>({id,...c}));if(!changes.length)return;
+  $("waSave").disabled=true;$("waMsg").textContent="Đang lưu…";
+  try{const j=await call({action:"saveWorkerAccounts",changes});if(!j.ok){$("waMsg").textContent=j.error;$("waSave").disabled=false;return}
+    await loadWacc();$("waMsg").textContent="Đã lưu "+j.saved+" tài khoản công nhân."}
+  catch(e){$("waMsg").textContent=e.message;$("waSave").disabled=false}};
+
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
 
 (async()=>{
-  const ok=await loadTT();
+  const ok=await loadCfg();
   if(!ok){$("loginBox").hidden=false;$("btnLogin").disabled=true;return}
   if(cred){
-    try{const j=await call({action:"login"});if(j.ok){mgr=j.manager;showDash()}else logout()}catch(e){$("loginBox").hidden=false;msg(e.message)}
+    try{const j=await call({action:"login"});if(j.ok){mgr=j.manager;await loadTT();showDash()}else logout()}catch(e){$("loginBox").hidden=false;msg(e.message)}
   }else $("loginBox").hidden=false;
   setInterval(()=>{if(mgr&&!document.hidden&&!$("pane-report").hidden)refresh()},60000);
 })();

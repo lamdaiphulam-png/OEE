@@ -61,20 +61,24 @@ async function getJSON(url){
   const r=await fetch(url,{cache:"no-store",redirect:"follow"});const t=await r.text();
   try{return JSON.parse(t)}catch(e){throw new Error("Máy chủ trả về trang lạ (mã "+r.status+").")}
 }
-/* Tải lịch: file lich-xe.json trên trang (có địa chỉ máy chủ), rồi bản mới nhất trên máy chủ nếu có. */
-async function loadSchedule(){
+/* Đọc cấu hình chung: địa chỉ máy chủ (và bản lịch mẫu, không có danh sách công nhân). */
+async function loadConfig(){
   const r=await fetch("data/lich-xe.json?t="+Date.now(),{cache:"no-store"});
   if(!r.ok)throw new Error("Không tải được lich-xe.json ("+r.status+")");
-  const file=migrate(await r.json());
-  if(file.reportUrl){
-    try{
-      const j=await getJSON(file.reportUrl+"?action=data&t="+Date.now());
-      if(j.ok&&j.data){const d=migrate(j.data);d.reportUrl=file.reportUrl;d.source="server";return d}
-    }catch(e){/* máy chủ chưa sẵn sàng: dùng file */}
-  }
-  file.source="file";return file;
+  return migrate(await r.json());
+}
+/* Tải lịch từ máy chủ. auth = {token} (công nhân: chỉ lịch của mình) hoặc {user,pass} (quản lý).
+   Trả về {data} hoặc {error, auth:false} khi phiên hết hạn. */
+async function loadSchedule(auth){
+  const cfg=await loadConfig();
+  if(!cfg.reportUrl)return {data:Object.assign(cfg,{source:"file"})};
+  const j=await api(cfg.reportUrl,auth.token?{action:"me",token:auth.token}:{action:"data",user:auth.user,pass:auth.pass});
+  if(!j.ok)return {error:j.error,auth:j.auth};
+  if(!j.data){cfg.workers=cfg.workers||[];return {data:Object.assign(cfg,{source:"file"})}}
+  const d=migrate(j.data);d.reportUrl=cfg.reportUrl;d.source="server";
+  return {data:d};
 }
 const ROLES={admin:"Admin",quanly:"Quản lý",totruong:"Tổ trưởng"};
 
-window.XD={DOW,WEEK,MIN,pad,ymd,hm,parseYmd,addDays,atTime,today0,clone,esc,norm,uid,migrate,teamsOf,stopById,shiftFor,instance,api,getJSON,loadSchedule,ROLES};
+window.XD={DOW,WEEK,MIN,pad,ymd,hm,parseYmd,addDays,atTime,today0,clone,esc,norm,uid,migrate,teamsOf,stopById,shiftFor,instance,api,getJSON,loadConfig,loadSchedule,ROLES};
 })();

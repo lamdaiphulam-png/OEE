@@ -35,6 +35,11 @@ Trang tính **QuanLy**, mỗi dòng là một tài khoản:
 
 Quản lý đăng nhập tại `https://<tài-khoản>.github.io/<repo>/quanly.html`, hoặc bấm **Đăng nhập quản lý** trong ứng dụng.
 
+## Tài khoản công nhân (trang tính TaiKhoanNV)
+
+Mỗi dòng: Mã NV, Mã xác minh, mật khẩu đã mã hoá (đừng sửa), muối, thời điểm tạo, đăng nhập cuối, số lần sai, khoá đến.
+Nên quản lý bằng tab **Tài khoản** trong `quanly.html` thay vì sửa tay. Khoá bí mật để ký phiên đăng nhập nằm trong *Cài đặt dự án → Thuộc tính tập lệnh* (`SECRET`); đổi giá trị này sẽ đăng xuất mọi công nhân.
+
 ## Lịch phân ca lưu ở đâu
 
 Khi admin hoặc quản lý bấm **Lưu cho mọi người**, toàn bộ lịch (ca, điểm đón, công nhân, phân ca) được lưu vào trang tính **DuLieu** (dạng JSON, đừng sửa tay). Điện thoại công nhân đọc lịch từ đây.

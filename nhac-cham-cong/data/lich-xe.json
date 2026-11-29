@@ -1,7 +1,7 @@
 {
   "schema": 3,
-  "version": "2026-11-29.5",
-  "updatedNote": "Phân ca theo từng công nhân. Dữ liệu mẫu.",
+  "version": "2026-11-30.1",
+  "updatedNote": "Cấu hình chung. Danh sách công nhân và phân ca nằm trên máy chủ, chỉ người đăng nhập mới xem được.",
   "reportUrl": "https://script.google.com/macros/s/AKfycbxsro9UTMMICrF40C1urTuJSxGjgYwWhJ6Wf-PtB1IItuz4Ibgtcb-VxbOYL1BrtRtR/exec",
   "shifts": {
     "S1": {
@@ -73,118 +73,5 @@
       }
     }
   ],
-  "workers": [
-    {
-      "id": "NV001",
-      "name": "Công nhân mẫu 1",
-      "team": "Tổ A",
-      "stop": "a",
-      "roster": [
-        "OFF",
-        "S1",
-        "S1",
-        "S1",
-        "S1",
-        "S1",
-        "S1"
-      ],
-      "overrides": {}
-    },
-    {
-      "id": "NV002",
-      "name": "Công nhân mẫu 2",
-      "team": "Tổ A",
-      "stop": "b",
-      "roster": [
-        "OFF",
-        "S1",
-        "S1",
-        "S1",
-        "S1",
-        "S1",
-        "S1"
-      ],
-      "overrides": {}
-    },
-    {
-      "id": "NV003",
-      "name": "Công nhân mẫu 3",
-      "team": "Tổ A",
-      "stop": "c",
-      "roster": [
-        "OFF",
-        "S1",
-        "S1",
-        "S1",
-        "S1",
-        "S1",
-        "S1"
-      ],
-      "overrides": {}
-    },
-    {
-      "id": "NV004",
-      "name": "Công nhân mẫu 4",
-      "team": "Tổ B",
-      "stop": "a",
-      "roster": [
-        "OFF",
-        "S2",
-        "S2",
-        "S2",
-        "S2",
-        "S2",
-        "S2"
-      ],
-      "overrides": {}
-    },
-    {
-      "id": "NV005",
-      "name": "Công nhân mẫu 5",
-      "team": "Tổ B",
-      "stop": "b",
-      "roster": [
-        "OFF",
-        "S2",
-        "S2",
-        "S2",
-        "S2",
-        "S2",
-        "S2"
-      ],
-      "overrides": {}
-    },
-    {
-      "id": "NV006",
-      "name": "Nhân viên mẫu 6",
-      "team": "Văn phòng",
-      "stop": "c",
-      "roster": [
-        "OFF",
-        "HC",
-        "HC",
-        "HC",
-        "HC",
-        "HC",
-        "OFF"
-      ],
-      "overrides": {}
-    },
-    {
-      "id": "NV007",
-      "name": "Công nhân mẫu 7",
-      "team": "Tổ C (12 tiếng)",
-      "stop": "b",
-      "roster": [
-        "S6",
-        "S6",
-        "S6",
-        "S7",
-        "S7",
-        "OFF",
-        "OFF"
-      ],
-      "overrides": {}
-    }
-  ]
+  "workers": []
 }

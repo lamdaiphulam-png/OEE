@@ -6,7 +6,7 @@ const $=id=>document.getElementById(id);
 const EMPTY={shifts:{},stops:[],workers:[]};
 
 /* ---------- state on this phone ---------- */
-function fresh(){return {me:null,log:{},fired:{},outbox:[],device:null,early:5,lead1:30,lead2:10,evening:"20:00",tone:"bip",vol:70,vibrate:true,company:null}}
+function fresh(){return {me:null,token:null,log:{},fired:{},outbox:[],device:null,early:5,lead1:30,lead2:10,evening:"20:00",tone:"bip",vol:70,vibrate:true,company:null}}
 let S=fresh();
 try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(fresh(),JSON.parse(r))}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -19,15 +19,19 @@ function T(){return S.company||EMPTY}
 function meW(){return S.me?T().workers.find(w=>w.id===S.me)||null:null}
 function stopOf(w){return w?XD.stopById(T(),w.stop):null}
 function instanceOf(ds){return XD.instance(T(),meW(),ds)}
+let cfg=null;
+async function getCfg(){if(!cfg)cfg=await XD.loadConfig();return cfg}
 async function loadCompany(){
+  if(!S.token){renderEverything();return}
   try{
-    const d=await XD.loadSchedule();
-    const old=S.company&&S.company.version;
+    const r=await XD.loadSchedule({token:S.token});
+    if(r.error){if(r.auth===false){logout("Phiên đăng nhập hết hạn hoặc mật khẩu đã được đặt lại. Đăng nhập lại.");return}showBanner("warn",r.error);return}
+    const d=r.data,old=S.company&&S.company.version;
     S.company=d;save();
     if(old&&old!==d.version)showBanner("ok","Lịch đã được cập nhật"+(d.updatedBy?" bởi "+d.updatedBy:"")+" ("+d.version+").");
     renderEverything();
   }catch(e){
-    if(!S.company)showBanner("warn","Chưa tải được danh sách công nhân và lịch xe. Kiểm tra mạng rồi mở lại ứng dụng.");
+    if(!S.company)showBanner("warn","Chưa tải được lịch của bạn. Kiểm tra mạng rồi mở lại ứng dụng.");
   }
 }
 function showBanner(kind,text,btn){
@@ -35,27 +39,34 @@ function showBanner(kind,text,btn){
   $("updBtn").hidden=!btn;if(btn)$("updBtn").onclick=btn;
 }
 
-/* ---------- choose yourself from the fixed list ---------- */
-function renderPick(){
-  const w=meW(),list=T().workers;
-  const need=!w;
-  $("pickPanel").hidden=!need;
-  document.body.classList.toggle("no-me",need);
-  $("meText").textContent=w?w.name+" · "+w.id+(w.team?" · "+w.team:"")+" · "+(stopOf(w)?.name||"chưa có điểm đón"):"Chưa chọn công nhân";
-  $("btnChangeMe").textContent=w?"Đổi người":"Chọn tên";
-  if(!need)return;
-  if(S.me&&list.length&&!w)showBanner("warn","Mã "+S.me+" không còn trong danh sách. Chọn lại tên hoặc báo quản lý.");
-  const q=norm($("pickSearch").value.trim());
-  const ul=$("pickList");ul.innerHTML="";
-  const hits=list.filter(x=>!q||norm(x.id).includes(q)||norm(x.name).includes(q)).slice(0,50);
-  if(!list.length){ul.innerHTML='<li class="note">Đang tải danh sách công nhân…</li>';return}
-  if(!hits.length){ul.innerHTML='<li class="note">Không có ai khớp "'+esc($("pickSearch").value)+'".</li>';return}
-  hits.forEach(x=>{
-    const li=document.createElement("li"),b=document.createElement("button");
-    b.innerHTML='<span class="mono">'+esc(x.id)+"</span><b>"+esc(x.name)+'</b><span class="meta">'+esc(x.team||"")+" · "+esc(stopOf(x)?.name||"")+"</span>";
-    b.onclick=()=>{if(S.logOwner!==x.id){S.log={};S.logOwner=x.id;S.startedAt=ymd(new Date())}S.me=x.id;S.fired={};save();$("pickSearch").value="";$("updBanner").hidden=true;renderEverything();window.scrollTo(0,0)};
-    li.appendChild(b);ul.appendChild(li);
-  });
+/* ---------- account: everyone must sign in with employee ID ---------- */
+function renderAuth(){
+  const w=meW(),locked=!S.token;
+  document.body.classList.toggle("locked",locked);
+  document.body.classList.toggle("no-me",locked);
+  $("authPanel").hidden=!locked;
+  $("meText").textContent=locked?"Chưa đăng nhập":w?w.name+" · "+w.id+(w.team?" · "+w.team:"")+" · "+(stopOf(w)?.name||"chưa có điểm đón"):S.me+" · đang tải lịch…";
+  $("btnChangeMe").textContent="Đăng xuất";
+}
+function authTab(reg){$("tabLogin").setAttribute("aria-selected",String(!reg));$("tabReg").setAttribute("aria-selected",String(reg));$("formLogin").hidden=reg;$("formReg").hidden=!reg;authMsg("")}
+function authMsg(t,ok){$("authMsg").textContent=t||"";$("authMsg").className="authmsg"+(ok?" ok":"")}
+function signedIn(j){
+  if(S.logOwner!==j.id){S.log={};S.logOwner=j.id;S.startedAt=ymd(new Date());S.outbox=[];S.lastSent=null}
+  S.me=j.id;S.token=j.token;S.fired={};S.company=null;save();
+  ["lPass","rPass","rPass2","rCode"].forEach(i=>$(i).value="");
+  $("updBanner").hidden=true;renderEverything();loadCompany().then(flushOutbox);window.scrollTo(0,0);
+}
+function logout(why){
+  S.token=null;S.company=null;save();renderEverything();
+  authTab(false);$("lId").value=S.me||"";if(why)authMsg(why);
+}
+async function authCall(btn,payload){
+  const c=await getCfg();
+  if(!c.reportUrl){authMsg("Ứng dụng chưa kết nối máy chủ. Báo quản lý.");return null}
+  const label=btn.textContent;btn.disabled=true;btn.textContent="Đang kiểm tra…";
+  try{const j=await XD.api(c.reportUrl,payload);if(!j.ok){authMsg(j.error||"Không thành công");return null}return j}
+  catch(e){authMsg(e.message);return null}
+  finally{btn.disabled=false;btn.textContent=label}
 }
 
 /* ---------- logic ---------- */
@@ -172,15 +183,16 @@ function report(inst,status,arr){
 }
 let flushing=false;
 async function flushOutbox(){
-  const url=T().reportUrl;
+  const url=T().reportUrl||(cfg&&cfg.reportUrl);
   if(flushing||!S.outbox.length){renderSend();return}
   if(!url){renderSend();return}
   flushing=true;renderSend();
   try{
     while(S.outbox.length){
       const item=S.outbox[0];
-      const j=await XD.api(url,{...item,queued:Date.now()-item.createdAt>5*MIN});
-      if(!j.ok)throw new Error("Máy chủ báo lỗi: "+(j.error||"không rõ"));
+      if(!S.token)throw new Error("Cần đăng nhập lại để gửi.");
+      const j=await XD.api(url,{...item,token:S.token,queued:Date.now()-item.createdAt>5*MIN});
+      if(!j.ok){if(j.auth===false){flushing=false;logout("Phiên đăng nhập hết hạn. Đăng nhập lại để gửi điểm danh còn lại.");return}throw new Error("Máy chủ báo lỗi: "+(j.error||"không rõ"))}
       S.outbox.shift();S.lastSent={date:item.date,status:item.status,at:Date.now()};S.sendError="";save();
     }
   }catch(e){S.sendError=String(e.message||e);save()}
@@ -303,11 +315,26 @@ function renderSettings(){
   $("vibrate").value=S.vibrate===false?"0":"1";$("vibrate").onchange=e=>{S.vibrate=e.target.value==="1";save()};
 }
 function renderAll(){renderStatus();renderWeek();renderLog();$("alarmTxt").textContent=S.lead1+" và "+S.lead2+" phút trước"}
-function renderEverything(){renderPick();renderStops();renderAll()}
+function renderEverything(){renderAuth();renderStops();renderAll()}
 
 /* ---------- events ---------- */
-$("pickSearch").oninput=renderPick;
-$("btnChangeMe").onclick=()=>{S.me=null;save();renderEverything();$("pickPanel").scrollIntoView({behavior:"smooth",block:"start"});setTimeout(()=>$("pickSearch").focus(),300)};
+$("tabLogin").onclick=()=>authTab(false);$("tabReg").onclick=()=>authTab(true);
+$("formLogin").onsubmit=async e=>{e.preventDefault();
+  const j=await authCall($("btnLogin"),{action:"workerLogin",id:$("lId").value.trim(),pass:$("lPass").value});if(j)signedIn(j)};
+$("formReg").onsubmit=async e=>{e.preventDefault();
+  if($("rPass").value!==$("rPass2").value){authMsg("Hai lần nhập mật khẩu không giống nhau.");return}
+  const j=await authCall($("btnReg"),{action:"workerRegister",id:$("rId").value.trim(),code:$("rCode").value.trim(),pass:$("rPass").value});
+  if(j){signedIn(j);showBanner("ok","Đã tạo tài khoản. Lần sau đăng nhập bằng mã nhân viên và mật khẩu vừa đặt.")}};
+$("btnChangeMe").onclick=()=>{
+  const b=$("btnChangeMe");
+  if(S.outbox.length&&!b.dataset.sure){b.dataset.sure="1";b.textContent="Còn điểm danh chưa gửi. Bấm lần nữa để đăng xuất";setTimeout(()=>{delete b.dataset.sure;b.textContent="Đăng xuất"},5000);return}
+  delete b.dataset.sure;logout("Đã đăng xuất.")};
+$("formPass").onsubmit=async e=>{e.preventDefault();
+  const c=await getCfg();$("cpMsg").textContent="Đang đổi…";
+  try{const j=await XD.api(c.reportUrl,{action:"workerChangePass",token:S.token,old:$("cpOld").value,pass:$("cpNew").value});
+    if(!j.ok){$("cpMsg").textContent=j.error;if(j.auth===false)logout("Phiên đăng nhập hết hạn. Đăng nhập lại.");return}
+    S.token=j.token;save();$("cpOld").value="";$("cpNew").value="";$("cpMsg").textContent="Đã đổi mật khẩu. Các máy khác đang đăng nhập sẽ phải đăng nhập lại."}
+  catch(err){$("cpMsg").textContent=err.message}};
 $("btnArrive").onclick=()=>{
   const now=Date.now(),inst=primary(now);if(!inst)return;
   S.log[inst.date]={arr:now,who:S.me};if(!S.startedAt)S.startedAt=inst.date;save();

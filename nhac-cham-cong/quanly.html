@@ -44,6 +44,8 @@
 .st td.c-sname input{min-width:280px}.sh td.c-shname input{min-width:140px}
 .st input[type=time],.sh input[type=time]{min-width:110px}
 .st{min-width:560px}.sh{min-width:480px}.acc{min-width:760px}
+.wa .codein{min-width:130px;font-family:var(--f-mono)}
+.wa tr.changed td{background:var(--warn-bg)}
 .del{border:0;background:none;color:var(--bad);font-weight:600;cursor:pointer}
 </style>
 </head>
@@ -184,8 +186,27 @@
 
   <!-- Tài khoản (admin) -->
   <section id="pane-acc" hidden aria-labelledby="h-acc">
-    <div class="panel-head"><h2 id="h-acc">Tài khoản</h2><span class="label">Chỉ admin thấy mục này</span></div>
-    <div class="panel" style="display:grid;gap:10px">
+    <div class="panel-head"><h2 id="h-acc">Tài khoản</h2><span class="label">Admin và quản lý</span></div>
+    <div class="panel" style="display:grid;gap:10px;margin-bottom:20px">
+      <h3 style="margin:0">Tài khoản công nhân</h3>
+      <p class="note" style="margin:0">Công nhân tự tạo tài khoản lần đầu bằng <b>mã nhân viên + mã xác minh</b> ở đây (ví dụ ngày sinh ddmmyyyy, 4 số cuối CCCD, hoặc mã ngẫu nhiên in phiếu phát tay). Mã nhân viên gắn với phân ca và điểm đón. Quên mật khẩu: bấm "Đặt lại" rồi lưu, công nhân tạo lại tài khoản bằng mã xác minh.</p>
+      <div class="filters">
+        <div class="field"><label class="label" for="waSearch">Tìm</label><input id="waSearch" type="search" placeholder="Mã NV hoặc tên"></div>
+        <div class="field"><label class="label" for="waFilter">Trạng thái</label><select id="waFilter"><option value="">Tất cả</option><option value="none">Chưa tạo tài khoản</option><option value="nocode">Chưa có mã xác minh</option><option value="active">Đã tạo tài khoản</option><option value="locked">Đang bị khoá</option></select></div>
+        <span class="label" id="waCount" style="align-self:center"></span>
+      </div>
+      <div class="tablebox"><table class="acc wa"><thead><tr><th>Mã NV</th><th>Họ tên</th><th>Tổ</th><th>Trạng thái</th><th>Mã xác minh</th><th></th></tr></thead><tbody id="waBody"></tbody></table></div>
+      <div class="inline">
+        <button class="sbtn" id="waGen">Tạo mã ngẫu nhiên cho người chưa có</button>
+        <button class="sbtn" id="waOut">Xuất danh sách mã (Excel)</button>
+        <label class="sbtn" for="waFile" tabindex="0">Nhập mã xác minh từ Excel</label>
+        <input type="file" id="waFile" class="filein" accept=".xlsx,.xls,.csv">
+        <button class="sbtn primary" id="waSave" disabled>Lưu tài khoản công nhân</button>
+      </div>
+      <p class="note" id="waMsg" aria-live="polite"></p>
+    </div>
+    <div class="panel" id="mgrAccBox" style="display:grid;gap:10px">
+      <h3 style="margin:0">Tài khoản admin, quản lý, tổ trưởng <span class="label">chỉ admin</span></h3>
       <div class="tablebox"><table class="acc"><thead><tr><th>Tài khoản</th><th>Họ tên</th><th>Vai trò</th><th>Tổ phụ trách</th><th>Mật khẩu mới</th><th></th></tr></thead><tbody id="accBody"></tbody></table></div>
       <div class="inline"><button class="sbtn" id="addAcc">Thêm tài khoản</button><button class="sbtn primary" id="saveAcc">Lưu tài khoản</button></div>
       <p class="note" id="accMsg" aria-live="polite">Tổ trưởng: ghi tên tổ đúng như cột Tổ của công nhân, nhiều tổ cách nhau dấu phẩy. Mật khẩu ít nhất 6 ký tự; để trống là giữ mật khẩu cũ.</p>

@@ -28,9 +28,19 @@ Không cần App Store hay CH Play, không cần tài khoản, chạy được k
 | **Admin** | `quanly.html` | Toàn quyền: phân ca, điểm đón, ca làm việc, nhập/xuất Excel, xem điểm danh tất cả, **quản lý tài khoản** |
 | **Quản lý** | `quanly.html` | Phân ca, điểm đón, ca làm việc, nhập/xuất Excel, xem điểm danh tất cả |
 | **Tổ trưởng** | `quanly.html` | Chỉ xem điểm danh của tổ mình. Không sửa được phân ca |
-| **Công nhân** | Không cần, chọn tên trong danh sách | Xem ca, giờ xe, điểm đón của mình; điểm danh; chỉnh nhắc nhở, kiểu chuông, âm lượng, rung |
+| **Công nhân** | Trang chính, bằng **Mã NV + mật khẩu** | Chỉ xem ca, giờ xe, điểm đón của chính mình; điểm danh cho chính mình; chỉnh nhắc nhở, kiểu chuông, âm lượng, rung; đổi mật khẩu |
 
-Quyền được kiểm tra trên máy chủ (Google Apps Script), không chỉ trên giao diện.
+Quyền được kiểm tra trên máy chủ (Google Apps Script), không chỉ trên giao diện. **Ai cũng phải đăng nhập**: danh sách công nhân và phân ca không còn công khai.
+
+### Tài khoản công nhân
+
+1. Admin hoặc quản lý mở `quanly.html` → tab **Tài khoản** → **Tài khoản công nhân**. Cấp **mã xác minh** cho từng người: gõ tay (ví dụ ngày sinh `15051990`), bấm **Tạo mã ngẫu nhiên cho người chưa có**, hoặc **Nhập mã xác minh từ Excel** (cột "Mã NV" và "Mã xác minh"). Bấm **Lưu tài khoản công nhân**.
+2. **Xuất danh sách mã (Excel)** để in phiếu, phát tận tay từng người.
+3. Công nhân mở ứng dụng → **Tạo tài khoản lần đầu**: nhập mã NV, mã xác minh, đặt mật khẩu (ít nhất 6 ký tự). Mã NV gắn với ca làm và điểm đón của người đó.
+4. Lần sau đăng nhập bằng **mã NV + mật khẩu**. Phiên đăng nhập giữ 60 ngày.
+5. Quên mật khẩu: quản lý bấm **Đặt lại mật khẩu** → lưu; công nhân tạo lại tài khoản bằng mã xác minh. Nhập sai 5 lần sẽ bị khoá 15 phút (quản lý có nút **Mở khoá**).
+
+Mật khẩu được mã hoá trên máy chủ. Điểm danh luôn ghi theo người đang đăng nhập, không thể điểm danh thay người khác bằng cách chọn tên.
 Tài khoản nằm trong trang tính **QuanLy** của Google Sheet; admin thêm/sửa/xoá tài khoản ngay trong tab **Tài khoản**.
 
 ## Phân ca và điểm đón (admin, quản lý)
