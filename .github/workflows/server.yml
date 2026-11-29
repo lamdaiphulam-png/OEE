@@ -1,0 +1,29 @@
+name: Kiểm tra máy chủ game
+
+on:
+  push:
+    paths: ["thuong-lo/**", "!thuong-lo/android/**", ".github/workflows/server.yml", "render.yaml"]
+  pull_request:
+    paths: ["thuong-lo/**", "!thuong-lo/android/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: thuong-lo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Kiểm tra cú pháp
+        run: |
+          node --check server.js && node --check game.js && node --check public/app.js && node --check public/admin.js
+          node --input-type=module --check < public/world3d.js
+      - name: Chạy thử máy chủ
+        run: npm test

@@ -38,6 +38,23 @@ Tab **Actions** → **Build ứng dụng Android cho CH Play** → **Run workflo
 
 Mỗi lần build, số phiên bản (versionCode) tự tăng theo số lượt chạy.
 
+Workflow cũng tự chạy mỗi khi mã trong `thuong-lo/android/` thay đổi.
+
+### Tự động đẩy lên Google Play
+
+Sau khi đã tải tay file `.aab` **lần đầu** (Google bắt buộc lần đầu phải làm tay trong Play Console, xem bước 4–5), workflow có thể tự đẩy các bản sau lên Google Play:
+
+1. **Google Cloud**: vào <https://console.cloud.google.com>, tạo dự án, bật *Google Play Android Developer API*. Vào **IAM → Service accounts** → tạo tài khoản dịch vụ → **Keys → Add key → JSON**, tải file JSON về.
+2. **Play Console** → **Người dùng và quyền** → **Mời người dùng mới**, nhập email của tài khoản dịch vụ, cấp quyền *Phát hành bản phát hành cho kênh thử nghiệm* (và *phát hành chính thức* nếu muốn) cho ứng dụng Thương Lộ.
+3. **GitHub** → Settings → Secrets and variables → Actions:
+   - Secret `PLAY_SERVICE_ACCOUNT_JSON` = toàn bộ nội dung file JSON.
+   - (Tùy chọn) Variable `PLAY_TRACK` = `internal` (mặc định), `alpha` (thử nghiệm kín), `beta` (thử nghiệm mở) hoặc `production`.
+   - (Tùy chọn) Variable `PLAY_RELEASE_STATUS` = `draft` khi ứng dụng chưa được duyệt lần nào. Google từ chối bản `completed` cho ứng dụng nháp. Sau khi được duyệt thì xóa biến này.
+
+Từ đó, mỗi lần mã Android trên nhánh `main` thay đổi, bản mới được build, ký và tải lên kênh đã chọn. Trang tóm tắt của lượt chạy ghi rõ đã tải lên hay chưa, và lý do nếu chưa. Có thể chạy tay rồi chọn kênh khác.
+
+Lưu ý: luật chơi, giao diện và thế giới 3D đều nằm ở máy chủ. Sửa những phần đó chỉ cần máy chủ tự cập nhật (Render), không cần đẩy bản ứng dụng mới.
+
 ### 4. Tạo ứng dụng trên Google Play Console
 
 1. Đăng ký tài khoản nhà phát triển tại <https://play.google.com/console> (phí một lần 25 USD, cần xác minh danh tính).

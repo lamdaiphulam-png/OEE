@@ -37,7 +37,17 @@ Toàn bộ dữ liệu (tài khoản, nhân vật, chat, giá chợ, nhật ký 
 
 ### Đưa lên mạng cho người khác chơi
 
-GitHub Pages chỉ chạy trang tĩnh nên không chạy được máy chủ game. Hãy dùng một dịch vụ chạy Node.js hoặc Docker, ví dụ Render, Railway, Fly.io hoặc một VPS:
+GitHub Pages chỉ chạy trang tĩnh nên không chạy được máy chủ game. Hãy dùng một dịch vụ chạy Node.js hoặc Docker.
+
+**Cách khuyên dùng: Render, tự cập nhật.** Kho đã có sẵn file `render.yaml`. Chỉ cần làm một lần:
+
+1. Đăng nhập <https://dashboard.render.com> bằng tài khoản GitHub.
+2. **New → Blueprint** → chọn kho này → nhập `ADMIN_PASSWORD` → **Apply**.
+3. Render cấp địa chỉ dạng `https://thuong-lo-xxxx.onrender.com`. Đặt địa chỉ này vào biến `GAME_URL` trên GitHub (xem `android/README.md`).
+
+Từ đó, mỗi lần nhánh `main` thay đổi, GitHub chạy workflow *Kiểm tra máy chủ game* (`npm test`). Workflow chạy xanh thì Render tự triển khai bản mới, dữ liệu người chơi vẫn giữ nguyên trên ổ đĩa `/data`. Gói `starter` (khoảng 7 USD/tháng) là gói rẻ nhất có ổ đĩa lưu trữ. Gói miễn phí sẽ mất dữ liệu mỗi lần triển khai và ngủ khi không có người chơi.
+
+Cách khác:
 
 - **Docker**: `docker build -t thuong-lo thuong-lo && docker run -p 3000:3000 -v thuong-lo-data:/data -e ADMIN_PASSWORD=... thuong-lo`
 - **Render / Railway**: tạo Web Service từ repo, *Root directory* là `thuong-lo`, lệnh chạy `npm start`, thêm biến `ADMIN_PASSWORD`. Gắn ổ đĩa lưu trữ (persistent disk) và đặt `DATA_DIR` trỏ vào ổ đó, nếu không dữ liệu sẽ mất mỗi lần triển khai lại.

@@ -1,18 +1,28 @@
 name: Build ứng dụng Android cho CH Play
 
-# Chạy tay: tab Actions → "Build ứng dụng Android cho CH Play" → Run workflow, nhập địa chỉ máy chủ game.
-# Tự chạy khi mã Android thay đổi, dùng địa chỉ trong biến kho GAME_URL (Settings → Secrets and variables → Actions → Variables).
+# Tự chạy khi mã Android thay đổi. Trên nhánh main, nếu đã có secret PLAY_SERVICE_ACCOUNT_JSON,
+# file .aab được tự động tải lên Google Play (mặc định kênh Thử nghiệm nội bộ).
+# Chạy tay: tab Actions → "Build ứng dụng Android cho CH Play" → Run workflow.
 on:
   workflow_dispatch:
     inputs:
       game_url:
         description: "Địa chỉ máy chủ game, bắt đầu bằng https:// (bỏ trống để dùng biến GAME_URL)"
         required: false
+      track:
+        description: "Kênh tải lên Google Play"
+        type: choice
+        options: [internal, alpha, beta, production, none]
+        default: internal
   push:
     paths: ["thuong-lo/android/**", ".github/workflows/android.yml"]
 
 permissions:
   contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -39,6 +49,7 @@ jobs:
           if [ -z "$URL" ]; then
             URL="https://thuong-lo.example.com"
             echo "::warning::Chưa có địa chỉ máy chủ game. Ứng dụng build thử sẽ không vào được game. Hãy đặt biến GAME_URL hoặc nhập khi chạy tay."
+            echo "NO_URL=1" >> "$GITHUB_ENV"
           fi
           case "$URL" in https://*) ;; *) echo "::error::Địa chỉ máy chủ phải bắt đầu bằng https://"; exit 1;; esac
           echo "GAME_URL=$URL" >> "$GITHUB_ENV"
@@ -64,7 +75,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon bundleRelease assembleRelease assembleDebug \
-            -PgameUrl="$GAME_URL" -PversionCode=${{ github.run_number }}
+            -PgameUrl="$GAME_URL" -PversionCode=$((100 + ${{ github.run_number }}))
 
       - name: Tải lên file .aab (nộp CH Play)
         uses: actions/upload-artifact@v4
@@ -81,3 +92,43 @@ jobs:
             thuong-lo/android/app/build/outputs/apk/release/*.apk
             thuong-lo/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - name: Kiểm tra điều kiện tự đẩy lên Google Play
+        id: play
+        env:
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          INPUT_TRACK: ${{ github.event.inputs.track }}
+          VAR_TRACK: ${{ vars.PLAY_TRACK }}
+          VAR_STATUS: ${{ vars.PLAY_RELEASE_STATUS }}
+        run: |
+          TRACK="${INPUT_TRACK:-${VAR_TRACK:-internal}}"
+          why=""
+          [ "$GITHUB_REF" = "refs/heads/main" ] || why="chỉ tự đẩy lên từ nhánh main"
+          [ "$TRACK" != "none" ] || why="đã chọn không tải lên"
+          [ -n "$PLAY_JSON" ] || why="chưa có secret PLAY_SERVICE_ACCOUNT_JSON"
+          [ -n "$SIGNING_STORE" ] || why="chưa có khóa ký"
+          [ -z "$NO_URL" ] || why="chưa đặt biến GAME_URL"
+          if [ -n "$why" ]; then
+            echo "Không tải lên Google Play: $why." >> "$GITHUB_STEP_SUMMARY"
+            echo "upload=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "upload=true" >> "$GITHUB_OUTPUT"
+            echo "track=$TRACK" >> "$GITHUB_OUTPUT"
+            echo "status=${VAR_STATUS:-completed}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Tự đẩy lên Google Play
+        if: steps.play.outputs.upload == 'true'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.thuonglo.phuongdong
+          releaseFiles: thuong-lo/android/app/build/outputs/bundle/release/*.aab
+          track: ${{ steps.play.outputs.track }}
+          status: ${{ steps.play.outputs.status }}
+          inAppUpdatePriority: 2
+
+      - name: Ghi kết quả
+        if: steps.play.outputs.upload == 'true'
+        working-directory: .
+        run: echo "Đã tải lên Google Play, kênh **${{ steps.play.outputs.track }}**, phiên bản $((100 + ${{ github.run_number }}))." >> "$GITHUB_STEP_SUMMARY"

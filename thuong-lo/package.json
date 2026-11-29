@@ -4,6 +4,11 @@
   "description": "Game web nhiều người chơi: buôn hàng theo thương lộ và đánh quái tăng cấp, có trang quản trị admin.",
   "main": "server.js",
   "private": true,
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" }
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/smoke.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
 }

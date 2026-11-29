@@ -517,6 +517,8 @@ route('GET', '/api/world', async (req, body, a) => {
   return { players };
 });
 
+route('GET', '/api/health', async () => ({ ok: true, players: Object.keys(db.users).length, online: onlineNames().length }));
+
 route('GET', '/api/leaderboard', async () => {
   const list = Object.values(db.users).filter((u) => u.role !== 'admin' && !u.banned);
   const pick = (u) => ({ name: u.char.name, cls: G.CLASSES[u.char.cls]?.name, level: u.char.level, gold: u.char.gold,
@@ -732,7 +734,7 @@ function serveStatic(url, res) {
   });
 }
 
-const PUBLIC_ROUTES = new Set(['POST /api/register', 'POST /api/login', 'GET /api/leaderboard', 'GET /api/chat']);
+const PUBLIC_ROUTES = new Set(['GET /api/health', 'POST /api/register', 'POST /api/login', 'GET /api/leaderboard', 'GET /api/chat']);
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
