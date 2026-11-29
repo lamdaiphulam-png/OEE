@@ -89,7 +89,9 @@ const RARITIES = [
   { id: 1, name: 'Tốt', color: '#5fd36a', text: '#2b8a36', mul: 1.25, bonus: 0, weight: 26 },
   { id: 2, name: 'Hiếm', color: '#4da3ff', text: '#1f6fc8', mul: 1.55, bonus: 1, weight: 10 },
   { id: 3, name: 'Sử thi', color: '#b46cff', text: '#8a3fd6', mul: 1.95, bonus: 2, weight: 3.4 },
-  { id: 4, name: 'Huyền thoại', color: '#ff9a2e', text: '#c8640a', mul: 2.5, bonus: 3, weight: 1.0 },
+  { id: 4, name: 'Hoàng kim', color: '#ffb020', text: '#b86a00', mul: 2.5, bonus: 3, weight: 1.0 },
+  { id: 5, name: 'Huyền thoại', color: '#ff4a4a', text: '#c81e1e', mul: 3.2, bonus: 4, weight: 0.15 },
+  { id: 6, name: 'Thần thoại', color: '#ff4fd8', text: '#b0149a', mul: 4.2, bonus: 5, weight: 0.03 },
 ];
 const SLOTS = {
   weapon: { name: 'Vũ khí', icon: '⚔️' },
@@ -131,13 +133,32 @@ function classItemName(slot, cls, lv) {
   const names = (cls && CLASS_ITEM_NAMES[slot]?.[cls]) || ITEM_NAMES[slot];
   return names[Math.min(names.length - 1, Math.floor((Math.max(1, lv) - 1) / 10))];
 }
-const RARITY_SUFFIX = ['', 'tinh xảo', 'của Gió Cát', 'Long Văn', 'Thiên Mệnh'];
+const RARITY_SUFFIX = ['', 'tinh xảo', 'của Gió Cát', 'Long Văn', 'Thiên Mệnh', 'Huyết Long', 'Bất Diệt'];
 const BAG_SIZE = 24, CHEST_SIZE = 60;
 
 let itemSeq = 0;
 const itemId = () => Date.now().toString(36) + (itemSeq++).toString(36) + Math.random().toString(36).slice(2, 6);
 
-const BOSS_WEIGHTS = [0, 0, 40, 35, 25];
+// Mỗi lần hồi sinh, boss mang một cấp bậc ngẫu nhiên: càng hiếm càng mạnh, rơi càng nhiều đồ xịn.
+// weights: tỉ lệ độ hiếm từng món (Thường, Tốt, Hiếm, Sử thi, Hoàng kim, Huyền thoại, Thần thoại).
+const BOSS_TIERS = [
+  { id: 0, name: 'Tinh anh', chance: 60, hp: 3, atk: 1.3, reward: 6, items: 2, scale: 1.0, color: '#ff5a4a', weights: [0, 0, 45, 35, 17, 3, 0] },
+  { id: 1, name: 'Khổng lồ', chance: 27, hp: 4.2, atk: 1.4, reward: 9, items: 3, scale: 1.4, color: '#ff9a2e', weights: [0, 0, 25, 38, 28, 8, 1] },
+  { id: 2, name: 'Hoàng kim', chance: 10, hp: 5.5, atk: 1.55, reward: 14, items: 3, scale: 1.2, color: '#ffd24a', weights: [0, 0, 0, 35, 40, 20, 5] },
+  { id: 3, name: 'Thần thú', chance: 3, hp: 7.5, atk: 1.75, reward: 22, items: 4, scale: 1.6, color: '#ff4fd8', weights: [0, 0, 0, 15, 40, 32, 13] },
+];
+function rollBossTier() {
+  let x = Math.random() * BOSS_TIERS.reduce((a, t) => a + t.chance, 0);
+  for (const t of BOSS_TIERS) { x -= t.chance; if (x <= 0) return t.id; }
+  return 0;
+}
+// Boss mới: cấp bậc và vị trí ngẫu nhiên ngoài khu phố (ở cảng thì tránh xuống biển).
+function rollBoss(townIdx) {
+  const a = Math.random() * Math.PI * 2, r = 18 + Math.random() * 18;
+  let x = Math.cos(a) * r, z = Math.sin(a) * r;
+  if (TOWNS[townIdx]?.id === 'hoanghon' && z > 13) z = 13 - Math.random() * 8;
+  return { tier: rollBossTier(), x: +x.toFixed(1), z: +z.toFixed(1), deadUntil: 0 };
+}
 function rollRarity(boost = 0, weights = null) {
   const ws = weights || RARITIES.map((r, i) => r.weight * (i ? 1 + boost * i : Math.max(0.2, 1 - boost)));
   let x = Math.random() * ws.reduce((a, b) => a + b, 0);
@@ -177,11 +198,11 @@ function makeItem(slot, lv, rarity, base = null, cls = null) {
 // Đồ theo nghề (vũ khí, áo giáp, mũ) rơi đúng nghề của người đánh.
 function rollDrops(foe, dropRate = 1, cls = null) {
   const out = [];
-  const n = foe.boss ? 2 : 1;
+  const n = foe.boss ? BOSS_TIERS[foe.tier || 0].items : 1;
   for (let i = 0; i < n; i++) {
     if (!foe.boss && Math.random() >= 0.16 * dropRate) continue;
     const slot = SLOT_IDS[Math.floor(Math.random() * SLOT_IDS.length)];
-    const rarity = foe.boss ? rollRarity(0, BOSS_WEIGHTS) : rollRarity(0);
+    const rarity = foe.boss ? rollRarity(0, BOSS_TIERS[foe.tier || 0].weights) : rollRarity(0);
     out.push(makeItem(slot, foe.lv + Math.floor(Math.random() * 3) - 1 + (foe.boss ? 2 : 0), rarity, null, cls));
   }
   return out;
@@ -227,17 +248,17 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const xpToNext = (lv) => Math.floor(50 * Math.pow(lv, 1.95));
 const townIndex = (id) => TOWNS.findIndex((t) => t.id === id);
 
-function monster(townIdx, mIdx) {
+function monster(townIdx, mIdx, tier = 0) {
   const [name, lv] = TOWNS[townIdx].monsters[mIdx];
   const boss = name.includes('Boss');
-  const m = boss ? 3 : 1;
+  const T = boss ? BOSS_TIERS[tier] || BOSS_TIERS[0] : null;
   return {
-    id: `${townIdx}-${mIdx}`, name, lv, boss,
-    hp: Math.round((25 + lv * 20 + lv * lv * 1.6) * m),
-    atk: Math.round((5 + lv * 4 + lv * lv * 0.05) * (boss ? 1.3 : 1)),
-    def: Math.round(lv * 1.7),
-    xp: Math.round((12 + lv * lv * 1.3 + lv * 6) * (boss ? 6 : 1)),
-    gold: Math.round((4 + lv * 2.5) * (boss ? 8 : 1)),
+    id: `${townIdx}-${mIdx}`, name, lv, boss, tier: boss ? T.id : undefined, tierName: boss ? T.name : undefined,
+    hp: Math.round((25 + lv * 20 + lv * lv * 1.6) * (boss ? T.hp : 1)),
+    atk: Math.round((5 + lv * 4 + lv * lv * 0.05) * (boss ? T.atk : 1)),
+    def: Math.round(lv * 1.7 * (boss ? 1 + T.id * 0.15 : 1)),
+    xp: Math.round((12 + lv * lv * 1.3 + lv * 6) * (boss ? T.reward : 1)),
+    gold: Math.round((4 + lv * 2.5) * (boss ? T.reward * 1.3 : 1)),
   };
 }
 
@@ -314,7 +335,8 @@ function fight(c, foe, bonusPower = 0) {
   const lines = [];
   let rounds = 0;
   const ranged = c.cls === 'cung' ? '🏹 Bắn từ xa, ' : c.cls === 'dao' ? '🔮 Phép từ xa, ' : '';
-  while (fhp > 0 && c.hp > 0 && rounds < 40) {
+  const maxRounds = foe.boss ? 150 : 40; // boss nhiều máu: cho đánh đủ lâu thay vì xử thua khi hết lượt
+  while (fhp > 0 && c.hp > 0 && rounds < maxRounds) {
     rounds++;
     const crit = Math.random() < s.crit;
     let dmg = Math.max(1, atk - foe.def * 0.5 * (1 - s.pierce)) * rand(0.85, 1.15) * (crit ? s.critMul : 1);
@@ -346,7 +368,7 @@ function die(c) {
 
 const api = {
   RARITIES, SLOTS, SLOT_IDS, BAG_SIZE, CHEST_SIZE, makeItem, rollDrop, rollDrops, rollRarity, ensureGear, gearTotals,
-  CLASS_SLOTS, MON_ICONS, BOSS_RESPAWN_MS, classItemName,
+  CLASS_SLOTS, MON_ICONS, BOSS_RESPAWN_MS, classItemName, BOSS_TIERS, rollBoss,
   CLASSES, GOODS, TOWNS, WEAPONS, ARMORS, CARAVANS, GUARDS, POTIONS, MAX_LEVEL, HUNT_COOLDOWN_MS,
   DEFAULT_SETTINGS, rand, clamp, xpToNext, townIndex, monster, newCharacter, stats, cargoCount,
   addLog, regen, xpMul, gainXp, fight, die,

@@ -86,10 +86,27 @@ function resolveTravel(c) {
   }
 }
 
+function ensureBoss(c) {
+  const ti = G.townIndex(c.town);
+  const mi = G.TOWNS[ti].monsters.findIndex(([n]) => n.includes('Boss'));
+  if (mi < 0) return null;
+  const id = `${ti}-${mi}`;
+  c.bosses ??= {};
+  delete c.bossCd;
+  let b = c.bosses[id];
+  if (!b || (b.deadUntil && b.deadUntil <= Date.now())) {
+    b = c.bosses[id] = G.rollBoss(ti);
+    const T = G.BOSS_TIERS[b.tier];
+    if (b.tier >= 2) G.addLog(c, `⚠️ Boss [${T.name}] ${G.TOWNS[ti].monsters[mi][0].replace(' (Boss)', '')} vừa xuất hiện quanh ${G.TOWNS[ti].name}!`, 'good');
+  }
+  return b;
+}
+
 function touch(user) {
   const c = user.char;
   G.ensureGear(c);
   resolveTravel(c);
+  if (!c.travel) ensureBoss(c);
   G.regen(c);
   user.lastSeen = Date.now();
 }
@@ -218,9 +235,10 @@ actions.hunt = (user, body, key) => {
     if (p) { c.potions[p]--; c.hp = Math.min(s.maxHp, c.hp + s.maxHp * G.POTIONS[p].heal); }
   }
   if (c.hp < s.maxHp * 0.05) fail('Máu quá thấp! Uống bình máu hoặc nghỉ ở quán trọ');
-  const foe = G.monster(ti, mIdx);
-  c.bossCd ??= {};
-  if (foe.boss && (c.bossCd[foe.id] || 0) > now) fail(`${foe.name.replace(' (Boss)', '')} chưa hồi sinh, còn ${Math.ceil((c.bossCd[foe.id] - now) / 1000)} giây`);
+  const isBoss = G.TOWNS[ti].monsters[mIdx][0].includes('Boss');
+  const bs = isBoss ? ensureBoss(c) : null;
+  if (bs && bs.deadUntil > now) fail(`${G.TOWNS[ti].monsters[mIdx][0].replace(' (Boss)', '')} chưa hồi sinh, còn ${Math.ceil((bs.deadUntil - now) / 1000)} giây`);
+  const foe = G.monster(ti, mIdx, bs ? bs.tier : 0);
   c.lastHunt = now;
   const r = G.fight(c, foe);
   const out = { win: r.win, lines: r.lines, foe: foe.name, range: r.range };
@@ -246,10 +264,10 @@ actions.hunt = (user, body, key) => {
       }
     }
     out.item = out.items[0];
-    if (foe.boss) c.bossCd[foe.id] = now + G.BOSS_RESPAWN_MS;
+    if (bs) { bs.deadUntil = now + G.BOSS_RESPAWN_MS; out.bossTier = bs.tier; }
     const ups = G.gainXp(c, xp);
     out.levelUp = ups.length ? c.level : 0;
-    if (foe.boss) { c.bossKills++; chatPost('Hệ thống', `🐉 ${c.name} đã hạ gục ${foe.name}!`, 'system'); }
+    if (foe.boss) { c.bossKills++; chatPost('Hệ thống', `🐉 ${c.name} đã hạ gục Boss [${foe.tierName}] ${foe.name.replace(' (Boss)', '')}!`, 'system'); }
     if (ups.some((l) => l % 10 === 0)) chatPost('Hệ thống', `🌟 ${c.name} đã đạt cấp ${c.level}!`, 'system');
   } else {
     out.death = G.die(c);

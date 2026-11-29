@@ -270,6 +270,7 @@ async function hunt(monId = selMonster) {
 }
 window.tlHunt = hunt;
 window.tlApi = api;
+window.tlRefresh = () => refresh();
 window.tlPotion = (type) => act('/api/potion', { type });
 window.tlState = () => S;
 window.tlSelected = () => selMonster;
@@ -433,7 +434,7 @@ function ghostArt(slot) {
 function cell(it, onclick, extra = '') {
   if (!it) return h('button', { class: 'cell empty ' + extra, onclick, 'aria-label': 'Ô trống' });
   const sel = selItem && selItem.id === it.id;
-  return h('button', { class: 'cell ' + extra + (sel ? ' sel' : '') + (it.rarity >= 4 ? ' r4' : ''), 'data-id': it.id, 'aria-haspopup': 'dialog', style: `--rc:${RAR[it.rarity].color};--rt:${RAR[it.rarity].text}`, onclick, title: `[${RAR[it.rarity].name}] ${it.name}` },
+  return h('button', { class: 'cell ' + extra + (sel ? ' sel' : '') + (it.rarity >= 4 ? ' r' + Math.min(6, it.rarity) : ''), 'data-id': it.id, 'aria-haspopup': 'dialog', style: `--rc:${RAR[it.rarity].color};--rt:${RAR[it.rarity].text}`, onclick, title: `[${RAR[it.rarity].name}] ${it.name}` },
     art(it), h('span', { class: 'cl num' }, it.lv), it.locked ? h('span', { class: 'lk' }, '🔒') : null);
 }
 function openInv() {
