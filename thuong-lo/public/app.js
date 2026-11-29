@@ -413,7 +413,7 @@ function itemTag(it) {
 function cell(it, onclick, extra = '') {
   if (!it) return h('button', { class: 'cell empty ' + extra, onclick, 'aria-label': 'Ô trống' });
   const sel = selItem && selItem.id === it.id;
-  return h('button', { class: 'cell ' + extra + (sel ? ' sel' : ''), style: `--rc:${RAR[it.rarity].color};--rt:${RAR[it.rarity].text}`, onclick, title: `[${RAR[it.rarity].name}] ${it.name}` },
+  return h('button', { class: 'cell ' + extra + (sel ? ' sel' : ''), 'data-id': it.id, 'aria-haspopup': 'dialog', style: `--rc:${RAR[it.rarity].color};--rt:${RAR[it.rarity].text}`, onclick, title: `[${RAR[it.rarity].name}] ${it.name}` },
     h('span', { class: 'ci' }, SLOTS[it.slot].icon), h('span', { class: 'cl num' }, it.lv), it.locked ? h('span', { class: 'lk' }, '🔒') : null);
 }
 function openInv() {
@@ -429,7 +429,7 @@ $('#invClose').addEventListener('click', closeInv);
 $('#invModal').addEventListener('click', (e) => { if (e.target.id === 'invModal') closeInv(); });
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('input,textarea,select')) return;
-  if (e.key === 'Escape' && !$('#invModal').hidden) { closeInv(); e.stopPropagation(); }
+  if (e.key === 'Escape' && !$('#invModal').hidden) { if (selItem) { selItem = null; renderPop(); } else closeInv(); e.stopPropagation(); }
   else if ((e.key === 'i' || e.key === 'I' || e.key === 'b' || e.key === 'B') && S && !$('#game').hidden) { $('#invModal').hidden ? openInv() : closeInv(); }
 }, true);
 $$('[data-bag]').forEach((b) => b.addEventListener('click', () => { bagView = b.dataset.bag; selItem = null; renderInv(); }));
@@ -448,7 +448,7 @@ function renderInv() {
   // Ô trang bị quanh nhân vật.
   const slotBtn = (k) => {
     const it = me.equip[k];
-    const b = it ? cell(it, () => { selItem = { where: 'equip', id: it.id, slot: k }; renderInv(); }, 'slot')
+    const b = it ? cell(it, () => pick({ where: 'equip', id: it.id, slot: k }), 'slot')
       : h('button', { class: 'cell empty slot', disabled: true }, h('span', { class: 'ci' }, SLOTS[k].icon));
     return h('div', { class: 'slotwrap' }, b, h('span', { class: 'sn' }, SLOTS[k].name));
   };
@@ -464,50 +464,87 @@ function renderInv() {
   $('#bagCount').textContent = `${me.bag.length}/${window.TLGame.BAG_SIZE}`;
   $('#chestCount').textContent = `${me.chest.length}/${window.TLGame.CHEST_SIZE}`;
   const cells = [];
-  for (let i = 0; i < size; i++) { const it = list[i]; cells.push(cell(it, it ? () => { selItem = { where: bagView, id: it.id }; renderInv(); } : null)); }
+  for (let i = 0; i < size; i++) { const it = list[i]; cells.push(cell(it, it ? () => pick({ where: bagView, id: it.id }) : null)); }
   $('#bagGrid').replaceChildren(...cells);
   $('#bagActions').hidden = bagView !== 'bag';
   $('#chestNote').hidden = bagView !== 'chest';
-  renderDetail();
+  renderPop();
 }
 
-function renderDetail() {
-  const box = $('#invDetail'), me = S.me;
+function pick(p) {
+  selItem = selItem && selItem.id === p.id ? null : p;
+  renderInv();
+}
+
+function renderPop() {
+  const pop = $('#itemPop'), me = S.me;
   let it = null;
   if (selItem) {
     const src = selItem.where === 'equip' ? Object.values(me.equip) : selItem.where === 'bag' ? me.bag : me.chest;
     it = src.find((x) => x && x.id === selItem.id) || null;
   }
-  if (!it) { selItem = null; box.replaceChildren(h('p', { class: 'muted' }, 'Chọn một món đồ để xem chi tiết. Đồ hiếm có màu: trắng, xanh lá, xanh dương, tím, cam.')); return; }
+  if (!it) { selItem = null; pop.hidden = true; return; }
   const R = RAR[it.rarity];
   const cur = selItem.where !== 'equip' ? me.equip[it.slot] : null;
   const cmp = (k, label, pct) => {
     const a = it[k] || 0, b = cur ? cur[k] || 0 : 0;
     if (!a && !b) return null;
     const d = a - b, f = (v) => (pct ? (v * 100).toFixed(1) + '%' : v);
-    return h('li', {}, `${label}: ${pct ? '+' + f(a) : '+' + a}`, cur && d ? h('span', { class: d > 0 ? 'up' : 'down' }, ` (${d > 0 ? '▲' : '▼'} ${f(Math.abs(d))})`) : null);
+    return h('li', {}, `${label} +${f(a)}`, cur && d ? h('span', { class: d > 0 ? 'up' : 'down' }, ` ${d > 0 ? '▲' : '▼'}${f(Math.abs(d))}`) : null);
   };
   const busy2 = !!me.travel;
   const tooHigh = me.level < it.lv;
-  const btns = [];
+  const close = () => { selItem = null; renderPop(); $$('.cell.sel').forEach((c) => c.classList.remove('sel')); };
+  const done = (p) => p.then((r) => { if (r) { selItem = null; renderInv(); } });
+  let main = [], more = [];
   if (selItem.where === 'bag') {
-    btns.push(h('button', { class: 'btn primary sm', disabled: tooHigh, onclick: () => act('/api/equip', { id: it.id }, `Đã mặc ${it.name}`).then(() => { selItem = null; }) }, tooHigh ? `Cần cấp ${it.lv}` : 'Mặc vào'));
-    btns.push(h('button', { class: 'btn gold sm', disabled: !!it.locked, onclick: () => act('/api/sellitem', { id: it.id }, `Đã bán ${it.name} được ${fmt(it.price)} vàng`) }, `Bán ${fmt(it.price)} vàng`));
-    btns.push(h('button', { class: 'btn sm', disabled: busy2, onclick: () => act('/api/chest', { op: 'put', id: it.id }, 'Đã cất vào rương') }, 'Cất vào rương'));
+    main = [
+      h('button', { class: 'btn primary', disabled: tooHigh, onclick: () => done(act('/api/equip', { id: it.id }, `Đã mặc ${it.name}`)) }, tooHigh ? `Cần cấp ${it.lv}` : '👕 Mặc vào'),
+      h('button', { class: 'btn gold', disabled: !!it.locked, title: it.locked ? 'Đồ đã khóa' : '', onclick: () => done(act('/api/sellitem', { id: it.id }, `Đã bán ${it.name} được ${fmt(it.price)} vàng`)) }, `💰 Bán ${fmt(it.price)}`),
+    ];
+    more = [h('button', { class: 'btn sm', disabled: busy2, onclick: () => done(act('/api/chest', { op: 'put', id: it.id }, 'Đã cất vào rương')) }, '📦 Cất rương')];
   } else if (selItem.where === 'chest') {
-    btns.push(h('button', { class: 'btn primary sm', disabled: busy2, onclick: () => act('/api/chest', { op: 'take', id: it.id }, 'Đã lấy ra túi') }, 'Lấy ra túi'));
+    main = [h('button', { class: 'btn primary', disabled: busy2, onclick: () => done(act('/api/chest', { op: 'take', id: it.id }, 'Đã lấy ra túi')) }, '🎒 Lấy ra túi')];
   } else {
-    btns.push(h('button', { class: 'btn sm', onclick: () => act('/api/unequip', { slot: it.slot }, `Đã tháo ${it.name}`) }, 'Tháo ra'));
+    main = [h('button', { class: 'btn primary', onclick: () => done(act('/api/unequip', { slot: it.slot }, `Đã tháo ${it.name}`)) }, '↩️ Tháo ra')];
   }
-  btns.push(h('button', { class: 'btn sm', onclick: () => act('/api/lockitem', { id: it.id }) }, it.locked ? '🔓 Mở khóa' : '🔒 Khóa (không bán nhầm)'));
-  box.replaceChildren(...[
-    h('div', { class: 'd-head', style: `--rc:${R.color};--rt:${R.text}` }, h('span', { class: 'd-ic' }, SLOTS[it.slot].icon),
-      h('div', {}, h('b', { class: 'd-name' }, it.name), h('div', { class: 'small' }, h('span', { class: 'rtag' }, R.name), ` · ${SLOTS[it.slot].name} · cần cấp ${it.lv}`))),
-    h('ul', { class: 'd-stats' }, cmp('atk', 'Tấn công'), cmp('def', 'Phòng thủ'), cmp('hp', 'Máu'), cmp('crit', 'Chí mạng', true)),
-    cur ? h('p', { class: 'small muted' }, `So với đang mặc: ${cur.name}`) : selItem.where !== 'equip' ? h('p', { class: 'small muted' }, `Ô ${SLOTS[it.slot].name.toLowerCase()} đang trống.`) : null,
-    busy2 && selItem.where !== 'equip' ? h('p', { class: 'small muted' }, 'Đang đi đường: chưa mở được rương kho.') : null,
-    h('div', { class: 'd-btns' }, btns)].filter(Boolean));
+  more.push(h('button', { class: 'btn sm', onclick: () => act('/api/lockitem', { id: it.id }) }, it.locked ? '🔓 Mở khóa' : '🔒 Khóa'));
+  pop.style.setProperty('--rc', R.color); pop.style.setProperty('--rt', R.text);
+  pop.replaceChildren(...[
+    h('div', { class: 'p-head' }, h('span', { class: 'd-ic' }, SLOTS[it.slot].icon),
+      h('div', { class: 'p-title' }, h('b', { class: 'd-name' }, it.name), h('div', { class: 'small' }, h('span', { class: 'rtag' }, R.name), ` · ${SLOTS[it.slot].name} · cấp ${it.lv}`)),
+      h('button', { class: 'p-x', 'aria-label': 'Đóng', onclick: close }, '✕')),
+    h('ul', { class: 'p-stats' }, cmp('atk', 'Tấn công'), cmp('def', 'Phòng thủ'), cmp('hp', 'Máu'), cmp('crit', 'Chí mạng', true)),
+    selItem.where !== 'equip' ? h('p', { class: 'p-cmp small muted' }, cur ? `So với đang mặc: ${cur.name}` : `Ô ${SLOTS[it.slot].name.toLowerCase()} đang trống — mặc vào sẽ mạnh hơn.`) : null,
+    h('div', { class: 'p-main' }, main),
+    h('div', { class: 'p-more' }, more)].filter(Boolean));
+  pop.hidden = false;
+  placePop();
 }
+
+// Đặt bảng ngay cạnh ô vừa chạm (trên điện thoại thì trượt lên từ đáy màn hình).
+function placePop() {
+  const pop = $('#itemPop');
+  if (pop.hidden || !selItem) return;
+  if (matchMedia('(max-width: 640px)').matches) { pop.style.left = pop.style.top = ''; return; }
+  const c = document.querySelector(`.cell[data-id="${CSS.escape(selItem.id)}"]`);
+  const host = $('.inv-box');
+  if (!c) return;
+  const hr = host.getBoundingClientRect(), cr = c.getBoundingClientRect();
+  const pw = pop.offsetWidth, ph = pop.offsetHeight;
+  let left = cr.right - hr.left + 10, top = cr.top - hr.top + host.scrollTop - 8;
+  if (left + pw > hr.width - 8) left = cr.left - hr.left - pw - 10;
+  if (left < 8) { left = Math.min(hr.width - pw - 8, Math.max(8, cr.left - hr.left)); top = cr.bottom - hr.top + host.scrollTop + 8; }
+  top = Math.max(host.scrollTop + 8, Math.min(top, host.scrollTop + hr.height - ph - 8));
+  pop.style.left = left + 'px'; pop.style.top = top + 'px';
+}
+addEventListener('resize', placePop);
+$('.inv-box').addEventListener('scroll', placePop);
+// Chạm ra ngoài thì đóng bảng chọn.
+$('#invModal').addEventListener('click', (e) => {
+  if (!selItem || e.target.closest('#itemPop') || e.target.closest('.cell[data-id]')) return;
+  selItem = null; renderPop(); $$('.cell.sel').forEach((c) => c.classList.remove('sel'));
+});
 
 // ---------- Tabs ----------
 $$('#tabs button[data-tab]').forEach((b) => b.addEventListener('click', () => {
