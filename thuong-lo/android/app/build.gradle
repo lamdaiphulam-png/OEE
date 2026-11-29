@@ -1,0 +1,45 @@
+plugins {
+    id 'com.android.application'
+}
+
+def gameUrl = (project.findProperty('gameUrl') ?: 'https://thuong-lo.example.com').toString().replaceAll('/+$', '')
+def vCode = (project.findProperty('versionCode') ?: '1').toString().toInteger()
+def vName = (project.findProperty('versionName') ?: "1.0.${vCode}").toString()
+def storeFile = System.getenv('SIGNING_STORE')
+
+android {
+    namespace 'com.thuonglo.phuongdong'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.thuonglo.phuongdong'
+        minSdk 24
+        targetSdk 36
+        versionCode vCode
+        versionName vName
+        resValue 'string', 'game_url', gameUrl
+    }
+
+    signingConfigs {
+        if (storeFile) {
+            upload {
+                storeFile file(storeFile)
+                storePassword System.getenv('SIGNING_STORE_PASSWORD')
+                keyAlias System.getenv('SIGNING_KEY_ALIAS')
+                keyPassword System.getenv('SIGNING_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (storeFile) signingConfig signingConfigs.upload
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

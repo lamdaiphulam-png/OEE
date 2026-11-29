@@ -1,0 +1,14 @@
+{
+  "name": "thuong-lo-phuong-dong",
+  "version": "1.0.0",
+  "description": "Game web nhiều người chơi: buôn hàng theo thương lộ và đánh quái tăng cấp, có trang quản trị admin.",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/smoke.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

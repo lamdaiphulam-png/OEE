@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quản Trị Thương Lộ</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Playfair+Display:wght@600;800&display=swap&subset=vietnamese" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  .adm-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .tile .v{font-size:1.7rem;font-weight:700;font-family:var(--f-display)}
+  .two{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;align-items:start}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}
+  .form-grid label{margin-bottom:8px}
+  .players td{white-space:nowrap}
+  .players tr{cursor:pointer}
+  .players tr:hover td{background:var(--sunk)}
+  .players tr.sel td{background:var(--sunk)}
+  .st{font-size:.72rem;font-weight:700;padding:1px 7px;border-radius:99px}
+  .st.on{background:var(--ok-bg);color:var(--ok)} .st.ban{background:var(--bad-bg);color:var(--bad)} .st.adm{background:var(--sunk);color:var(--accent)}
+  .acts-grid{display:grid;grid-template-columns:1fr auto;gap:6px;margin-top:10px}
+  .acts-grid input,.acts-grid select{min-height:36px;padding:6px 10px}
+  .btn-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}
+  .logs{list-style:none;padding:0;margin:0;max-height:340px;overflow:auto;font-size:.85rem}
+  .logs li{padding:5px 0;border-bottom:1px dashed var(--line)}
+  .mkt td,.mkt th{padding:4px 6px;font-size:.8rem;text-align:right}
+  .mkt td:first-child,.mkt th:first-child{text-align:left}
+  .hi{color:var(--ok);font-weight:700} .lo{color:var(--bad);font-weight:700}
+  section.card{margin-bottom:14px}
+  @media (max-width:900px){.adm-grid{grid-template-columns:1fr 1fr}.two,.form-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="hud">
+  <div class="wrap hud-in" style="grid-template-columns:1fr auto">
+    <div class="who"><div class="avatar" aria-hidden="true">🛡️</div><div><div class="who-name">Bảng điều khiển Admin</div><div class="who-sub">Thương Lộ Phương Đông</div></div></div>
+    <div class="hud-actions"><a class="btn ghost sm" href="./">Vào game</a><button class="btn ghost sm" id="reload">Làm mới</button></div>
+  </div>
+</header>
+
+<main class="wrap" style="padding-top:16px;padding-bottom:40px">
+  <section class="card" id="loginBox" hidden style="max-width:420px;margin:40px auto">
+    <h2>Đăng nhập admin</h2>
+    <form id="loginForm" style="margin-top:12px">
+      <label>Tên đăng nhập<input name="username" required autocomplete="username" value="admin"></label>
+      <label>Mật khẩu<input name="password" type="password" required autocomplete="current-password"></label>
+      <p class="err" id="loginErr"></p>
+      <button class="btn primary big">Đăng nhập</button>
+    </form>
+  </section>
+
+  <div id="panel" hidden>
+    <div class="adm-grid" id="tiles"></div>
+
+    <div class="two" style="margin-top:14px">
+      <div>
+        <section class="card">
+          <div class="row-between">
+            <div><div class="label">Quản lý</div><h2>Người chơi</h2></div>
+            <input id="q" placeholder="Tìm theo tài khoản hoặc tên nhân vật" style="max-width:280px" aria-label="Tìm người chơi">
+          </div>
+          <div class="table-wrap" style="margin-top:10px;max-height:460px;overflow:auto">
+            <table class="players"><thead><tr><th>Tài khoản</th><th>Nhân vật</th><th class="r">Cấp</th><th class="r">Vàng</th><th>Thành</th><th>Trạng thái</th></tr></thead><tbody id="plist"></tbody></table>
+          </div>
+        </section>
+
+        <section class="card" id="detail" hidden></section>
+
+        <section class="card">
+          <div class="label">Kinh tế</div><h3>Hệ số giá chợ (1.00 = giá gốc)</h3>
+          <div class="table-wrap"><table class="mkt" id="mkt"></table></div>
+          <div class="btn-row"><button class="btn sm" id="mktReset">Đặt lại toàn bộ giá về 1.00</button></div>
+        </section>
+      </div>
+
+      <div>
+        <section class="card">
+          <div class="label">Máy chủ</div><h3>Cài đặt</h3>
+          <form id="settingsForm">
+            <div class="form-grid">
+              <label>Hệ số kinh nghiệm<input name="xpRate" type="number" step="0.1" min="0.1" max="50"></label>
+              <label>Hệ số vàng<input name="goldRate" type="number" step="0.1" min="0.1" max="50"></label>
+              <label>Tỉ lệ rơi đồ<input name="dropRate" type="number" step="0.1" min="0" max="20"></label>
+              <label>KN từ buôn bán<input name="tradeXpRate" type="number" step="0.1" min="0" max="20"></label>
+              <label>Giây mỗi chặng đường<input name="travelSecondsPerLeg" type="number" step="1" min="1" max="600"></label>
+              <label>Tỉ lệ gặp cướp<input name="banditRate" type="number" step="0.1" min="0" max="5"></label>
+            </div>
+            <label>Lời chào (MOTD)<input name="motd" maxlength="300"></label>
+            <label class="switch"><input type="checkbox" name="registrationOpen"><span></span> Cho phép đăng ký mới</label>
+            <label class="switch"><input type="checkbox" name="maintenance"><span></span> Bảo trì (chỉ admin vào được)</label>
+            <button class="btn primary">Lưu cài đặt</button>
+          </form>
+        </section>
+
+        <section class="card">
+          <div class="label">Sự kiện</div><h3>Nhân kinh nghiệm</h3>
+          <p class="muted small" id="evNow"></p>
+          <form id="eventForm">
+            <label>Tên sự kiện<input name="name" placeholder="Lễ hội Trăng Rằm"></label>
+            <div class="form-grid">
+              <label>Hệ số KN<input name="xp" type="number" min="1" max="20" step="0.5" value="2"></label>
+              <label>Thời gian (phút)<input name="minutes" type="number" min="1" value="60"></label>
+            </div>
+            <div class="btn-row"><button class="btn gold">Bắt đầu sự kiện</button><button type="button" class="btn" id="evStop">Dừng</button></div>
+          </form>
+        </section>
+
+        <section class="card">
+          <div class="label">Liên lạc</div><h3>Thông báo toàn server</h3>
+          <form id="bcForm"><label>Nội dung<input name="text" maxlength="300" required placeholder="Bảo trì lúc 22:00 tối nay…"></label>
+          <div class="btn-row"><button class="btn primary">Gửi thông báo</button><button type="button" class="btn" id="chatClear">Xóa kênh chat</button></div></form>
+        </section>
+
+        <section class="card">
+          <div class="label">Phúc lợi</div><h3>Tặng quà toàn server</h3>
+          <form id="giftForm">
+            <div class="form-grid">
+              <label>Vàng<input name="gold" type="number" min="0" value="500"></label>
+              <label>Bình máu nhỏ<input name="potions" type="number" min="0" value="10"></label>
+            </div>
+            <label>Lý do<input name="reason" value="Quà mừng khai mở máy chủ"></label>
+            <button class="btn gold">Gửi quà</button>
+          </form>
+        </section>
+
+        <section class="card">
+          <div class="label">Nhật ký</div><h3>Thao tác admin</h3>
+          <ul class="logs" id="logs"></ul>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="admin.js"></script>
+</body>
+</html>

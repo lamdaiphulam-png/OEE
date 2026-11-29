@@ -1,0 +1,49 @@
+// Kiểm tra nhanh máy chủ: khởi động, đăng ký, đánh quái, buôn bán, di chuyển, lệnh admin, xóa tài khoản.
+import { spawn } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+const PORT = 3999, B = `http://localhost:${PORT}`;
+const dir = mkdtempSync(path.join(tmpdir(), 'thuonglo-'));
+const srv = spawn(process.execPath, ['server.js'], { cwd: new URL('..', import.meta.url).pathname,
+  env: { ...process.env, PORT: String(PORT), DATA_DIR: dir, ADMIN_PASSWORD: 'admin-test-123' }, stdio: 'inherit' });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function api(p, body, tok) {
+  const r = await fetch(B + p, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: 'Bearer ' + tok } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json();
+  if (!r.ok) throw new Error(`${p} ${r.status} ${j.error}`);
+  return j;
+}
+const check = (ok, msg) => { if (!ok) throw new Error('Sai: ' + msg); console.log('✓', msg); };
+
+try {
+  for (let i = 0; i < 50; i++) { try { await api('/api/health'); break; } catch { await sleep(100); } }
+  check((await api('/api/health')).ok, 'máy chủ khởi động');
+  const { token } = await api('/api/register', { username: 'ci_test', password: 'secret1', name: 'Kiểm Thử', cls: 'kiem' });
+  let s = await api('/api/state', null, token);
+  check(s.me.level === 1 && s.town.monsters.length === 3, 'tạo nhân vật');
+  const r = await api('/api/hunt', { monster: '0-0', autoPotion: true }, token);
+  check(typeof r.result.win === 'boolean', 'đánh quái');
+  s = (await api('/api/market', { side: 'buy', good: 'lua', qty: 2 }, token)).state;
+  check(s.me.cargo.lua === 2, 'mua hàng');
+  const adm = (await api('/api/login', { username: 'admin', password: 'admin-test-123' })).token;
+  await api('/api/admin/player', { username: 'ci_test', action: 'level', value: 6 }, adm);
+  await api('/api/admin/settings', { travelSecondsPerLeg: 1 }, adm);
+  await api('/api/travel', { to: 'ngocmon' }, token);
+  await sleep(1300);
+  s = await api('/api/state', null, token);
+  check(s.me.town === 'ngocmon', 'di chuyển sang thành khác');
+  const have = s.me.cargo.lua || 0; // có thể đã bị cướp mất một phần trên đường
+  if (have) s = (await api('/api/market', { side: 'sell', good: 'lua', qty: have }, token)).state;
+  check(!s.me.cargo.lua, 'bán hàng');
+  check((await api('/api/move', { x: 1, z: 2 }, token)).ok, 'cập nhật vị trí 3D');
+  await api('/api/delete-account', { password: 'secret1' }, token);
+  check((await api('/api/admin/overview', null, adm)).players === 1, 'xóa tài khoản');
+  for (const p of ['/', '/admin', '/privacy', '/world3d.js', '/vendor/three.module.min.js', '/manifest.webmanifest']) {
+    const res = await fetch(B + p); check(res.ok, `trang ${p}`);
+  }
+  console.log('Tất cả kiểm tra đều đạt.');
+} catch (e) {
+  console.error(e.message); process.exitCode = 1;
+} finally { srv.kill('SIGTERM'); }

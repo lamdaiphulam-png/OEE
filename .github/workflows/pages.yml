@@ -1,9 +1,11 @@
-name: Đăng ứng dụng Xe đón lên GitHub Pages
+name: Đăng ứng dụng lên GitHub Pages
 
+# Trang gốc: ứng dụng nhắc giờ xe đón (nhac-cham-cong).
+# /thuong-lo/: bản chơi một người của game Thương Lộ (chạy hoàn toàn trong trình duyệt, không cần máy chủ).
 on:
   push:
     branches: [main]
-    paths: ["nhac-cham-cong/**", ".github/workflows/pages.yml"]
+    paths: ["nhac-cham-cong/**", "thuong-lo/public/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -26,8 +28,15 @@ jobs:
       - uses: actions/configure-pages@v5
         with:
           enablement: true
+      - name: Ghép trang
+        run: |
+          mkdir -p _site
+          cp -r nhac-cham-cong/. _site/
+          cp -r thuong-lo/public _site/thuong-lo
+          echo 'window.TL_OFFLINE = true;' > _site/thuong-lo/config.js
+          rm -f _site/thuong-lo/admin.html _site/thuong-lo/admin.js
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: nhac-cham-cong
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4

@@ -1,0 +1,25 @@
+# Render Blueprint: máy chủ game Thương Lộ tự triển khai lại mỗi khi nhánh main thay đổi.
+# Cách dùng: dashboard.render.com → New → Blueprint → chọn kho này. Render sẽ hỏi ADMIN_PASSWORD.
+services:
+  - type: web
+    name: thuong-lo
+    runtime: node
+    rootDir: thuong-lo
+    plan: starter            # gói có ổ đĩa lưu dữ liệu; gói free không giữ được dữ liệu người chơi
+    region: singapore
+    branch: main
+    autoDeployTrigger: checksPass   # chỉ triển khai khi workflow "Kiểm tra máy chủ game" chạy xanh
+    buildCommand: "true"
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATA_DIR
+        value: /data
+      - key: ADMIN_PASSWORD
+        sync: false
+    disk:
+      name: thuong-lo-data
+      mountPath: /data
+      sizeGB: 1

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Thương Lộ</string>
+    <string name="offline_title">Không kết nối được máy chủ</string>
+    <string name="offline_body">Kiểm tra mạng Wi-Fi hoặc 4G rồi thử lại.</string>
+    <string name="retry">Thử lại</string>
+</resources>
