@@ -58,11 +58,14 @@ try {
   s = (await api('/api/sellitem', { id: it.id }, token)).state;
   check(s.me.bag.length === bag0 && s.me.gold === g0 + it.price, 'bán đồ');
   // Boss: luôn rơi 2 món từ xanh dương trở lên, đồ theo nghề đúng nghề, hồi sinh sau 60 giây.
-  await api('/api/admin/player', { username: 'ci_test', action: 'level', value: 45 }, adm);
+  await api('/api/admin/player', { username: 'ci_test', action: 'level', value: 60 }, adm);
+  { const sp = (await api('/api/state', null, token)).me.statPoints; await api('/api/stat', { stat: 'str', n: Math.floor(sp / 2) }, token); await api('/api/stat', { stat: 'vit', n: sp - Math.floor(sp / 2) }, token); }
   await api('/api/admin/player', { username: 'ci_test', action: 'potions', value: 50 }, adm);
   await sleep(1200);
   const br = await api('/api/hunt', { monster: '1-3', autoPotion: true }, token);
-  check(br.result.win && br.result.items.length === 2 && br.result.items.every((x) => x.rarity >= 2), 'boss rơi 2 món từ xanh dương trở lên');
+  check(br.result.win && br.result.items.length >= 2 && br.result.items.every((x) => x.rarity >= 2) && br.result.bossTier >= 0, 'boss có cấp bậc, rơi từ 2 món, từ xanh dương trở lên');
+  const bst = (await api('/api/state', null, token)).me.bosses['1-3'];
+  check(bst && bst.deadUntil > Date.now() && Number.isFinite(bst.x), 'máy chủ giữ vị trí và thời gian hồi sinh boss');
   check(br.result.items.every((x) => !x.cls || x.cls === 'kiem'), 'đồ theo nghề đúng nghề người đánh');
   await sleep(1200);
   let again = null; try { await api('/api/hunt', { monster: '1-3' }, token); } catch (e) { again = e.message; }

@@ -484,7 +484,8 @@ function buildMonsters() {
   const ti = S.town.index;
   S.town.monsters.forEach((info, mi) => {
     const look = lookFor(ti, mi);
-    const n = info.boss ? 1 : 4;
+    if (info.boss) { monsters.push(makeBossMon(info, look)); return; }
+    const n = 4;
     for (let k = 0; k < n; k++) {
       const obj = makeMonster(look);
       const p = spawnPoint(mi);
@@ -494,24 +495,93 @@ function buildMonsters() {
       townGroup.add(obj);
       const m = { obj, info, typeId: info.id, home: p, goal: { ...p }, alive: true, respawn: 0, fade: 0, label: makeLabel('', ''), height: (look.k === 'golem' ? 2.6 : look.k === 'dragon' ? 2.4 : look.k === 'human' ? 2.2 : 1.4) * look.s };
       obj.traverse((o) => { o.userData.monster = m; });
-      if (info.boss) {
-        const aura = new THREE.Mesh(new THREE.RingGeometry(1.2, 2.1, 40), new THREE.MeshBasicMaterial({ color: look.glow || 0xff4a2a, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending }));
-        aura.rotation.x = -Math.PI / 2; aura.position.y = 0.06 / look.s; aura.scale.setScalar(1 / look.s * 1.3);
-        obj.add(aura); m.aura = aura;
-        const left = (S.me.bossCd?.[info.id] || 0) - (S.now || Date.now());
-        if (left > 0) { m.alive = false; m.fade = 0; obj.visible = false; m.respawn = performance.now() + left; }
-      }
       monsters.push(m);
     }
   });
   refreshMonsterLabels();
 }
+// Boss: hình theo cấp bậc (Khổng lồ to hơn, Hoàng kim mạ vàng, Thần thú hào quang hồng), đứng ở vị trí máy chủ chọn ngẫu nhiên.
+const bossState = (id) => S?.me?.bosses?.[id] || null;
+const bossKey = (b) => (b ? `${b.tier}|${b.x}|${b.z}` : '');
+function makeBossObj(look, tier) {
+  const T = window.TLGame.BOSS_TIERS[tier] || window.TLGame.BOSS_TIERS[0];
+  const obj = makeMonster({ ...look, s: look.s * T.scale });
+  const col = new THREE.Color(T.color);
+  if (tier >= 2) {
+    obj.traverse((o) => {
+      if (!o.isMesh || !o.material?.isMeshStandardMaterial || o.material.emissiveIntensity > 1) return;
+      o.material = o.material.clone();
+      if (tier === 2) { o.material.color.lerp(new THREE.Color(0xffc83a), 0.65); o.material.metalness = 0.75; o.material.roughness = 0.3; }
+      else { o.material.color.lerp(new THREE.Color(0xff8ae6), 0.3); }
+      o.material.emissive = col.clone(); o.material.emissiveIntensity = tier === 2 ? 0.18 : 0.3;
+    });
+  }
+  const s = obj.scale.x;
+  const aura = new THREE.Mesh(new THREE.RingGeometry(1.2, 2.1, 48), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
+  aura.rotation.x = -Math.PI / 2; aura.position.y = 0.06 / s; aura.scale.setScalar(1.3 / s * (1 + tier * 0.25));
+  obj.add(aura);
+  if (tier >= 1) { const halo = FX.glowSprite(col.getHex(), 3 + tier, 0.35); halo.position.y = 1.2; obj.add(halo); }
+  return { obj, aura, col };
+}
+function makeBossMon(info, look) {
+  const st = bossState(info.id) || { tier: 0, x: -26, z: -14, deadUntil: 0 };
+  const { obj, aura, col } = makeBossObj(look, st.tier);
+  const p = { x: st.x, z: st.z };
+  obj.position.set(p.x, heightAt(p.x, p.z), p.z); obj.rotation.y = rnd(0, 6);
+  townGroup.add(obj);
+  const m = { obj, info, typeId: info.id, home: p, goal: { ...p }, alive: true, respawn: 0, fade: 0, label: makeLabel('', ''), look, tier: st.tier, key: bossKey(st), aura, auraCol: col,
+    height: (look.k === 'golem' ? 2.6 : look.k === 'dragon' ? 2.4 : look.k === 'human' ? 2.2 : 1.4) * obj.scale.x };
+  obj.traverse((o) => { o.userData.monster = m; });
+  const left = (st.deadUntil || 0) - (S.now || Date.now());
+  if (left > 0) { m.alive = false; m.fade = 0; obj.visible = false; m.respawn = performance.now() + left; }
+  return m;
+}
+// Máy chủ gửi boss mới (cấp bậc, vị trí khác): dựng lại con boss.
+function syncBosses() {
+  monsters.forEach((m, i) => {
+    if (!m.info.boss) return;
+    const st = bossState(m.typeId);
+    if (!st || bossKey(st) === m.key || (st.deadUntil || 0) > (S.now || Date.now())) return;
+    if (attackTarget === m) attackTarget = null;
+    m.obj.removeFromParent(); m.label.remove();
+    monsters[i] = makeBossMon(m.info, m.look);
+    const T = window.TLGame.BOSS_TIERS[st.tier];
+    const p = monsters[i].obj.position;
+    sparks.emit(40 + st.tier * 30, { x: p.x, y: p.y + 1, z: p.z, color: monsters[i].auraCol.getHex(), speed: 5, up: 1, life: 1.2, size: 0.25, gravity: 2, spread: 1.5 });
+    if (st.tier >= 2) floatText(`⚠️ Boss ${T.name} xuất hiện!`, 'loot', new THREE.Vector3(p.x, p.y + monsters[i].height + 1.2, p.z), 0, T.color);
+  });
+  refreshMonsterLabels();
+}
+
+// Ước tính tỉ lệ thắng boss bằng chính luật đánh của game (chạy thử 40 trận trên bản sao nhân vật).
+const winCache = new Map();
+function winChance(info, tier) {
+  const me0 = S.me;
+  const key = [info.id, tier, me0.level, Math.round(me0.hp / 20), me0.str, me0.vit, Object.values(me0.equip || {}).map((x) => x?.id).join()].join('|');
+  if (winCache.has(key)) return winCache.get(key);
+  const G = window.TLGame;
+  let w = 0;
+  for (let i = 0; i < 40; i++) {
+    const c = JSON.parse(JSON.stringify(me0));
+    if (G.fight(c, G.monster(S.town.index, +info.id.split('-')[1], tier)).win) w++;
+  }
+  const r = w / 40;
+  if (winCache.size > 50) winCache.clear();
+  winCache.set(key, r);
+  return r;
+}
+W.winChance = winChance;
+
 function refreshMonsterLabels() {
   if (!S) return;
   for (const m of monsters) {
     const diff = m.info.lv - S.me.level;
     m.label.className = 'wl ' + (m.info.boss ? 'boss' : diff >= 3 ? 'hard' : diff <= -3 ? 'easy' : 'even');
-    m.label.textContent = m.info.boss ? `👑 ${m.info.name.replace(' (Boss)', '')} · Cấp ${m.info.lv}` : `${m.info.name} · Cấp ${m.info.lv}`;
+    if (m.info.boss) {
+      const T = window.TLGame.BOSS_TIERS[m.tier || 0];
+      m.label.textContent = `👑 [${T.name}] ${m.info.name.replace(' (Boss)', '')} · Cấp ${m.info.lv}`;
+      m.label.style.borderColor = T.color; m.label.style.color = T.color;
+    } else m.label.textContent = `${m.info.name} · Cấp ${m.info.lv}`;
   }
 }
 
@@ -539,7 +609,7 @@ function tintWeapon(fig, item) {
     if (!o.isMesh || !o.material?.isMeshStandardMaterial) return;
     o.material = o.material.clone();
     o.material.emissive = col.clone();
-    o.material.emissiveIntensity = [0, 0.25, 0.6, 1.1, 1.8][item.rarity];
+    o.material.emissiveIntensity = [0, 0.25, 0.6, 1.1, 1.8, 2.3, 2.8][item.rarity] ?? 2.8;
   });
   if (item.rarity >= 3) {
     const halo = FX.glowSprite(col.getHex(), item.rarity >= 4 ? 1.4 : 0.9, 0.75);
@@ -644,6 +714,23 @@ function nearestAliveOfType(typeId) {
 }
 W.debugView = (y, p, d) => { yaw = y; pitch = p; dist = d; };
 W.debugGo = (x, z) => { me.x = x; me.z = z; moveTarget = attackTarget = null; };
+// Tự săn: nếu bật "Tìm boss" và boss đang sống, ước tính thắng từ 70% thì đánh boss; còn lại đánh quái gần nhất
+// (bỏ qua quái mạnh hơn mình quá 5 cấp).
+let bossHunt = false;
+try { bossHunt = localStorage.getItem('tl_bossHunt') === '1'; } catch {}
+function pickAutoTarget() {
+  if (bossHunt) {
+    const b = monsters.find((m) => m.info.boss && m.alive);
+    if (b && winChance(b.info, b.tier || 0) >= 0.7) return b;
+  }
+  let best = null, bd = Infinity;
+  for (const m of monsters) {
+    if (!m.alive || m.info.boss || m.info.lv > S.me.level + 5) continue;
+    const d = Math.hypot(m.obj.position.x - me.x, m.obj.position.z - me.z);
+    if (d < bd) { bd = d; best = m; }
+  }
+  return best;
+}
 W.attackType = (typeId) => { const m = nearestAliveOfType(typeId); if (m) { attackTarget = m; moveTarget = null; } };
 
 // ---------- Đánh từ xa: mũi tên (Cung thủ), cầu phép (Pháp sư) ----------
@@ -808,16 +895,21 @@ function buildBar() {
     return b;
   });
   const auto = document.getElementById('autoHunt');
-  barEls.auto = mkBtn('wbtn auto', 'Tự động săn quái đang chọn', () => {
+  barEls.auto = mkBtn('wbtn auto', 'Tự động đánh con quái gần nhất', () => {
     if (!auto) return;
-    if (!window.tlSelected?.()) window.tlSelect?.(S.town.monsters[0].id);
     auto.checked = !auto.checked; renderBar();
+  });
+  barEls.boss = mkBtn('wbtn bosshunt', 'Tự săn ưu tiên đánh boss khi boss xuất hiện và ước tính thắng từ 70%', () => {
+    bossHunt = !bossHunt;
+    try { localStorage.setItem('tl_bossHunt', bossHunt ? '1' : '0'); } catch {}
+    if (bossHunt && auto && !auto.checked) auto.checked = true;
+    renderBar();
   });
   barEls.pots.nho = mkBtn('wbtn pot', 'Uống bình máu nhỏ', () => window.tlPotion?.('nho'));
   barEls.pots.lon = mkBtn('wbtn pot', 'Uống đại hoàn đan', () => window.tlPotion?.('lon'));
   barEls.bag = mkBtn('wbtn bag', 'Mở hành trang (phím I)', () => window.tlOpenInv?.());
   const row2 = document.createElement('div'); row2.className = 'wb-acts';
-  row2.append(barEls.auto, barEls.pots.nho, barEls.pots.lon, barEls.bag);
+  row2.append(barEls.auto, barEls.boss, barEls.pots.nho, barEls.pots.lon, barEls.bag);
   bar.replaceChildren(row1, row2);
 }
 function renderBar() {
@@ -830,8 +922,13 @@ function renderBar() {
     const on = sel === b.dataset.id;
     b.className = 'wchip ' + cls + (on ? ' on' : '') + (b.dataset.boss ? ' boss' : '');
     if (b.dataset.boss) {
-      const left = Math.ceil(((S.me.bossCd?.[b.dataset.id] || 0) - Date.now()) / 1000);
-      b._lv.textContent = left > 0 ? `Hồi sinh ${left}s` : b._lvText;
+      const st = bossState(b.dataset.id);
+      const left = Math.ceil(((st?.deadUntil || 0) - Date.now()) / 1000);
+      const T = window.TLGame.BOSS_TIERS[st?.tier || 0];
+      const info = S.town.monsters.find((x) => x.id === b.dataset.id);
+      const wc = left > 0 || !info ? null : winChance(info, st?.tier || 0);
+      b._lv.textContent = left > 0 ? `Hồi sinh ${left}s` : `${T.name} · Cấp ${b.dataset.lv} · thắng ${Math.round(wc * 100)}%`;
+      b.style.borderColor = left > 0 ? '' : T.color;
       b.classList.toggle('cd', left > 0);
     }
     b.setAttribute('aria-pressed', String(on));
@@ -840,6 +937,9 @@ function renderBar() {
   barEls.auto.textContent = autoOn ? '⏸ Tự săn' : '▶ Tự săn';
   barEls.auto.classList.toggle('on', autoOn);
   barEls.auto.setAttribute('aria-pressed', String(autoOn));
+  barEls.boss.textContent = bossHunt ? '👑 Tìm boss: Bật' : '👑 Tìm boss';
+  barEls.boss.classList.toggle('on', bossHunt);
+  barEls.boss.setAttribute('aria-pressed', String(bossHunt));
   barEls.pots.nho.textContent = `🧪 ${S.me.potions.nho || 0}`; barEls.pots.nho.disabled = !(S.me.potions.nho > 0);
   barEls.pots.lon.textContent = `💊 ${S.me.potions.lon || 0}`; barEls.pots.lon.disabled = !(S.me.potions.lon > 0);
   const n = S.me.bag?.length || 0;
@@ -926,7 +1026,7 @@ W.update = (state) => {
   if (S.me.travel) return;
   if (S.me.town !== townId) enterTown(S.me.town);
   else {
-    refreshMonsterLabels(); updatePlayerLabel();
+    syncBosses(); updatePlayerLabel();
     if (gearSig() !== playerSig) { const pos = player.position.clone(); buildPlayer(); player.position.copy(pos); }
   }
 };
@@ -984,7 +1084,7 @@ function tick() {
     vx = -Math.sin(yaw) * f + Math.cos(yaw) * sd;
     vz = -Math.cos(yaw) * f - Math.sin(yaw) * sd;
   } else if (!me.dead && !fighting) {
-    if (!attackTarget && window.tlAutoHunt?.() && window.tlSelected?.()) attackTarget = nearestAliveOfType(window.tlSelected());
+    if (!attackTarget && window.tlAutoHunt?.()) attackTarget = pickAutoTarget();
     const goal = attackTarget ? attackTarget.obj.position : moveTarget;
     if (goal) {
       const dx = goal.x - me.x, dz = goal.z - me.z, d = Math.hypot(dx, dz);
@@ -1021,7 +1121,8 @@ function tick() {
       o.position.y -= dt * 0.4;
       o.visible = m.fade > 0;
       m.label.style.display = 'none';
-      if (now > m.respawn) { const p = m.info.boss ? { ...BOSS_SPOT } : spawnPoint(+m.typeId.split('-')[1]); m.home = p; m.goal = { ...p }; o.position.set(p.x, heightAt(p.x, p.z), p.z); o.rotation.z = 0; o.visible = true; m.alive = true; m.chargeAt = 0; }
+      if (m.info.boss) { if (now > m.respawn && now - (W.lastBossAsk || 0) > 2500) { W.lastBossAsk = now; window.tlRefresh?.(); } continue; }
+      if (now > m.respawn) { const p = spawnPoint(+m.typeId.split('-')[1]); m.home = p; m.goal = { ...p }; o.position.set(p.x, heightAt(p.x, p.z), p.z); o.rotation.z = 0; o.visible = true; m.alive = true; m.chargeAt = 0; }
       continue;
     }
     let moving = false;
@@ -1039,7 +1140,10 @@ function tick() {
     if (hit) { o.userData.hit = Math.max(0, hit - dt * 5); o.position.y += hit * 0.15; }
     if (o.userData.atk) o.userData.atk = Math.max(0, o.userData.atk - dt * 4);
     animateMonster(o, t + o.id, moving);
-    if (m.aura) { m.aura.rotation.z = t * 0.8; m.aura.material.opacity = 0.35 + Math.sin(t * 3) * 0.12; }
+    if (m.aura) {
+      m.aura.rotation.z = t * 0.8; m.aura.material.opacity = 0.35 + Math.sin(t * 3) * 0.12;
+      if (m.tier >= 2 && Math.random() < dt * (m.tier === 3 ? 14 : 7)) sparks.emit(1, { x: o.position.x, y: o.position.y + Math.random() * m.height, z: o.position.z, color: m.auraCol.getHex(), speed: 0.6, vy: 0.8, life: 1.2, size: 0.2, gravity: -0.4, spread: 2 * o.scale.x });
+    }
     place2D(m.label, o.position, m.height + 0.4);
   }
 

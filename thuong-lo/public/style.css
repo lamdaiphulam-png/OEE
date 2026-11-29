@@ -369,3 +369,9 @@ tr:last-child td{border-bottom:0}
 .wchip.boss.on{border-color:#ffd572}
 .wchip.cd{opacity:.6}
 .wl.boss{background:rgba(120,14,20,.78);color:#ffd572;font-size:12px;padding:3px 9px;border:1px solid rgba(255,200,120,.5)}
+
+/* Bậc trang bị Huyền thoại (đỏ), Thần thoại (hồng, ánh cầu vồng) */
+.cell.r5{box-shadow:0 0 0 1px var(--rc),0 0 16px color-mix(in srgb,var(--rc) 70%,transparent),inset 0 0 14px color-mix(in srgb,var(--rc) 40%,transparent)}
+.cell.r6{box-shadow:0 0 0 1px var(--rc),0 0 18px color-mix(in srgb,var(--rc) 75%,transparent),inset 0 0 16px color-mix(in srgb,var(--rc) 45%,transparent);animation:mythic 3s linear infinite}
+@keyframes mythic{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(360deg)}}
+.wbtn.bosshunt.on{background:#7a1f2a;border-color:#ffd572;color:#ffe9a8}
