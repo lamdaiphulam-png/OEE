@@ -98,7 +98,8 @@ function shopView(c) {
   // Lò rèn bán đồ Thường quanh cấp của người chơi; đồ mua vào túi.
   const near = (list) => list.map((it, i) => ({ ...it, i, canBuy: c.level >= it.lv })).slice(1).filter((it) => it.lv <= c.level + 8).slice(-4);
   return {
-    weapons: near(G.WEAPONS), armors: near(G.ARMORS),
+    weapons: near(G.WEAPONS).map((it) => ({ ...it, name: G.classItemName('weapon', c.cls, it.lv + 2) })),
+    armors: near(G.ARMORS).map((it) => ({ ...it, name: G.classItemName('armor', c.cls, it.lv + 2) })),
     caravans: G.CARAVANS.map((it, i) => ({ ...it, i })).filter((it) => it.i >= c.caravan && it.i <= c.caravan + 2),
     potions: Object.entries(G.POTIONS).map(([id, p]) => ({ id, ...p })),
     innCost: c.level * 4,
@@ -145,6 +146,7 @@ actions.equip = (user, body) => {
   const i = findIn(c.bag, String(body.id));
   const it = c.bag[i];
   if (c.level < it.lv) fail(`Cần cấp ${it.lv} để dùng món này`);
+  if (it.cls && it.cls !== c.cls) fail(`Chỉ ${G.CLASSES[it.cls].name} mới dùng được món này`);
   const old = c.equip[it.slot];
   c.bag.splice(i, 1);
   if (old) c.bag.splice(i, 0, old);
@@ -216,8 +218,10 @@ actions.hunt = (user, body, key) => {
     if (p) { c.potions[p]--; c.hp = Math.min(s.maxHp, c.hp + s.maxHp * G.POTIONS[p].heal); }
   }
   if (c.hp < s.maxHp * 0.05) fail('Máu quá thấp! Uống bình máu hoặc nghỉ ở quán trọ');
-  c.lastHunt = now;
   const foe = G.monster(ti, mIdx);
+  c.bossCd ??= {};
+  if (foe.boss && (c.bossCd[foe.id] || 0) > now) fail(`${foe.name.replace(' (Boss)', '')} chưa hồi sinh, còn ${Math.ceil((c.bossCd[foe.id] - now) / 1000)} giây`);
+  c.lastHunt = now;
   const r = G.fight(c, foe);
   const out = { win: r.win, lines: r.lines, foe: foe.name, range: r.range };
   if (r.win) {
@@ -229,18 +233,20 @@ actions.hunt = (user, body, key) => {
     out.xp = xp; out.gold = gold;
     if (Math.random() < 0.1 * db.settings.dropRate) { c.potions.nho++; out.drop = G.POTIONS.nho.name; }
     if (foe.boss && Math.random() < 0.25 * db.settings.dropRate) { c.potions.lon++; out.drop = G.POTIONS.lon.name; }
-    const item = G.rollDrop(foe, db.settings.dropRate);
-    if (item) {
+    out.items = [];
+    for (const item of G.rollDrops(foe, db.settings.dropRate, c.cls)) {
       const rn = G.RARITIES[item.rarity].name;
       if (c.bag.length < G.BAG_SIZE) {
-        c.bag.push(item); out.item = item;
+        c.bag.push(item); out.items.push(item);
         G.addLog(c, `🎁 Nhặt được [${rn}] ${item.name}.`, item.rarity >= 2 ? 'good' : 'info');
         if (item.rarity >= 3) chatPost('Hệ thống', `✨ ${c.name} nhặt được [${rn}] ${item.name} từ ${foe.name}!`, 'system');
       } else {
-        c.gold += item.price; out.item = { ...item, autoSold: true };
+        c.gold += item.price; out.items.push({ ...item, autoSold: true });
         G.addLog(c, `🎒 Túi đầy: bán luôn [${rn}] ${item.name} được ${item.price} vàng.`, 'bad');
       }
     }
+    out.item = out.items[0];
+    if (foe.boss) c.bossCd[foe.id] = now + G.BOSS_RESPAWN_MS;
     const ups = G.gainXp(c, xp);
     out.levelUp = ups.length ? c.level : 0;
     if (foe.boss) { c.bossKills++; chatPost('Hệ thống', `🐉 ${c.name} đã hạ gục ${foe.name}!`, 'system'); }
@@ -301,9 +307,9 @@ actions.shop = (user, body, key) => {
     if (c.gold < it.price) fail('Không đủ vàng');
     if (c.bag.length >= G.BAG_SIZE) fail('Túi đồ đã đầy');
     c.gold -= it.price;
-    const item = G.makeItem(kind, it.lv + 2, 0, kind === 'weapon' ? { name: it.name, atk: it.atk } : { name: it.name, def: it.def, hp: it.hp });
+    const item = G.makeItem(kind, it.lv + 2, 0, kind === 'weapon' ? { atk: it.atk } : { def: it.def, hp: it.hp }, c.cls);
     c.bag.push(item);
-    G.addLog(c, `🛒 Mua ${it.name} (${it.price} vàng), đã cho vào túi. Mở Hành trang để mặc.`, 'good');
+    G.addLog(c, `🛒 Mua ${item.name} (${it.price} vàng), đã cho vào túi. Mở Hành trang để mặc.`, 'good');
   } else {
     if (kind !== 'caravan') fail('Không có hàng này');
     const i = int(body.i, 0, G.CARAVANS.length - 1);

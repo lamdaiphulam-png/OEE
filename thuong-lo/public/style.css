@@ -354,3 +354,18 @@ tr:last-child td{border-bottom:0}
   .inv-body{padding-bottom:240px}
   .bagwrap{order:-1}
 }
+
+/* Hình trang bị theo nghề */
+.cell .ci{display:grid;place-items:center;width:100%;height:100%;font-size:0}
+.cell .ci svg{width:78%;height:78%;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+.cell .ci svg.ghost{opacity:.22;filter:grayscale(1)}
+.cell .ci svg.legend{animation:legend 2.4s ease-in-out infinite}
+@keyframes legend{50%{filter:drop-shadow(0 0 6px #ffb347) drop-shadow(0 1px 1px rgba(0,0,0,.35))}}
+.cell.r4{box-shadow:0 0 0 1px var(--rc),0 0 14px color-mix(in srgb,var(--rc) 60%,transparent),inset 0 0 12px color-mix(in srgb,var(--rc) 35%,transparent)}
+.p-head .d-ic .ci svg{width:44px;height:44px}
+.p-bad{color:var(--bad);font-weight:700}
+.wchip.boss{border-color:rgba(255,90,74,.65);background:rgba(70,14,18,.88)}
+.wchip.boss small{color:#ff9a90}
+.wchip.boss.on{border-color:#ffd572}
+.wchip.cd{opacity:.6}
+.wl.boss{background:rgba(120,14,20,.78);color:#ffd572;font-size:12px;padding:3px 9px;border:1px solid rgba(255,200,120,.5)}

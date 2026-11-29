@@ -27,7 +27,7 @@ let busy = false;
 let es = null;
 
 const CLASS_ICON = { kiem: '🗡️', cung: '🏹', dao: '☯️' };
-const MON_ICON = ['🐇', '🐺', '🥷', '🐍', '🦂', '🏇', '🐕', '🐪', '🧙', '🗿', '🦎', '🌑', '🐅', '👹', '🪓', '🐙', '🏴‍☠️', '🐉'];
+const monIcon = (ti, i) => window.TLGame.MON_ICONS[ti]?.[i] || '👾';
 const GOOD_ICON = { muoi: '🧂', tra: '🍵', lua: '🧵', ruou: '🍷', gom: '🏺', huong: '🌿', tham: '🧶', thuytinh: '🔮', ngoc: '💚', daquy: '💎' };
 
 function toast(msg, bad = false) {
@@ -238,7 +238,7 @@ function renderHunt() {
     const label = diff >= 3 ? 'Nguy hiểm' : diff <= -3 ? 'Dễ' : 'Vừa sức';
     const sel = selMonster === m.id;
     box.append(h('div', { class: 'mon' + (sel ? ' sel' : ''), onclick: () => { selMonster = m.id; renderHunt(); } },
-      h('span', { class: 'ic', 'aria-hidden': 'true' }, MON_ICON[t.index * 3 + i] || '👾'),
+      h('span', { class: 'ic', 'aria-hidden': 'true' }, monIcon(t.index, i)),
       h('h4', {}, m.name),
       h('span', { class: 'lvl ' + cls }, `Cấp ${m.lv} · ${label}`),
       h('span', { class: 'meta num' }, `❤ ${fmt(m.hp)} · ⚔ ${m.atk} · 🛡 ${m.def} · ✨ ${fmt(m.xp)} KN`),
@@ -257,11 +257,14 @@ async function hunt(monId = selMonster) {
   b.replaceChildren(
     h('h3', {}, x.win ? `Hạ gục ${x.foe}!` : `Thua ${x.foe}…`),
     x.win ? h('div', { class: 'reward num' }, h('span', { class: 'x' }, `+${fmt(x.xp)} KN`), h('span', { class: 'g' }, `+${fmt(x.gold)} vàng`),
-      x.drop ? h('span', {}, `🎁 ${x.drop}`) : null, x.item ? itemTag(x.item) : null, x.levelUp ? h('span', {}, `🎉 Lên cấp ${x.levelUp}!`) : null)
+      x.drop ? h('span', {}, `🎁 ${x.drop}`) : null, (x.items || (x.item ? [x.item] : [])).map(itemTag), x.levelUp ? h('span', {}, `🎉 Lên cấp ${x.levelUp}!`) : null)
       : h('p', {}, 'Bạn được đưa về quán trọ. Hãy nâng trang bị hoặc chọn quái dễ hơn.'),
     h('ul', {}, x.lines.map((l) => h('li', {}, l))));
   if (x.levelUp) toast(`🎉 Chúc mừng! Bạn đã lên cấp ${x.levelUp}`);
-  else if (x.item && x.item.rarity >= 2) toast(`✨ Nhặt được [${RAR[x.item.rarity].name}] ${x.item.name}`);
+  else {
+    const best = (x.items || (x.item ? [x.item] : [])).reduce((a, b) => (!a || b.rarity > a.rarity ? b : a), null);
+    if (best && best.rarity >= 2) toast(`✨ Nhặt được [${RAR[best.rarity].name}] ${best.name}`);
+  }
   if (!x.win) $('#autoHunt').checked = false;
   return x;
 }
@@ -417,11 +420,21 @@ const statLine = (it) => [it.atk && `+${it.atk} tấn công`, it.def && `+${it.d
 function itemTag(it) {
   return h('span', { class: 'itag', style: `--rc:${RAR[it.rarity].color};--rt:${RAR[it.rarity].text}` }, `${SLOTS[it.slot].icon} ${it.name}${it.autoSold ? ' (đã bán vì túi đầy)' : ''}`);
 }
+function art(it, size = 40) {
+  const sp = document.createElement('span'); sp.className = 'ci';
+  sp.innerHTML = window.TLItemArt.svg(it, S?.me?.cls, size); // SVG tự vẽ, không chứa dữ liệu người dùng
+  return sp;
+}
+function ghostArt(slot) {
+  const sp = document.createElement('span'); sp.className = 'ci';
+  sp.innerHTML = window.TLItemArt.ghost(slot, S?.me?.cls);
+  return sp;
+}
 function cell(it, onclick, extra = '') {
   if (!it) return h('button', { class: 'cell empty ' + extra, onclick, 'aria-label': 'Ô trống' });
   const sel = selItem && selItem.id === it.id;
-  return h('button', { class: 'cell ' + extra + (sel ? ' sel' : ''), 'data-id': it.id, 'aria-haspopup': 'dialog', style: `--rc:${RAR[it.rarity].color};--rt:${RAR[it.rarity].text}`, onclick, title: `[${RAR[it.rarity].name}] ${it.name}` },
-    h('span', { class: 'ci' }, SLOTS[it.slot].icon), h('span', { class: 'cl num' }, it.lv), it.locked ? h('span', { class: 'lk' }, '🔒') : null);
+  return h('button', { class: 'cell ' + extra + (sel ? ' sel' : '') + (it.rarity >= 4 ? ' r4' : ''), 'data-id': it.id, 'aria-haspopup': 'dialog', style: `--rc:${RAR[it.rarity].color};--rt:${RAR[it.rarity].text}`, onclick, title: `[${RAR[it.rarity].name}] ${it.name}` },
+    art(it), h('span', { class: 'cl num' }, it.lv), it.locked ? h('span', { class: 'lk' }, '🔒') : null);
 }
 function openInv() {
   if (!S) return;
@@ -456,7 +469,7 @@ function renderInv() {
   const slotBtn = (k) => {
     const it = me.equip[k];
     const b = it ? cell(it, () => pick({ where: 'equip', id: it.id, slot: k }), 'slot')
-      : h('button', { class: 'cell empty slot', disabled: true }, h('span', { class: 'ci' }, SLOTS[k].icon));
+      : h('button', { class: 'cell empty slot', disabled: true, 'aria-label': SLOTS[k].name + ' trống' }, ghostArt(k));
     return h('div', { class: 'slotwrap' }, b, h('span', { class: 'sn' }, SLOTS[k].name));
   };
   $('#dollGrid').replaceChildren(
@@ -501,12 +514,14 @@ function renderPop() {
   };
   const busy2 = !!me.travel;
   const tooHigh = me.level < it.lv;
+  const wrongCls = it.cls && it.cls !== me.cls;
+  const clsName = it.cls ? window.TLGame.CLASSES[it.cls].name : null;
   const close = () => { selItem = null; renderPop(); $$('.cell.sel').forEach((c) => c.classList.remove('sel')); };
   const done = (p) => p.then((r) => { if (r) { selItem = null; renderInv(); } });
   let main = [], more = [];
   if (selItem.where === 'bag') {
     main = [
-      h('button', { class: 'btn primary', disabled: tooHigh, onclick: () => done(act('/api/equip', { id: it.id }, `Đã mặc ${it.name}`)) }, tooHigh ? `Cần cấp ${it.lv}` : '👕 Mặc vào'),
+      h('button', { class: 'btn primary', disabled: tooHigh || wrongCls, onclick: () => done(act('/api/equip', { id: it.id }, `Đã mặc ${it.name}`)) }, wrongCls ? `Chỉ ${clsName}` : tooHigh ? `Cần cấp ${it.lv}` : '👕 Mặc vào'),
       h('button', { class: 'btn gold', disabled: !!it.locked, title: it.locked ? 'Đồ đã khóa' : '', onclick: () => done(act('/api/sellitem', { id: it.id }, `Đã bán ${it.name} được ${fmt(it.price)} vàng`)) }, `💰 Bán ${fmt(it.price)}`),
     ];
     more = [h('button', { class: 'btn sm', disabled: busy2, onclick: () => done(act('/api/chest', { op: 'put', id: it.id }, 'Đã cất vào rương')) }, '📦 Cất rương')];
@@ -518,8 +533,9 @@ function renderPop() {
   more.push(h('button', { class: 'btn sm', onclick: () => act('/api/lockitem', { id: it.id }) }, it.locked ? '🔓 Mở khóa' : '🔒 Khóa'));
   pop.style.setProperty('--rc', R.color); pop.style.setProperty('--rt', R.text);
   pop.replaceChildren(...[
-    h('div', { class: 'p-head' }, h('span', { class: 'd-ic' }, SLOTS[it.slot].icon),
-      h('div', { class: 'p-title' }, h('b', { class: 'd-name' }, it.name), h('div', { class: 'small' }, h('span', { class: 'rtag' }, R.name), ` · ${SLOTS[it.slot].name} · cấp ${it.lv}`)),
+    h('div', { class: 'p-head' }, h('span', { class: 'd-ic' }, art(it, 44)),
+      h('div', { class: 'p-title' }, h('b', { class: 'd-name' }, it.name), h('div', { class: 'small' }, h('span', { class: 'rtag' }, R.name), ` · ${SLOTS[it.slot].name} · cấp ${it.lv}`),
+        h('div', { class: 'small ' + (wrongCls ? 'p-bad' : 'muted') }, clsName ? `Dùng cho: ${clsName}` : 'Mọi nghề đều dùng được')),
       h('button', { class: 'p-x', 'aria-label': 'Đóng', onclick: close }, '✕')),
     h('ul', { class: 'p-stats' }, cmp('atk', 'Tấn công'), cmp('def', 'Phòng thủ'), cmp('hp', 'Máu'), cmp('crit', 'Chí mạng', true)),
     selItem.where !== 'equip' ? h('p', { class: 'p-cmp small muted' }, cur ? `So với đang mặc: ${cur.name}` : `Ô ${SLOTS[it.slot].name.toLowerCase()} đang trống — mặc vào sẽ mạnh hơn.`) : null,

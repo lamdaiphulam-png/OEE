@@ -79,8 +79,19 @@ const LOOKS = [
   { k: 'human', c: 0x8e1e25, s: 1.45, hat: 0xc8901e },      // Đại đầu lĩnh cướp
   { k: 'snake', c: 0x2f6f9a, s: 1.6 },                     // Thủy quái
   { k: 'human', c: 0x23395b, s: 1.1, hat: 0x111111 },      // Hải tặc
-  { k: 'dragon', c: 0xc8901e, s: 2.6, glow: 0xff5a1a },    // Rồng cát cổ đại
+  { k: 'human', c: 0x2a3a4a, s: 1.25, hat: 0x0d1a22, glow: 0x5fffd0 }, // Thuyền ma
 ];
+// Boss mỗi thành: to, mắt phát sáng, có hào quang dưới chân.
+const BOSS_LOOKS = [
+  { k: 'quad', c: 0xe08a2e, s: 1.9, glow: 0xffd24a },               // Hổ Vương Rừng Trúc
+  { k: 'quad', c: 0x8a7d6a, s: 2.0, glow: 0xff4a2a },               // Sa Mạc Lang Chúa
+  { k: 'scorp', c: 0xd9a520, s: 2.1, glow: 0xffe060 },              // Bọ Hung Hoàng Kim
+  { k: 'golem', c: 0x7a2f1f, s: 2.3, glow: 0xff6a00 },              // Hỏa Thạch Cự Nhân
+  { k: 'human', c: 0xbfe3ff, s: 1.9, hat: 0x8fc7ff, glow: 0x7fdcff, mage: 1 }, // Băng Tuyết Yêu Hậu
+  { k: 'dragon', c: 0xc8901e, s: 2.6, glow: 0xff5a1a },             // Rồng cát cổ đại
+];
+const BOSS_SPOT = { x: -26, z: -14 };
+const lookFor = (ti, mi) => (mi >= 3 ? BOSS_LOOKS[ti] : LOOKS[ti * 3 + mi]) || LOOKS[0];
 const CLASS_COLORS = { kiem: [0x2f5d9a, 0xc0c6cf], cung: [0x2f7d3e, 0x8a5a2b], dao: [0xf2efe6, 0x6b3fa0] };
 
 // ---------- Tiện ích dựng hình ----------
@@ -181,6 +192,7 @@ function makeFigure({ body, accent, skin = 0xe8c39e, hat = null, scale = 1, weap
     w.position.set(0, -0.62, 0.1);
   }
   armR.add(w);
+  g.userData.weapon = w;
   let capeMesh = null;
   if (cape) {
     capeMesh = mesh(new THREE.BoxGeometry(0.62, 1.0, 0.03).translate(0, -0.5, 0), soft(cape, { side: THREE.DoubleSide }), 0, 1.5, -0.27);
@@ -471,17 +483,24 @@ function buildMonsters() {
   monsters = [];
   const ti = S.town.index;
   S.town.monsters.forEach((info, mi) => {
-    const look = LOOKS[ti * 3 + mi] || LOOKS[0];
+    const look = lookFor(ti, mi);
     const n = info.boss ? 1 : 4;
     for (let k = 0; k < n; k++) {
       const obj = makeMonster(look);
       const p = spawnPoint(mi);
-      if (info.boss) { p.x = -30; p.z = -8; }
+      if (info.boss) { p.x = BOSS_SPOT.x; p.z = BOSS_SPOT.z; }
       obj.position.set(p.x, heightAt(p.x, p.z), p.z);
       obj.rotation.y = rnd(0, 6);
       townGroup.add(obj);
       const m = { obj, info, typeId: info.id, home: p, goal: { ...p }, alive: true, respawn: 0, fade: 0, label: makeLabel('', ''), height: (look.k === 'golem' ? 2.6 : look.k === 'dragon' ? 2.4 : look.k === 'human' ? 2.2 : 1.4) * look.s };
       obj.traverse((o) => { o.userData.monster = m; });
+      if (info.boss) {
+        const aura = new THREE.Mesh(new THREE.RingGeometry(1.2, 2.1, 40), new THREE.MeshBasicMaterial({ color: look.glow || 0xff4a2a, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending }));
+        aura.rotation.x = -Math.PI / 2; aura.position.y = 0.06 / look.s; aura.scale.setScalar(1 / look.s * 1.3);
+        obj.add(aura); m.aura = aura;
+        const left = (S.me.bossCd?.[info.id] || 0) - (S.now || Date.now());
+        if (left > 0) { m.alive = false; m.fade = 0; obj.visible = false; m.respawn = performance.now() + left; }
+      }
       monsters.push(m);
     }
   });
@@ -491,20 +510,43 @@ function refreshMonsterLabels() {
   if (!S) return;
   for (const m of monsters) {
     const diff = m.info.lv - S.me.level;
-    m.label.className = 'wl ' + (diff >= 3 ? 'hard' : diff <= -3 ? 'easy' : 'even');
-    m.label.textContent = `${m.info.name} · Cấp ${m.info.lv}`;
+    m.label.className = 'wl ' + (m.info.boss ? 'boss' : diff >= 3 ? 'hard' : diff <= -3 ? 'easy' : 'even');
+    m.label.textContent = m.info.boss ? `👑 ${m.info.name.replace(' (Boss)', '')} · Cấp ${m.info.lv}` : `${m.info.name} · Cấp ${m.info.lv}`;
   }
 }
 
 function buildPlayer() {
-  if (player) player.removeFromParent();
+  if (player) { player.removeFromParent(); player.userData.label?.remove(); player.userData.bubble?.remove(); }
   const [body, accent] = CLASS_COLORS[S.me.cls] || CLASS_COLORS.kiem;
+  const eq = S.me.equip || {};
+  const armorR = eq.armor ? window.TLGame.RARITIES[eq.armor.rarity] : null;
   player = makeFigure({ body, accent, hat: S.me.cls === 'dao' ? 0x6b3fa0 : 0xd9b46a, weapon: S.me.cls === 'cung' ? 'bow' : S.me.cls === 'dao' ? 'staff' : 'sword', mage: S.me.cls === 'dao',
-    cape: { kiem: 0xb3262e, cung: 0x2a5a32, dao: 0x3b2a6a }[S.me.cls] || 0xb3262e });
+    cape: armorR && eq.armor.rarity >= 2 ? new THREE.Color(armorR.color).multiplyScalar(0.75).getHex() : ({ kiem: 0xb3262e, cung: 0x2a5a32, dao: 0x3b2a6a }[S.me.cls] || 0xb3262e) });
+  tintWeapon(player, eq.weapon);
+  playerSig = gearSig();
   scene.add(player);
   player.userData.label?.remove();
   player.userData.label = makeLabel('', 'me');
   updatePlayerLabel();
+}
+let playerSig = '';
+const gearSig = () => { const e = S?.me?.equip || {}; return [e.weapon?.id, e.weapon?.rarity, e.armor?.id, e.armor?.rarity].join('|'); };
+// Vũ khí đồ xanh dương trở lên phát sáng màu độ hiếm; đồ tím, cam có quầng sáng ở đầu vũ khí.
+function tintWeapon(fig, item) {
+  const w = fig.userData.weapon; if (!w || !item || item.rarity < 1) return;
+  const col = new THREE.Color(window.TLGame.RARITIES[item.rarity].color);
+  w.traverse((o) => {
+    if (!o.isMesh || !o.material?.isMeshStandardMaterial) return;
+    o.material = o.material.clone();
+    o.material.emissive = col.clone();
+    o.material.emissiveIntensity = [0, 0.25, 0.6, 1.1, 1.8][item.rarity];
+  });
+  if (item.rarity >= 3) {
+    const halo = FX.glowSprite(col.getHex(), item.rarity >= 4 ? 1.4 : 0.9, 0.75);
+    halo.position.y = S.me.cls === 'dao' ? 0.85 : S.me.cls === 'cung' ? 0 : -0.9;
+    w.add(halo);
+  }
+  fig.userData.legend = item.rarity >= 4 ? col.getHex() : 0;
 }
 function updatePlayerLabel() {
   if (!player || !S) return;
@@ -601,6 +643,7 @@ function nearestAliveOfType(typeId) {
   return best;
 }
 W.debugView = (y, p, d) => { yaw = y; pitch = p; dist = d; };
+W.debugGo = (x, z) => { me.x = x; me.z = z; moveTarget = attackTarget = null; };
 W.attackType = (typeId) => { const m = nearestAliveOfType(typeId); if (m) { attackTarget = m; moveTarget = null; } };
 
 // ---------- Đánh từ xa: mũi tên (Cung thủ), cầu phép (Pháp sư) ----------
@@ -688,14 +731,15 @@ async function doFight(m) {
   }
   setTimeout(() => {
     if (x.win) {
-      m.alive = false; m.fade = 1; m.respawn = performance.now() + (m.info.boss ? 20000 : 6000);
+      m.alive = false; m.fade = 1; m.respawn = performance.now() + (m.info.boss ? window.TLGame.BOSS_RESPAWN_MS : 6000);
       const mp = m.obj.position;
       dust.emit(26, { x: mp.x, y: mp.y + 0.4, z: mp.z, color: 0xd9cbb0, speed: 2.2, life: 1.1, size: 0.55, gravity: -0.4, drag: 2.5, spread: 1, opacity: 0.6 });
       sparks.emit(18, { x: mp.x, y: mp.y + 0.6, z: mp.z, color: 0xffd572, speed: 1.6, life: 1.2, size: 0.16, gravity: -1.5, spread: 0.8 });
       floatText(`+${x.xp} KN`, 'xp', top(player, 2.6));
       floatText(`+${x.gold} vàng`, 'gold', top(player, 2.6), 250);
       if (x.drop) floatText('🎁 ' + x.drop, 'gold', top(player, 2.6), 500);
-      if (x.item) lootFx(mp.clone(), x.item);
+      (x.items || (x.item ? [x.item] : [])).forEach((it, i) => setTimeout(() => lootFx(mp.clone().add(new THREE.Vector3(i * 1.4 - 0.7 * ((x.items || []).length - 1), 0, 0.4 * i)), it), i * 420));
+      if (m.info.boss) { shake = 0.4; sparks.emit(120, { x: mp.x, y: mp.y + 1, z: mp.z, color: 0xffc94a, speed: 9, up: 0.6, life: 1.4, size: 0.24, gravity: 3, spread: 1.5 }); }
       if (x.levelUp) { floatText(`🎉 Cấp ${x.levelUp}!`, 'crit', top(player, 3), 700); levelUpFx(); }
       attackTarget = null; m.chargeAt = 0;
     } else {
@@ -739,7 +783,7 @@ function updateBeams(dt, t) {
 }
 
 // ---------- Thanh công cụ trên màn hình game: chọn quái, tự săn, bình máu, hành trang ----------
-const MON_ICON = ['🐇', '🐺', '🥷', '🐍', '🦂', '🏇', '🐕', '🐪', '🧙', '🗿', '🦎', '🌑', '🐅', '👹', '🪓', '🐙', '🏴‍☠️', '🐉'];
+const monIcon = (ti, i) => window.TLGame.MON_ICONS[ti]?.[i] || '👾';
 const bar = document.createElement('div');
 bar.className = 'world-bar';
 box.append(bar);
@@ -754,11 +798,12 @@ function buildBar() {
   const row1 = document.createElement('div'); row1.className = 'wb-mons';
   barEls.chips = S.town.monsters.map((m, i) => {
     const b = mkBtn('wchip', `${m.name} · Cấp ${m.lv} · ${m.xp} KN`, () => { window.tlSelect?.(m.id); W.attackType(m.id); renderBar(); });
-    const ic = document.createElement('span'); ic.className = 'wc-ic'; ic.textContent = MON_ICON[S.town.index * 3 + i] || '👾';
+    const ic = document.createElement('span'); ic.className = 'wc-ic'; ic.textContent = monIcon(S.town.index, i);
     const tx = document.createElement('span'); tx.className = 'wc-tx';
     const nm = document.createElement('b'); nm.textContent = m.name.replace(' (Boss)', '');
     const lv = document.createElement('small'); lv.textContent = `Cấp ${m.lv}${m.boss ? ' · Boss' : ''}`;
     tx.append(nm, lv); b.append(ic, tx); b.dataset.id = m.id; b.dataset.lv = m.lv;
+    if (m.boss) { b.dataset.boss = '1'; b._lv = lv; b._lvText = lv.textContent; }
     row1.append(b);
     return b;
   });
@@ -783,7 +828,12 @@ function renderBar() {
     const diff = +b.dataset.lv - S.me.level;
     const cls = diff >= 3 ? 'hard' : diff <= -3 ? 'easy' : 'even';
     const on = sel === b.dataset.id;
-    b.className = 'wchip ' + cls + (on ? ' on' : '');
+    b.className = 'wchip ' + cls + (on ? ' on' : '') + (b.dataset.boss ? ' boss' : '');
+    if (b.dataset.boss) {
+      const left = Math.ceil(((S.me.bossCd?.[b.dataset.id] || 0) - Date.now()) / 1000);
+      b._lv.textContent = left > 0 ? `Hồi sinh ${left}s` : b._lvText;
+      b.classList.toggle('cd', left > 0);
+    }
     b.setAttribute('aria-pressed', String(on));
   }
   const autoOn = !!document.getElementById('autoHunt')?.checked;
@@ -797,6 +847,7 @@ function renderBar() {
   barEls.bag.classList.toggle('full', n >= window.TLGame.BAG_SIZE);
 }
 document.getElementById('autoHunt')?.addEventListener('change', renderBar);
+setInterval(() => { if (S && barEls.chips.some((b) => b.dataset.boss)) renderBar(); }, 1000);
 function levelUpFx() {
   const y = player.position.y;
   for (let i = 0; i < 4; i++) setTimeout(() => sparks.emit(40, { x: me.x, y: y + 0.2, z: me.z, color: i % 2 ? 0xffe27a : 0xfff6d0, speed: 1.2, up: 0.3, vy: 5, life: 1.3, size: 0.2, gravity: -1, spread: 1.1, drag: 0.6 }), i * 160);
@@ -874,7 +925,10 @@ W.update = (state) => {
   document.getElementById('worldTravel').hidden = !S.me.travel;
   if (S.me.travel) return;
   if (S.me.town !== townId) enterTown(S.me.town);
-  else { refreshMonsterLabels(); updatePlayerLabel(); }
+  else {
+    refreshMonsterLabels(); updatePlayerLabel();
+    if (gearSig() !== playerSig) { const pos = player.position.clone(); buildPlayer(); player.position.copy(pos); }
+  }
 };
 W.onNet = (m) => {
   if (m.type === 'pos') upsertOther(m.p);
@@ -956,6 +1010,7 @@ function tick() {
   player.rotation.y = me.ry;
   player.rotation.z = me.dead ? Math.min(1.5, player.rotation.z + dt * 4) : 0;
   animateFigure(player, t, me.moving, me.atk);
+  if (player.userData.legend && Math.random() < dt * 10) sparks.emit(1, { x: me.x, y: player.position.y + 0.4 + Math.random() * 1.6, z: me.z, color: player.userData.legend, speed: 0.5, vy: 0.6, life: 1.1, size: 0.12, gravity: -0.3, spread: 1.1 });
 
   // Quái đi lang thang quanh chỗ sinh ra, bị đánh thì đứng lại.
   for (const m of monsters) {
@@ -966,7 +1021,7 @@ function tick() {
       o.position.y -= dt * 0.4;
       o.visible = m.fade > 0;
       m.label.style.display = 'none';
-      if (now > m.respawn) { const p = m.info.boss ? { x: -30, z: -8 } : spawnPoint(+m.typeId.split('-')[1]); m.home = p; m.goal = { ...p }; o.position.set(p.x, heightAt(p.x, p.z), p.z); o.rotation.z = 0; o.visible = true; m.alive = true; m.chargeAt = 0; }
+      if (now > m.respawn) { const p = m.info.boss ? { ...BOSS_SPOT } : spawnPoint(+m.typeId.split('-')[1]); m.home = p; m.goal = { ...p }; o.position.set(p.x, heightAt(p.x, p.z), p.z); o.rotation.z = 0; o.visible = true; m.alive = true; m.chargeAt = 0; }
       continue;
     }
     let moving = false;
@@ -984,6 +1039,7 @@ function tick() {
     if (hit) { o.userData.hit = Math.max(0, hit - dt * 5); o.position.y += hit * 0.15; }
     if (o.userData.atk) o.userData.atk = Math.max(0, o.userData.atk - dt * 4);
     animateMonster(o, t + o.id, moving);
+    if (m.aura) { m.aura.rotation.z = t * 0.8; m.aura.material.opacity = 0.35 + Math.sin(t * 3) * 0.12; }
     place2D(m.label, o.position, m.height + 0.4);
   }
 

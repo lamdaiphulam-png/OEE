@@ -27,22 +27,22 @@ const GOODS = {
 const TOWNS = [
   { id: 'donglac',  name: 'Đông Lạc Kinh',   minLv: 1,  desc: 'Kinh đô phía Đông, nơi khởi đầu mọi đoàn buôn.',
     sells: ['lua', 'tra', 'gom'], wants: ['thuytinh', 'daquy', 'ruou'],
-    monsters: [['Thỏ rừng hung dữ', 1], ['Sói hoang', 2], ['Thổ phỉ non', 4]] },
+    monsters: [['Thỏ rừng hung dữ', 1], ['Sói hoang', 2], ['Thổ phỉ non', 4], ['Hổ Vương Rừng Trúc (Boss)', 7]] },
   { id: 'ngocmon',  name: 'Ải Ngọc Môn',      minLv: 6,  desc: 'Cửa ải cuối cùng trước sa mạc.',
     sells: ['muoi', 'ngoc', 'tra'], wants: ['gom', 'lua'],
-    monsters: [['Rắn cát', 6], ['Bọ cạp đỏ', 8], ['Mã tặc', 10]] },
+    monsters: [['Rắn cát', 6], ['Bọ cạp đỏ', 8], ['Mã tặc', 10], ['Sa Mạc Lang Chúa (Boss)', 13]] },
   { id: 'luctuyen', name: 'Ốc Đảo Lục Tuyền', minLv: 12, desc: 'Ốc đảo xanh giữa biển cát, chợ đêm tấp nập.',
     sells: ['ruou', 'huong'], wants: ['muoi', 'lua', 'tra'],
-    monsters: [['Linh cẩu sa mạc', 12], ['Lạc đà điên', 14], ['Phù thủy cát', 17]] },
+    monsters: [['Linh cẩu sa mạc', 12], ['Lạc đà điên', 14], ['Phù thủy cát', 17], ['Bọ Hung Hoàng Kim (Boss)', 20]] },
   { id: 'hongthach',name: 'Hồng Thạch Thành', minLv: 20, desc: 'Thành đá đỏ khoét vào vách núi.',
     sells: ['daquy', 'tham'], wants: ['huong', 'ngoc', 'gom'],
-    monsters: [['Người đá', 20], ['Thằn lằn lửa', 23], ['Kỵ binh bóng đêm', 26]] },
+    monsters: [['Người đá', 20], ['Thằn lằn lửa', 23], ['Kỵ binh bóng đêm', 26], ['Hỏa Thạch Cự Nhân (Boss)', 29]] },
   { id: 'bachngoc', name: 'Chợ Bạch Ngọc',    minLv: 28, desc: 'Chợ lớn trên cao nguyên tuyết.',
     sells: ['tham', 'huong', 'muoi'], wants: ['ngoc', 'lua', 'ruou'],
-    monsters: [['Hổ tuyết', 28], ['Yêu tinh núi', 32], ['Đại đầu lĩnh cướp', 36]] },
+    monsters: [['Hổ tuyết', 28], ['Yêu tinh núi', 32], ['Đại đầu lĩnh cướp', 36], ['Băng Tuyết Yêu Hậu (Boss)', 39]] },
   { id: 'hoanghon', name: 'Cảng Hoàng Hôn',   minLv: 38, desc: 'Cảng biển cực Tây, điểm cuối thương lộ.',
     sells: ['thuytinh', 'ruou'], wants: ['lua', 'tra', 'gom', 'daquy'],
-    monsters: [['Thủy quái', 40], ['Hải tặc', 44], ['Rồng cát cổ đại (Boss)', 50]] },
+    monsters: [['Thủy quái', 40], ['Hải tặc', 44], ['Thuyền ma', 47], ['Rồng cát cổ đại (Boss)', 52]] },
 ];
 
 const WEAPONS = [
@@ -85,11 +85,11 @@ const POTIONS = {
 
 // ---------- Trang bị ----------
 const RARITIES = [
-  { id: 0, name: 'Thường', color: '#e8e2d6', text: '#7a6e60', mul: 1.0, bonus: 0, weight: 60 },
+  { id: 0, name: 'Thường', color: '#e8e2d6', text: '#7a6e60', mul: 1.0, bonus: 0, weight: 59.6 },
   { id: 1, name: 'Tốt', color: '#5fd36a', text: '#2b8a36', mul: 1.25, bonus: 0, weight: 26 },
   { id: 2, name: 'Hiếm', color: '#4da3ff', text: '#1f6fc8', mul: 1.55, bonus: 1, weight: 10 },
   { id: 3, name: 'Sử thi', color: '#b46cff', text: '#8a3fd6', mul: 1.95, bonus: 2, weight: 3.4 },
-  { id: 4, name: 'Huyền thoại', color: '#ff9a2e', text: '#c8640a', mul: 2.5, bonus: 3, weight: 0.6 },
+  { id: 4, name: 'Huyền thoại', color: '#ff9a2e', text: '#c8640a', mul: 2.5, bonus: 3, weight: 1.0 },
 ];
 const SLOTS = {
   weapon: { name: 'Vũ khí', icon: '⚔️' },
@@ -109,21 +109,44 @@ const ITEM_NAMES = {
   ring: ['Nhẫn đồng', 'Nhẫn bạc', 'Nhẫn ngọc', 'Nhẫn vàng', 'Nhẫn hồng ngọc', 'Nhẫn tinh tú'],
   amulet: ['Bùa gỗ', 'Dây đồng', 'Bội ngọc', 'Hộ phù', 'Ngọc bội rồng', 'Thần châu'],
 };
+const CLASS_ITEM_NAMES = {
+  weapon: {
+    kiem: ['Đoản kiếm', 'Loan đao', 'Trường kiếm', 'Bảo kiếm', 'Hắc Long đao', 'Thần binh'],
+    cung: ['Cung gỗ', 'Cung sừng', 'Trường cung', 'Cung Phong Vân', 'Hắc Long cung', 'Thần cung'],
+    dao: ['Gậy gỗ', 'Trượng đồng', 'Ngọc trượng', 'Pháp trượng', 'Hắc Long trượng', 'Thần trượng'],
+  },
+  armor: {
+    kiem: ['Áo da', 'Giáp xích', 'Giáp vảy', 'Giáp thép', 'Giáp Hồng Thạch', 'Chiến giáp'],
+    cung: ['Áo vải thô', 'Áo da thuộc', 'Áo thợ săn', 'Giáp ưng', 'Giáp Phong Hành', 'Chiến y'],
+    dao: ['Áo vải', 'Đạo bào', 'Pháp bào', 'Huyền bào', 'Tinh tú bào', 'Thiên y'],
+  },
+  helm: {
+    kiem: ['Khăn vấn', 'Mũ da', 'Mũ sắt', 'Mũ trụ', 'Kim khôi', 'Long khôi'],
+    cung: ['Khăn trùm', 'Mũ trùm da', 'Mũ thợ săn', 'Mũ ưng', 'Mũ Phong Hành', 'Mũ Thần Tiễn'],
+    dao: ['Mũ vải', 'Mũ đạo', 'Mũ pháp', 'Mũ tinh tú', 'Mũ Huyền Thiên', 'Mũ Thiên Cơ'],
+  },
+};
+const CLASS_SLOTS = ['weapon', 'armor', 'helm']; // các ô chỉ đúng nghề mới mặc được
+function classItemName(slot, cls, lv) {
+  const names = (cls && CLASS_ITEM_NAMES[slot]?.[cls]) || ITEM_NAMES[slot];
+  return names[Math.min(names.length - 1, Math.floor((Math.max(1, lv) - 1) / 10))];
+}
 const RARITY_SUFFIX = ['', 'tinh xảo', 'của Gió Cát', 'Long Văn', 'Thiên Mệnh'];
 const BAG_SIZE = 24, CHEST_SIZE = 60;
 
 let itemSeq = 0;
 const itemId = () => Date.now().toString(36) + (itemSeq++).toString(36) + Math.random().toString(36).slice(2, 6);
 
-function rollRarity(boost = 0) {
-  const ws = RARITIES.map((r, i) => r.weight * (i ? 1 + boost * i : Math.max(0.2, 1 - boost)));
+const BOSS_WEIGHTS = [0, 0, 40, 35, 25];
+function rollRarity(boost = 0, weights = null) {
+  const ws = weights || RARITIES.map((r, i) => r.weight * (i ? 1 + boost * i : Math.max(0.2, 1 - boost)));
   let x = Math.random() * ws.reduce((a, b) => a + b, 0);
   for (let i = 0; i < ws.length; i++) { x -= ws[i]; if (x <= 0) return i; }
   return 0;
 }
 
 // Tạo một món đồ. Chỉ số tăng theo cấp và độ hiếm; đồ hiếm trở lên có thêm dòng thưởng ngẫu nhiên.
-function makeItem(slot, lv, rarity, base = null) {
+function makeItem(slot, lv, rarity, base = null, cls = null) {
   lv = Math.max(1, Math.min(MAX_LEVEL, Math.round(lv)));
   const R = RARITIES[rarity], m = R.mul;
   const st = { atk: 0, def: 0, hp: 0, crit: 0 };
@@ -141,19 +164,29 @@ function makeItem(slot, lv, rarity, base = null) {
     else if (k === 'hp') st.hp += Math.round(8 + lv * 4);
     else st.crit = +(st.crit + 0.01).toFixed(3);
   }
-  const names = ITEM_NAMES[slot];
+  if (!CLASS_SLOTS.includes(slot)) cls = null;
+  const names = (cls && CLASS_ITEM_NAMES[slot]?.[cls]) || ITEM_NAMES[slot];
   const baseName = base?.name || names[Math.min(names.length - 1, Math.floor((lv - 1) / 10))];
   const name = RARITY_SUFFIX[rarity] ? `${baseName} ${RARITY_SUFFIX[rarity]}` : baseName;
-  return { id: itemId(), slot, name, lv: Math.max(1, lv - 2), rarity, ...st, price: Math.round((8 + lv * 5) * (1 + rarity * 1.3)) };
+  const it = { id: itemId(), slot, name, lv: Math.max(1, lv - 2), rarity, ...st, price: Math.round((8 + lv * 5) * (1 + rarity * 1.3)) };
+  if (cls) it.cls = cls;
+  return it;
 }
 
-// Quái rơi đồ: thường 16%, boss luôn rơi và dễ ra đồ hiếm.
-function rollDrop(foe, dropRate = 1) {
-  const chance = (foe.boss ? 1 : 0.16) * dropRate;
-  if (Math.random() >= chance) return null;
-  const slot = SLOT_IDS[Math.floor(Math.random() * SLOT_IDS.length)];
-  return makeItem(slot, foe.lv + Math.floor(Math.random() * 3) - 1, rollRarity(foe.boss ? 1.5 : 0));
+// Quái thường rơi 1 món (16%); boss luôn rơi 2 món từ xanh dương trở lên, 25% mỗi món là đồ cam.
+// Đồ theo nghề (vũ khí, áo giáp, mũ) rơi đúng nghề của người đánh.
+function rollDrops(foe, dropRate = 1, cls = null) {
+  const out = [];
+  const n = foe.boss ? 2 : 1;
+  for (let i = 0; i < n; i++) {
+    if (!foe.boss && Math.random() >= 0.16 * dropRate) continue;
+    const slot = SLOT_IDS[Math.floor(Math.random() * SLOT_IDS.length)];
+    const rarity = foe.boss ? rollRarity(0, BOSS_WEIGHTS) : rollRarity(0);
+    out.push(makeItem(slot, foe.lv + Math.floor(Math.random() * 3) - 1 + (foe.boss ? 2 : 0), rarity, null, cls));
+  }
+  return out;
 }
+const rollDrop = (foe, dropRate = 1, cls = null) => rollDrops(foe, dropRate, cls)[0] || null;
 
 function gearTotals(c) {
   const t = { atk: 0, def: 0, hp: 0, crit: 0 };
@@ -170,6 +203,13 @@ function ensureGear(c) {
   if (c.armor > 0) { const a = ARMORS[c.armor]; c.equip.armor = makeItem('armor', a.lv + 2, 0, { name: a.name, def: a.def, hp: a.hp }); }
   c.weapon = 0; c.armor = 0;
 }
+
+// Biểu tượng quái theo thành: 3 quái thường + boss.
+const MON_ICONS = [
+  ['🐇', '🐺', '🥷', '🐯'], ['🐍', '🦂', '🏇', '🐺'], ['🐕', '🐪', '🧙', '🪲'],
+  ['🗿', '🦎', '🌑', '🌋'], ['🐅', '👹', '🪓', '❄️'], ['🐙', '🏴‍☠️', '👻', '🐉'],
+];
+const BOSS_RESPAWN_MS = 60_000;
 
 const MAX_LEVEL = 60;
 const HUNT_COOLDOWN_MS = 1100;
@@ -305,7 +345,8 @@ function die(c) {
 }
 
 const api = {
-  RARITIES, SLOTS, SLOT_IDS, BAG_SIZE, CHEST_SIZE, makeItem, rollDrop, rollRarity, ensureGear, gearTotals,
+  RARITIES, SLOTS, SLOT_IDS, BAG_SIZE, CHEST_SIZE, makeItem, rollDrop, rollDrops, rollRarity, ensureGear, gearTotals,
+  CLASS_SLOTS, MON_ICONS, BOSS_RESPAWN_MS, classItemName,
   CLASSES, GOODS, TOWNS, WEAPONS, ARMORS, CARAVANS, GUARDS, POTIONS, MAX_LEVEL, HUNT_COOLDOWN_MS,
   DEFAULT_SETTINGS, rand, clamp, xpToNext, townIndex, monster, newCharacter, stats, cargoCount,
   addLog, regen, xpMul, gainXp, fight, die,
