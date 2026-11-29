@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-const KEY="nhac-xe-don-v1";
+const KEY="nhac-xe-don-v2";
 const DOW=["CN","T2","T3","T4","T5","T6","T7"];
 const pad=n=>String(n).padStart(2,"0");
 const ymd=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
@@ -8,58 +8,54 @@ const hm=d=>pad(d.getHours())+":"+pad(d.getMinutes());
 const parseYmd=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
 const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const atTime=(base,t)=>{const[h,m]=t.split(":").map(Number);const x=new Date(base);x.setHours(h,m,0,0);return x};
+const today0=()=>{const t=new Date();t.setHours(0,0,0,0);return t};
 const MIN=60000;
-const uid=()=>"s"+Math.random().toString(36).slice(2,8);
+const uid=p=>p+Math.random().toString(36).slice(2,6);
 const clone=o=>JSON.parse(JSON.stringify(o));
 const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d");
 
-/* Built-in timetable, used only until data/lich-xe.json has loaded once. */
+/* Fallback used only until data/lich-xe.json has loaded once. */
 const BUILTIN={version:"tich-hop",shifts:{C1:{name:"Ca 1",start:"06:00",end:"14:00"},C2:{name:"Ca 2",start:"14:00",end:"22:00"},C3:{name:"Ca 3",start:"22:00",end:"06:00"},HC:{name:"Hành chính",start:"08:00",end:"17:00"}},
-  stops:[{id:"a",name:"Điểm 1 – Chợ phường (mẫu)",times:{C1:"05:10",C2:"13:10",C3:"21:10",HC:"07:10"}},{id:"b",name:"Điểm 2 – Ngã ba trạm y tế (mẫu)",times:{C1:"05:20",C2:"13:20",C3:"21:20",HC:"07:20"}},{id:"c",name:"Điểm 3 – Cổng trường THCS (mẫu)",times:{C1:"05:30",C2:"13:30",C3:"21:30",HC:"07:30"}}]};
+  stops:[],teams:[],workers:[]};
 
-/* ---------- state ---------- */
-function fresh(){
-  return {worker:"",myStop:"",roster:["OFF","C1","C1","C1","C2","C2","C2"],overrides:{},log:{},fired:{},
-    early:5,lead1:30,lead2:10,evening:"20:00",company:null,localTT:null,since:null,seeded:false};
-}
+/* ---------- state on this phone ---------- */
+function fresh(){return {me:null,log:{},fired:{},early:5,lead1:30,lead2:10,evening:"20:00",company:null,localTT:null}}
 let S=fresh();
 try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(fresh(),JSON.parse(r))}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 let editing=false;
-function T(){return S.localTT||S.company||BUILTIN}
-function stopOf(){const st=T().stops;return st.find(s=>s.id===S.myStop)||st[0]||null}
-function shiftIdFor(ds){return S.overrides[ds]??S.roster[parseYmd(ds).getDay()]}
+
+/* ---------- company data: shifts, stops, teams, fixed worker list ---------- */
+function T(){const d=S.localTT||S.company||BUILTIN;d.stops=d.stops||[];d.teams=d.teams||[];d.workers=d.workers||[];return d}
+function meW(){return S.me?T().workers.find(w=>w.id===S.me)||null:null}
+function teamOf(w){return w?T().teams.find(t=>t.id===w.team)||null:null}
+function stopOf(w){return w?T().stops.find(s=>s.id===w.stop)||null:null}
+function shiftIdFor(ds){
+  const team=teamOf(meW());if(!team)return "OFF";
+  return (team.overrides&&team.overrides[ds])??team.roster[parseYmd(ds).getDay()];
+}
 function instanceOf(ds){
-  const id=shiftIdFor(ds), sh=T().shifts[id]; if(!sh)return null;
-  const base=parseYmd(ds), start=atTime(base,sh.start);
-  const stop=stopOf(), pt=stop&&stop.times[id];
+  const id=shiftIdFor(ds),sh=T().shifts[id];if(!sh)return null;
+  const base=parseYmd(ds),start=atTime(base,sh.start);
+  const stop=stopOf(meW()),pt=stop&&stop.times[id];
   let pick=pt?atTime(base,pt):new Date(start.getTime()-45*MIN);
   if(pick>start)pick=addDays(pick,-1);
-  return {date:ds,id,name:sh.name,start,pick,stopName:stop?stop.name:"(chưa chọn điểm đón)"};
+  return {date:ds,id,name:sh.name,start,pick,stopName:stop?stop.name:"(chưa có điểm đón)"};
 }
-// first run: a few clearly marked example days so the history is not empty
-if(!S.seeded){
-  const t=new Date();t.setHours(0,0,0,0);
-  [[1,-6],[2,-2],[3,4],[4,"skip"],[5,-8],[6,"miss"]].forEach(([back,off])=>{
-    const ds=ymd(addDays(t,-back)),inst=instanceOf(ds);if(!inst)return;
-    S.log[ds]=off==="skip"?{skip:true,sample:true}:off==="miss"?{sample:true}:{arr:inst.pick.getTime()+off*MIN,sample:true};
-  });
-  S.since=ymd(addDays(t,-6));S.seeded=true;save();
-}
-
-/* ---------- company timetable (shared, updated by the team leader) ---------- */
-function validTT(d){return d&&typeof d==="object"&&d.shifts&&Array.isArray(d.stops)&&d.stops.every(s=>s.id&&s.name&&s.times)}
+function validTT(d){return d&&typeof d==="object"&&d.shifts&&Array.isArray(d.stops)&&Array.isArray(d.workers)&&Array.isArray(d.teams)}
 async function loadCompany(){
   try{
     const r=await fetch("data/lich-xe.json?t="+Date.now(),{cache:"no-store"});
     if(!r.ok)throw new Error(r.status);
-    const d=await r.json(); if(!validTT(d))throw new Error("bad");
+    const d=await r.json();if(!validTT(d))throw new Error("bad");
     const old=S.company&&S.company.version;
     S.company=d;save();
-    if(old&&old!==d.version)showBanner("ok","Đã cập nhật lịch xe mới ("+d.version+"). "+(d.updatedNote||""));
-    renderStops();renderAll();
+    if(old&&old!==d.version)showBanner("ok","Đã cập nhật danh sách và lịch xe mới ("+d.version+"). "+(d.updatedNote||""));
+    renderEverything();
   }catch(e){
-    if(!S.company)showBanner("warn","Chưa tải được lịch xe của công ty. Đang dùng lịch mẫu có sẵn. Kiểm tra mạng rồi mở lại ứng dụng.");
+    if(!S.company)showBanner("warn","Chưa tải được danh sách công nhân và lịch xe. Kiểm tra mạng rồi mở lại ứng dụng.");
   }
 }
 function showBanner(kind,text,btn){
@@ -67,8 +63,31 @@ function showBanner(kind,text,btn){
   $("updBtn").hidden=!btn;if(btn)$("updBtn").onclick=btn;
 }
 
+/* ---------- choose yourself from the fixed list ---------- */
+function renderPick(){
+  const w=meW(),list=T().workers;
+  const need=!w;
+  $("pickPanel").hidden=!need;
+  $("meText").textContent=w?w.name+" · "+w.id+" · "+(teamOf(w)?.name||"chưa có tổ")+" · "+(stopOf(w)?.name||"chưa có điểm đón"):"Chưa chọn công nhân";
+  $("btnChangeMe").textContent=w?"Đổi người":"Chọn tên";
+  if(!need)return;
+  if(S.me&&list.length&&!w)showBanner("warn","Mã "+S.me+" không còn trong danh sách. Chọn lại tên hoặc báo tổ trưởng.");
+  const q=norm($("pickSearch").value.trim());
+  const ul=$("pickList");ul.innerHTML="";
+  const hits=list.filter(x=>!q||norm(x.id).includes(q)||norm(x.name).includes(q)).slice(0,50);
+  if(!list.length){ul.innerHTML='<li class="note">Đang tải danh sách công nhân…</li>';return}
+  if(!hits.length){ul.innerHTML='<li class="note">Không có ai khớp "'+esc($("pickSearch").value)+'".</li>';return}
+  hits.forEach(x=>{
+    const li=document.createElement("li"),b=document.createElement("button");
+    b.innerHTML='<span class="mono">'+esc(x.id)+"</span><b>"+esc(x.name)+'</b><span class="meta">'+esc(teamOf(x)?.name||"")+" · "+esc(stopOf(x)?.name||"")+"</span>";
+    b.onclick=()=>{if(S.logOwner!==x.id){S.log={};S.logOwner=x.id;S.startedAt=ymd(new Date())}S.me=x.id;S.fired={};save();$("pickSearch").value="";$("updBanner").hidden=true;renderEverything();window.scrollTo(0,0)};
+    li.appendChild(b);ul.appendChild(li);
+  });
+}
+
 /* ---------- logic ---------- */
 function primary(now){
+  if(!meW())return null;
   const today=new Date(now);today.setHours(0,0,0,0);
   for(let i=-1;i<=8;i++){
     const inst=instanceOf(ymd(addDays(today,i)));if(!inst)continue;
@@ -98,15 +117,16 @@ function dayLabel(ds,now){
   return ds===t?"hôm nay":ds===tm?"ngày mai":DOW[parseYmd(ds).getDay()]+" "+parseYmd(ds).toLocaleDateString("vi-VN",{day:"2-digit",month:"2-digit"});
 }
 
-/* ---------- status ---------- */
+/* ---------- status band ---------- */
 function renderStatus(){
   const now=Date.now(),nd=new Date(now);
   $("clock").textContent=nd.toLocaleTimeString("vi-VN",{hour12:false})+" · "+DOW[nd.getDay()]+" "+nd.toLocaleDateString("vi-VN");
   const inst=primary(now),chip=$("chip"),cd=$("countdown");
   const set=(cls,txt,head,sub,cdl,cdv)=>{chip.className="state-chip "+cls;chip.textContent=txt;$("headline").textContent=head;$("sub").textContent=sub;$("cdLabel").textContent=cdl;cd.textContent=cdv};
   cd.classList.remove("pulse");
-  if(!inst){set("chip-idle","Chưa có ca","Chưa có ca nào trong 7 ngày tới","Xếp ca ở mục Phân ca tuần bên dưới.","Xe đến sau","--:--");
-    $("btnArrive").disabled=true;$("btnSkip").disabled=true;["sName","sPick","sBy","sTime"].forEach(i=>$(i).textContent="–");return}
+  const blank=()=>{$("btnArrive").disabled=true;$("btnSkip").disabled=true;["sName","sPick","sBy","sTime"].forEach(i=>$(i).textContent="–")};
+  if(!meW()){set("chip-idle","Bắt đầu","Chọn tên của bạn","Tìm mã nhân viên hoặc tên trong danh sách bên dưới. Ca và điểm đón sẽ tự hiện theo tổ của bạn.","Xe đến sau","--:--");blank();return}
+  if(!inst){set("chip-idle","Chưa có ca","Chưa có ca nào trong 7 ngày tới","Tổ trưởng chưa xếp ca cho tổ của bạn.","Xe đến sau","--:--");blank();return}
   const rec=S.log[inst.date]||{},p=inst.pick.getTime(),by=p-S.early*MIN,dl=dayLabel(inst.date,now);
   $("sName").textContent=inst.name+" · "+dl;$("sPick").textContent=hm(inst.pick);$("sBy").textContent=hm(new Date(by));$("sTime").textContent=hm(inst.start);
   $("btnArrive").disabled=!!rec.arr||now<p-3*60*MIN;
@@ -134,8 +154,8 @@ function beep(times){
 function notify(title,body){
   try{
     if(!("Notification" in window)||Notification.permission!=="granted")return;
-    if(navigator.serviceWorker&&navigator.serviceWorker.ready){
-      navigator.serviceWorker.ready.then(r=>r.showNotification(title,{body,icon:"icons/icon-192.png",badge:"icons/icon-192.png",vibrate:[300,150,300],tag:"xe-don",renotify:true})).catch(()=>new Notification(title,{body}));
+    if(navigator.serviceWorker&&navigator.serviceWorker.controller){
+      navigator.serviceWorker.ready.then(r=>r.showNotification(title,{body,icon:"icons/icon-192.png",badge:"icons/icon-192.png",vibrate:[300,150,300],tag:"xe-don",renotify:true})).catch(()=>{});
     }else new Notification(title,{body});
   }catch(e){}
 }
@@ -146,6 +166,7 @@ function alertUser(level,title,body){
 }
 function fire(k,at,now,lvl,t,b){if(now>=at&&now<at+10*MIN&&!S.fired[k]){S.fired[k]=1;save();alertUser(lvl,t,b)}}
 function checkReminders(){
+  if(!meW())return;
   const now=Date.now(),today=new Date(now);today.setHours(0,0,0,0);
   const tm=instanceOf(ymd(addDays(today,1)));
   if(tm&&!(S.log[tm.date]||{}).skip){
@@ -158,50 +179,38 @@ function checkReminders(){
   fire(inst.date+"#1",p-S.lead1*MIN,now,"warn","Còn "+S.lead1+" phút xe đón "+inst.name,"Chuẩn bị đi ra "+inst.stopName+". Xe đón lúc "+hm(inst.pick)+".");
   fire(inst.date+"#2",p-S.lead2*MIN,now,"bad","Ra điểm đón ngay!","Còn "+S.lead2+" phút xe đến "+inst.stopName+".");
   fire(inst.date+"#3",p,now,"bad","Đến giờ xe đón","Bạn chưa xác nhận có mặt. Lỡ xe thì gọi tổ trưởng ngay.");
-  // keep the "fired" list small
   const cut=ymd(addDays(today,-3));Object.keys(S.fired).forEach(k=>{if(k.slice(0,10)<cut)delete S.fired[k]});
 }
 
-/* ---------- roster ---------- */
-function shiftOptions(sel,val,short){
-  sel.innerHTML="";
-  [...Object.entries(T().shifts).map(([k,v])=>[k,short?k:v.name]),["OFF","Nghỉ"]].forEach(([k,n])=>{const o=document.createElement("option");o.value=k;o.textContent=n;if(k===val)o.selected=true;sel.appendChild(o)});
-}
+/* ---------- this week's shifts (read-only, from the team) ---------- */
 function renderWeek(){
   const w=$("week");w.innerHTML="";
-  const today=new Date();today.setHours(0,0,0,0);
-  const monday=addDays(today,-((today.getDay()+6)%7));
+  const team=teamOf(meW());
+  $("teamLabel").textContent=team?team.name+" · do tổ trưởng xếp":"Do tổ trưởng xếp";
+  const today=today0(),monday=addDays(today,-((today.getDay()+6)%7));
   for(let i=0;i<7;i++){
-    const d=addDays(monday,i),dow=d.getDay(),ds=ymd(d),inst=instanceOf(ds);
+    const d=addDays(monday,i),ds=ymd(d),inst=instanceOf(ds),ov=team&&team.overrides&&team.overrides[ds];
     const cell=document.createElement("div");cell.className="day"+(ds===ymd(today)?" today":"");
-    cell.innerHTML='<div class="d">'+DOW[dow]+'</div><div class="dt num">'+pad(d.getDate())+"/"+pad(d.getMonth()+1)+"</div>";
-    const sel=document.createElement("select");sel.id="roster-"+dow;sel.setAttribute("aria-label","Ca thường lệ "+DOW[dow]);
-    shiftOptions(sel,S.roster[dow],true);sel.onchange=()=>{S.roster[dow]=sel.value;save();renderAll()};
-    cell.appendChild(sel);
-    const pk=document.createElement("div");pk.className="dt num";pk.style.marginTop="4px";
-    pk.textContent=inst?"xe "+hm(inst.pick)+(S.overrides[ds]?" · đổi":""):"–";
-    cell.appendChild(pk);w.appendChild(cell);
+    cell.innerHTML='<div class="d">'+DOW[d.getDay()]+'</div><div class="dt num">'+pad(d.getDate())+"/"+pad(d.getMonth()+1)+'</div><div class="shiftcode">'+(inst?esc(inst.id):"Nghỉ")+'</div><div class="dt num">'+(inst?"xe "+hm(inst.pick):"–")+(ov?'<br><span class="tag t-warn">đổi</span>':"")+"</div>";
+    w.appendChild(cell);
   }
-  $("legend").innerHTML=Object.entries(T().shifts).map(([k,s])=>"<b>"+k+"</b> "+esc(s.name)+" "+s.start+"–"+s.end).join(" · ");
-  shiftOptions($("ovShift"),$("ovShift").value||"C2");
+  $("legend").innerHTML=Object.entries(T().shifts).map(([k,s])=>"<b>"+esc(k)+"</b> "+esc(s.name)+" "+s.start+"–"+s.end).join(" · ");
   const ol=$("ovList");ol.innerHTML="";
-  const cut=ymd(addDays(today,-14));
-  Object.keys(S.overrides).sort().forEach(ds=>{
-    if(ds<cut){delete S.overrides[ds];return}
-    const li=document.createElement("li"),id=S.overrides[ds],inst=instanceOf(ds);
-    li.innerHTML='<span class="num">'+DOW[parseYmd(ds).getDay()]+" "+parseYmd(ds).toLocaleDateString("vi-VN")+" → <b>"+esc(T().shifts[id]?.name||"Nghỉ")+"</b>"+(inst?" · xe "+hm(inst.pick):"")+"</span>";
-    const b=document.createElement("button");b.textContent="Bỏ";b.onclick=()=>{delete S.overrides[ds];save();renderAll()};
-    li.appendChild(b);ol.appendChild(li);
+  if(team&&team.overrides)Object.keys(team.overrides).sort().filter(ds=>ds>=ymd(today)).forEach(ds=>{
+    const id=team.overrides[ds],inst=instanceOf(ds);
+    const li=document.createElement("li");
+    li.innerHTML='<span class="num">Đổi ca '+DOW[parseYmd(ds).getDay()]+" "+parseYmd(ds).toLocaleDateString("vi-VN")+" → <b>"+esc(T().shifts[id]?.name||"Nghỉ")+"</b>"+(inst?" · xe "+hm(inst.pick):"")+"</span>";
+    ol.appendChild(li);
   });
 }
-function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 
 /* ---------- history ---------- */
 function historyRows(){
-  const now=Date.now(),rows=[];const today=new Date();today.setHours(0,0,0,0);
+  const now=Date.now(),rows=[],today=today0();
   for(let i=0;i<14;i++){
     const ds=ymd(addDays(today,-i)),inst=instanceOf(ds),rec=S.log[ds]||{};
-    if(!inst||(S.since&&ds<S.since))continue;
+    if(!inst)continue;
+    if(!rec.arr&&!rec.skip&&(!S.startedAt||ds<S.startedAt))continue;
     if(inst.pick.getTime()>now&&!rec.arr&&!rec.skip)continue;
     rows.push({ds,inst,rec,v:verdict(inst,rec,now)});
   }
@@ -213,74 +222,115 @@ function renderLog(){
   rows.forEach(r=>{
     if(r.v.some(x=>x[0]==="bad"))bad++;else if(r.v.some(x=>x[0]==="ok"))ok++;
     const d=parseYmd(r.ds),tr=document.createElement("tr");
-    tr.innerHTML='<td class="mono">'+DOW[d.getDay()]+" "+pad(d.getDate())+"/"+pad(d.getMonth()+1)+(r.rec.sample?'<span class="sample">mẫu</span>':"")+"</td><td>"+esc(r.inst.name)+'</td><td class="mono">'+hm(r.inst.pick)+'</td><td class="mono">'+(r.rec.arr?hm(new Date(r.rec.arr)):"–")+"</td><td>"+r.v.map(([l,t])=>'<span class="tag t-'+l+'">'+t+"</span>").join("")+"</td>";
+    tr.innerHTML='<td class="mono">'+DOW[d.getDay()]+" "+pad(d.getDate())+"/"+pad(d.getMonth()+1)+"</td><td>"+esc(r.inst.name)+'</td><td class="mono">'+hm(r.inst.pick)+'</td><td class="mono">'+(r.rec.arr?hm(new Date(r.rec.arr)):"–")+"</td><td>"+r.v.map(([l,t])=>'<span class="tag t-'+l+'">'+t+"</span>").join("")+"</td>";
     tb.appendChild(tr);
   });
   if(!rows.length)tb.innerHTML='<tr><td colspan="5" style="color:var(--muted)">Chưa có chuyến xe nào được ghi. Bấm "Tôi đã có mặt ở điểm đón" khi tới nơi.</td></tr>';
   $("stats").innerHTML='<div class="stat"><div class="v num">'+rows.length+'</div><div class="label">Chuyến xe</div></div><div class="stat"><div class="v num">'+ok+'</div><div class="label">Đến đúng giờ</div></div><div class="stat"><div class="v num'+(bad?" bad":"")+'">'+bad+'</div><div class="label">Muộn / lỡ xe</div></div>';
-  $("clearSample").hidden=!Object.values(S.log).some(r=>r.sample);
-  // trim log older than 60 days
+  $("clearSample").hidden=true;
   const cut=ymd(addDays(today0(),-60));Object.keys(S.log).forEach(k=>{if(k<cut)delete S.log[k]});
 }
-function today0(){const t=new Date();t.setHours(0,0,0,0);return t}
 
-/* ---------- timetable ---------- */
+/* ---------- timetable (read-only; editable for the team leader) ---------- */
 function renderStops(){
-  const tt=T(),ids=Object.keys(tt.shifts);
-  $("ttSource").textContent=S.localTT?"Bản sửa trên máy này":S.company?"Lịch công ty":"Lịch mẫu có sẵn";
-  $("ttInfo").textContent=S.localTT?"Máy này đang dùng lịch xe do bạn sửa. Xuất file và gửi lên để mọi người cùng dùng.":S.company?"Phiên bản "+S.company.version+(S.company.updatedNote?". "+S.company.updatedNote:""):"Chưa tải được lịch công ty.";
-  $("ttHead").innerHTML="<tr><th>Điểm đón</th>"+ids.map(k=>"<th>"+esc(tt.shifts[k].name)+"<br><span class=\"num\" style=\"font-weight:400\">vào "+tt.shifts[k].start+"</span></th>").join("")+(editing?"<th></th>":"")+"</tr>";
+  const tt=T(),ids=Object.keys(tt.shifts),mine=(stopOf(meW())||{}).id;
+  $("ttSource").textContent=S.localTT?"Bản sửa trên máy này":S.company?"Lịch công ty":"Chưa tải";
+  $("ttInfo").textContent=S.localTT?"Máy này đang dùng bản do bạn sửa. Xuất file và tải lên để mọi người cùng dùng.":S.company?"Phiên bản "+S.company.version+(S.company.updatedNote?". "+S.company.updatedNote:""):"Chưa tải được lịch công ty.";
+  $("ttHead").innerHTML="<tr><th>Điểm đón</th>"+ids.map(k=>"<th>"+esc(tt.shifts[k].name)+'<br><span class="num" style="font-weight:400">vào '+tt.shifts[k].start+"</span></th>").join("")+(editing?"<th></th>":"")+"</tr>";
   const tb=$("ttBody");tb.innerHTML="";
   tt.stops.forEach(st=>{
-    const tr=document.createElement("tr");
-    if(st.id===(stopOf()||{}).id)tr.style.fontWeight="700";
+    const tr=document.createElement("tr");if(st.id===mine)tr.style.fontWeight="700";
     const td0=document.createElement("td");
-    if(editing){const nm=document.createElement("input");nm.id="stop-"+st.id;nm.value=st.name;nm.setAttribute("aria-label","Tên điểm đón");
-      nm.onchange=()=>{st.name=nm.value.trim()||st.name;save();renderStops();renderAll()};td0.appendChild(nm)}
-    else td0.textContent=st.name;
+    if(editing)td0.appendChild(inp("stop-"+st.id,st.name,"Tên điểm đón",v=>{st.name=v||st.name;afterEdit()}));
+    else td0.textContent=st.name+(st.id===mine?" (điểm của bạn)":"");
     tr.appendChild(td0);
     ids.forEach(k=>{const td=document.createElement("td");
-      if(editing){const i=document.createElement("input");i.type="time";i.id="stop-"+st.id+"-"+k;i.value=st.times[k]||"";
-        i.setAttribute("aria-label",st.name+" "+tt.shifts[k].name);i.onchange=()=>{st.times[k]=i.value;save();renderAll()};td.appendChild(i)}
+      if(editing){const i=inp("stop-"+st.id+"-"+k,st.times[k]||"",st.name+" "+tt.shifts[k].name,v=>{st.times[k]=v;afterEdit()});i.type="time";td.appendChild(i)}
       else{td.className="mono";td.textContent=st.times[k]||"–"}
       tr.appendChild(td)});
-    if(editing){const td=document.createElement("td"),b=document.createElement("button");b.className="del";b.textContent="Xoá";
-      b.onclick=()=>{if(tt.stops.length<2)return;tt.stops.splice(tt.stops.indexOf(st),1);save();renderStops();renderAll()};
-      td.appendChild(b);tr.appendChild(td)}
+    if(editing)tr.appendChild(delCell(()=>{
+      const used=tt.workers.filter(w=>w.stop===st.id).length;
+      if(used){alertUser("warn","Chưa xoá được điểm đón",used+" công nhân đang dùng điểm này. Chuyển họ sang điểm khác trước.");return}
+      tt.stops.splice(tt.stops.indexOf(st),1);afterEdit()}));
     tb.appendChild(tr);
   });
-  const sel=$("myStop");sel.innerHTML="";
-  tt.stops.forEach(st=>{const o=document.createElement("option");o.value=st.id;o.textContent=st.name;if(st.id===(stopOf()||{}).id)o.selected=true;sel.appendChild(o)});
-  $("btnEdit").hidden=editing;$("addStop").hidden=!editing;$("btnExportTT").hidden=!editing&&!S.localTT;$("btnDropTT").hidden=!S.localTT;
+  $("btnEdit").hidden=editing;$("btnExportTT").hidden=!editing&&!S.localTT;$("btnDropTT").hidden=!S.localTT;$("adminBody").hidden=!editing;
+}
+function inp(id,val,label,onchange){const i=document.createElement("input");i.id=id;i.value=val;i.setAttribute("aria-label",label);i.onchange=()=>onchange(i.value.trim());return i}
+function sel(id,opts,val,label,onchange){const s=document.createElement("select");s.id=id;s.setAttribute("aria-label",label);
+  opts.forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;if(v===val)o.selected=true;s.appendChild(o)});s.onchange=()=>onchange(s.value);return s}
+function delCell(fn){const td=document.createElement("td"),b=document.createElement("button");b.className="del";b.textContent="Xoá";b.onclick=fn;td.appendChild(b);return td}
+function afterEdit(){save();renderEverything()}
+
+function renderAdmin(){
+  if(!editing)return;
+  const tt=T(),shiftOpts=[...Object.entries(tt.shifts).map(([k])=>[k,k]),["OFF","Nghỉ"]];
+  // teams
+  $("teamHead").innerHTML="<tr><th>Tổ</th>"+DOW.map((d,i)=>"<th>"+DOW[(i+1)%7]+"</th>").join("")+"<th></th></tr>";
+  const tb=$("teamBody");tb.innerHTML="";
+  tt.teams.forEach(t=>{
+    const tr=document.createElement("tr"),td0=document.createElement("td");
+    td0.appendChild(inp("team-"+t.id,t.name,"Tên tổ",v=>{t.name=v||t.name;afterEdit()}));tr.appendChild(td0);
+    for(let i=0;i<7;i++){const dow=(i+1)%7,td=document.createElement("td");
+      td.appendChild(sel("team-"+t.id+"-"+dow,shiftOpts,t.roster[dow],t.name+" "+DOW[dow],v=>{t.roster[dow]=v;afterEdit()}));tr.appendChild(td)}
+    tr.appendChild(delCell(()=>{
+      const used=tt.workers.filter(w=>w.team===t.id).length;
+      if(used){alertUser("warn","Chưa xoá được tổ",used+" công nhân đang thuộc tổ này. Chuyển họ sang tổ khác trước.");return}
+      tt.teams.splice(tt.teams.indexOf(t),1);afterEdit()}));
+    tb.appendChild(tr);
+  });
+  // date overrides
+  const teamOpts=tt.teams.map(t=>[t.id,t.name]);
+  const keepTeam=$("ovTeam").value;$("ovTeam").replaceChildren(...sel("x",teamOpts,keepTeam,"","").children);
+  const keepShift=$("ovShift").value||"C2";$("ovShift").replaceChildren(...sel("x",[...Object.entries(tt.shifts).map(([k,v])=>[k,v.name]),["OFF","Nghỉ"]],keepShift,"","").children);
+  const ol=$("ovAdminList");ol.innerHTML="";const cut=ymd(addDays(today0(),-14));
+  tt.teams.forEach(t=>{t.overrides=t.overrides||{};Object.keys(t.overrides).sort().forEach(ds=>{
+    if(ds<cut){delete t.overrides[ds];return}
+    const li=document.createElement("li");
+    li.innerHTML="<span>"+esc(t.name)+' · <span class="num">'+DOW[parseYmd(ds).getDay()]+" "+parseYmd(ds).toLocaleDateString("vi-VN")+"</span> → <b>"+esc(tt.shifts[t.overrides[ds]]?.name||"Nghỉ")+"</b></span>";
+    const b=document.createElement("button");b.textContent="Bỏ";b.onclick=()=>{delete t.overrides[ds];afterEdit()};li.appendChild(b);ol.appendChild(li);
+  })});
+  // workers
+  const stopOpts=tt.stops.map(s=>[s.id,s.name]);
+  const wb=$("wBody");wb.innerHTML="";
+  $("wCount").textContent="("+tt.workers.length+" người)";
+  tt.workers.forEach((w,idx)=>{
+    const tr=document.createElement("tr");const c=x=>{const td=document.createElement("td");td.appendChild(x);tr.appendChild(td)};
+    c(inp("w-id-"+idx,w.id,"Mã nhân viên",v=>{
+      if(!v)return afterEdit();
+      if(tt.workers.some(o=>o!==w&&o.id.toLowerCase()===v.toLowerCase())){alertUser("warn","Mã "+v+" đã có","Mỗi công nhân cần một mã nhân viên riêng.");return afterEdit()}
+      if(S.me===w.id)S.me=v;w.id=v;afterEdit()}));
+    c(inp("w-name-"+idx,w.name,"Họ tên",v=>{w.name=v||w.name;afterEdit()}));
+    c(sel("w-team-"+idx,teamOpts,w.team,"Tổ",v=>{w.team=v;afterEdit()}));
+    c(sel("w-stop-"+idx,stopOpts,w.stop,"Điểm đón",v=>{w.stop=v;afterEdit()}));
+    tr.appendChild(delCell(()=>{tt.workers.splice(idx,1);afterEdit()}));
+    wb.appendChild(tr);
+  });
 }
 
 /* ---------- files: calendar, backup, timetable ---------- */
 function saveFile(name,text,type){
   const blob=new Blob([text],{type});
-  const file=(()=>{try{return new File([blob],name,{type})}catch(e){return null}})();
-  // iPhone app mode cannot download files: hand them to the share sheet instead
-  const standaloneIOS=window.navigator.standalone===true;
-  if(standaloneIOS&&file&&navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:name}).catch(()=>{});return}
+  let file=null;try{file=new File([blob],name,{type})}catch(e){}
+  if(window.navigator.standalone===true&&file&&navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:name}).catch(()=>{});return}
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
 }
 function icsText(){
-  const esc2=s=>String(s).replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\n/g,"\\n");
+  const e2=s=>String(s).replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\n/g,"\\n");
   const f=d=>d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+"T"+pad(d.getHours())+pad(d.getMinutes())+"00";
   const now=new Date(),stamp=now.toISOString().replace(/[-:]/g,"").replace(/\.\d+/,"");
   const L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Nhac gio xe don//VI","CALSCALE:GREGORIAN","METHOD:PUBLISH","X-WR-CALNAME:Xe đón đi làm"];
   let n=0;const t=today0();
   for(let i=0;i<28;i++){
     const ds=ymd(addDays(t,i)),inst=instanceOf(ds);if(!inst)continue;
-    if((S.log[ds]||{}).skip)continue;
-    if(inst.pick<now)continue;
-    const ev=atTime(addDays(inst.pick,-1),S.evening);
-    const eveMin=Math.round((inst.pick-ev)/MIN);
+    if((S.log[ds]||{}).skip||inst.pick<now)continue;
+    const eveMin=Math.round((inst.pick-atTime(addDays(inst.pick,-1),S.evening))/MIN);
     L.push("BEGIN:VEVENT","UID:xe-"+ds+"-"+inst.id+"@nhac-xe-don","DTSTAMP:"+stamp,"DTSTART:"+f(inst.pick),"DTEND:"+f(inst.start),
-      "SUMMARY:"+esc2("Xe đón "+inst.name+" lúc "+hm(inst.pick)),"LOCATION:"+esc2(inst.stopName),
-      "DESCRIPTION:"+esc2("Có mặt tại "+inst.stopName+" trước "+hm(new Date(inst.pick.getTime()-S.early*MIN))+". Vào ca "+hm(inst.start)+". Xe không chờ người đến muộn."));
+      "SUMMARY:"+e2("Xe đón "+inst.name+" lúc "+hm(inst.pick)),"LOCATION:"+e2(inst.stopName),
+      "DESCRIPTION:"+e2("Có mặt tại "+inst.stopName+" trước "+hm(new Date(inst.pick.getTime()-S.early*MIN))+". Vào ca "+hm(inst.start)+". Xe không chờ người đến muộn."));
     [[S.lead1,"Còn "+S.lead1+" phút xe đón"],[S.lead2,"Ra điểm đón ngay"],[eveMin>S.lead1+60?eveMin:0,"Ngày mai đi "+inst.name+", xe đón "+hm(inst.pick)]].forEach(([m,txt])=>{
-      if(m>0)L.push("BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+esc2(txt),"TRIGGER:-PT"+m+"M","END:VALARM")});
+      if(m>0)L.push("BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+e2(txt),"TRIGGER:-PT"+m+"M","END:VALARM")});
     L.push("END:VEVENT");n++;
   }
   L.push("END:VCALENDAR");
@@ -293,21 +343,21 @@ function renderSettings(){
   $("evening").value=S.evening;$("evening").onchange=e=>{if(e.target.value){S.evening=e.target.value;save();renderAll()}};
 }
 function renderAll(){renderStatus();renderWeek();renderLog();$("alarmTxt").textContent=S.lead1+" và "+S.lead2+" phút trước"}
+function renderEverything(){renderPick();renderStops();renderAdmin();renderAll()}
 
 /* ---------- events ---------- */
-$("worker").value=S.worker;
-$("worker").oninput=e=>{S.worker=e.target.value;save()};
-$("myStop").onchange=e=>{S.myStop=e.target.value;save();renderStops();renderAll()};
+$("pickSearch").oninput=renderPick;
+$("btnChangeMe").onclick=()=>{S.me=null;save();renderEverything();$("pickPanel").scrollIntoView({behavior:"smooth",block:"start"});setTimeout(()=>$("pickSearch").focus(),300)};
 $("btnArrive").onclick=()=>{
   const now=Date.now(),inst=primary(now);if(!inst)return;
-  S.log[inst.date]={arr:now,stop:(stopOf()||{}).id};save();
+  S.log[inst.date]={arr:now,who:S.me};if(!S.startedAt)S.startedAt=inst.date;save();
   const late=Math.round((now-inst.pick.getTime())/MIN);
   if(late>0)alertUser("bad","Đã ghi: đến muộn "+late+" phút","Nếu xe đã đi, gọi tổ trưởng ngay và tự đến xưởng trước "+hm(inst.start)+".");
   renderAll();
 };
 $("btnSkip").onclick=()=>{
   const inst=primary(Date.now());if(!inst)return;
-  if((S.log[inst.date]||{}).skip)delete S.log[inst.date];else S.log[inst.date]={skip:true};
+  if((S.log[inst.date]||{}).skip)delete S.log[inst.date];else S.log[inst.date]={skip:true,who:S.me};
   save();renderAll();
 };
 $("btnSound").onclick=()=>{soundOn=!soundOn;$("btnSound").textContent=soundOn?"Âm thanh: BẬT":"Bật âm thanh nhắc";if(soundOn)beep(1)};
@@ -318,43 +368,51 @@ $("btnNotify").onclick=async()=>{
 };
 $("tClose").onclick=()=>{$("toast").hidden=true};
 $("ovDate").value=ymd(addDays(new Date(),1));
-$("ovAdd").onclick=()=>{const d=$("ovDate").value;if(!d)return;S.overrides[d]=$("ovShift").value;save();renderAll()};
-$("clearSample").onclick=()=>{Object.keys(S.log).forEach(k=>{if(S.log[k].sample)delete S.log[k]});S.since=ymd(new Date());save();renderAll()};
+$("ovAdd").onclick=()=>{
+  const t=T().teams.find(x=>x.id===$("ovTeam").value),d=$("ovDate").value;if(!t||!d)return;
+  t.overrides=t.overrides||{};t.overrides[d]=$("ovShift").value;afterEdit();
+};
 $("copyCsv").onclick=()=>{
-  const rows=historyRows();
-  const csv=["Cong nhan,Ngay,Ca,Diem don,Gio xe,Co mat,Ket qua"].concat(rows.map(r=>[S.worker||"",r.ds,r.inst.name,r.inst.stopName,hm(r.inst.pick),r.rec.arr?hm(new Date(r.rec.arr)):"",r.v.map(x=>x[1]).join("; ")].map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(","))).join("\n");
+  const rows=historyRows(),w=meW()||{};
+  const csv=["Ma NV,Ho ten,Ngay,Ca,Diem don,Gio xe,Co mat,Ket qua"].concat(rows.map(r=>[w.id||"",w.name||"",r.ds,r.inst.name,r.inst.stopName,hm(r.inst.pick),r.rec.arr?hm(new Date(r.rec.arr)):"",r.v.map(x=>x[1]).join("; ")].map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(","))).join("\n");
   navigator.clipboard.writeText(csv).then(()=>{$("copyMsg").textContent="Đã sao chép "+rows.length+" dòng. Dán vào Excel hoặc Zalo để gửi tổ trưởng."})
     .catch(()=>{$("copyMsg").textContent="Không sao chép được trên máy này."});
 };
 $("btnIcs").onclick=()=>{
+  if(!meW()){alertUser("warn","Chưa chọn tên","Chọn tên của bạn trong danh sách trước khi tải lịch.");return}
   const {text,count}=icsText();
-  if(!count){alertUser("warn","Chưa có chuyến xe nào","Xếp ca ở mục Phân ca tuần trước khi tải lịch.");return}
-  saveFile("xe-don-"+ymd(new Date())+".ics",text,"text/calendar");
+  if(!count){alertUser("warn","Chưa có chuyến xe nào","Tổ của bạn chưa được xếp ca trong 4 tuần tới.");return}
+  saveFile("xe-don-"+S.me+"-"+ymd(new Date())+".ics",text,"text/calendar");
   alertUser("warn","Đã tạo lịch "+count+" chuyến xe","Mở file vừa tải và chọn Thêm vào Lịch. Báo thức sẽ kêu cả khi ứng dụng đang tắt.");
 };
 $("btnBackup").onclick=()=>{
-  const data={app:"nhac-xe-don",exported:new Date().toISOString(),worker:S.worker,myStop:S.myStop,roster:S.roster,overrides:S.overrides,log:S.log,early:S.early,lead1:S.lead1,lead2:S.lead2,evening:S.evening,since:S.since,localTT:S.localTT};
-  saveFile("sao-luu-xe-don-"+ymd(new Date())+".json",JSON.stringify(data,null,1),"application/json");
+  const data={app:"nhac-xe-don",v:2,exported:new Date().toISOString(),me:S.me,log:S.log,early:S.early,lead1:S.lead1,lead2:S.lead2,evening:S.evening,startedAt:S.startedAt,localTT:S.localTT};
+  saveFile("sao-luu-xe-don-"+(S.me||"")+"-"+ymd(new Date())+".json",JSON.stringify(data,null,1),"application/json");
   $("backupMsg").textContent="Đã xuất file sao lưu. Giữ file này trong Zalo hoặc Google Drive.";
 };
 $("fileRestore").onchange=e=>{
   const f=e.target.files[0];if(!f)return;
   f.text().then(t=>{
-    const d=JSON.parse(t);if(d.app!=="nhac-xe-don"||!Array.isArray(d.roster))throw 0;
-    ["worker","myStop","roster","overrides","log","early","lead1","lead2","evening","since","localTT"].forEach(k=>{if(d[k]!==undefined)S[k]=d[k]});
-    save();$("worker").value=S.worker;renderSettings();renderStops();renderAll();
+    const d=JSON.parse(t);if(d.app!=="nhac-xe-don"||typeof d.log!=="object")throw 0;
+    ["me","log","early","lead1","lead2","evening","startedAt","localTT"].forEach(k=>{if(d[k]!==undefined)S[k]=d[k]});
+    save();renderSettings();renderEverything();
     $("backupMsg").textContent="Đã khôi phục dữ liệu từ "+f.name+".";
   }).catch(()=>{$("backupMsg").textContent="File không đúng. Chọn file sao lưu do ứng dụng này xuất ra."});
   e.target.value="";
 };
 document.querySelector('label[for="fileRestore"]').onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("fileRestore").click()}};
-$("btnEdit").onclick=()=>{if(!S.localTT)S.localTT=clone(T());editing=true;save();renderStops()};
-$("addStop").onclick=()=>{S.localTT.stops.push({id:uid(),name:"Điểm đón mới",times:{}});save();renderStops()};
-$("btnDropTT").onclick=()=>{S.localTT=null;editing=false;save();renderStops();renderAll()};
+$("btnEdit").onclick=()=>{if(!S.localTT)S.localTT=clone(T());editing=true;save();renderEverything()};
+$("addStop").onclick=()=>{T().stops.push({id:uid("d"),name:"Điểm đón mới",times:{}});afterEdit()};
+$("addTeam").onclick=()=>{T().teams.push({id:uid("t"),name:"Tổ mới",roster:["OFF","C1","C1","C1","C1","C1","C1"],overrides:{}});afterEdit()};
+$("addWorker").onclick=()=>{const tt=T();let n=tt.workers.length+1,id;do{id="NV"+String(n++).padStart(3,"0")}while(tt.workers.some(w=>w.id===id));
+  tt.workers.push({id,name:"Công nhân mới",team:(tt.teams[0]||{}).id||"",stop:(tt.stops[0]||{}).id||""});afterEdit();
+  setTimeout(()=>{const el=$("w-name-"+(tt.workers.length-1));el&&el.focus()},50)};
+$("btnDropTT").onclick=()=>{S.localTT=null;editing=false;save();renderEverything()};
 $("btnExportTT").onclick=()=>{
-  const d=clone(T());const now=new Date();
+  const d=clone(T()),now=new Date();
+  const bad=d.workers.filter(w=>!w.id||!d.teams.some(t=>t.id===w.team)||!d.stops.some(s=>s.id===w.stop));
+  if(bad.length){alertUser("warn","Danh sách chưa đủ thông tin","Kiểm tra mã, tổ và điểm đón của: "+bad.map(w=>w.name).join(", ")+".");return}
   d.version=ymd(now)+"."+pad(now.getHours())+pad(now.getMinutes());
-  d.updatedNote=d.updatedNote||"";
   saveFile("lich-xe.json",JSON.stringify(d,null,2),"application/json");
 };
 
@@ -376,7 +434,7 @@ if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){renderAll();checkReminders();loadCompany()}});
 
-renderSettings();renderStops();renderAll();loadCompany();
+renderSettings();renderEverything();loadCompany();
 setInterval(()=>{renderStatus();checkReminders()},1000);
 setInterval(renderLog,60000);
 try{navigator.wakeLock&&navigator.wakeLock.request("screen").catch(()=>{})}catch(e){}
