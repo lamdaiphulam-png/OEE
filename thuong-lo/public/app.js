@@ -36,7 +36,15 @@ function toast(msg, bad = false) {
   clearTimeout(toast.t); toast.t = setTimeout(() => { t.className = 'toast'; }, 2600);
 }
 
+const OFFLINE = !!window.TL_OFFLINE;
 async function api(path, body) {
+  if (OFFLINE) {
+    try { return JSON.parse(JSON.stringify(await window.tlOfflineApi(path, body, token))); }
+    catch (e) {
+      if (e.status === 401 && path !== '/api/login' && path !== '/api/register') logout(e.message);
+      throw new Error(e.message || 'Có lỗi xảy ra');
+    }
+  }
   const res = await fetch(path, {
     method: body ? 'POST' : 'GET',
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
@@ -89,7 +97,10 @@ $('#authForm').addEventListener('submit', async (e) => {
 });
 
 function logout(reason) {
-  if (token) fetch('/api/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } }).catch(() => {});
+  if (token) {
+    if (OFFLINE) window.tlOfflineApi('/api/logout', {}, token).catch(() => {});
+    else fetch('/api/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } }).catch(() => {});
+  }
   token = null; S = null;
   try { localStorage.removeItem('tl_token'); } catch {}
   if (es) { es.close(); es = null; }
@@ -120,13 +131,14 @@ async function startGame() {
 }
 
 function connectStream() {
+  if (OFFLINE) return;
   if (es) es.close();
   es = new EventSource('/api/stream?token=' + encodeURIComponent(token));
   es.onmessage = (ev) => {
     const m = JSON.parse(ev.data);
     if (m.type === 'chat') addChat(m.msg);
     else if (m.type === 'chat-clear') $('#chatList').replaceChildren();
-    else if (m.type === 'online') { $('#hOnline').textContent = m.n; }
+    else if (m.type === 'online') { const o = $('#hOnline'); if (o) o.textContent = m.n; }
     else if (m.type === 'announce') { showAnnounce(m.text); }
     else if (m.type === 'refresh') { refresh(); if (m.text) toast(m.text); }
     else if (m.type === 'kick') { logout(m.reason); }
@@ -160,7 +172,7 @@ function render() {
   $('#hLevel').textContent = me.level;
   $('#hTown').textContent = me.travel ? 'Đang trên đường' : S.town.name;
   $('#hGold').textContent = fmt(me.gold);
-  $('#hOnline').textContent = S.online;
+  const onlineEl = $('#hOnline'); if (onlineEl) onlineEl.textContent = S.online;
   $('#hpFill').style.width = (100 * me.hp / st.maxHp) + '%';
   $('#hpText').textContent = `${fmt(me.hp)} / ${fmt(st.maxHp)}`;
   const xpPct = me.level >= S.maxLevel ? 100 : 100 * me.xp / me.xpNext;
@@ -432,3 +444,10 @@ setInterval(() => {
 
 renderClassPick();
 if (token) startGame(); else $('#auth').hidden = false;
+
+// Bản chơi một người: tin hệ thống và chat được tạo ngay trên máy.
+if (OFFLINE) {
+  window.addEventListener('tl:chat', (e) => addChat(e.detail));
+  document.documentElement.classList.add('offline');
+  $('#hOnline').parentElement.textContent = '🐫 Chơi một mình';
+}

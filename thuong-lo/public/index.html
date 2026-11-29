@@ -23,6 +23,7 @@
     </div>
     <h1>Thương Lộ Phương Đông</h1>
     <p class="muted">Dẫn đoàn lạc đà vượt sa mạc, đánh cướp, buôn hàng và lên cấp cùng người chơi khắp nơi.</p>
+    <p class="offline-note">Bản chơi một người: nhân vật lưu trên máy này, không cần mạng sau khi tải trang. Không có chat và bảng xếp hạng chung.</p>
     <div class="seg" role="tablist">
       <button class="seg-btn on" data-auth="login" role="tab">Đăng nhập</button>
       <button class="seg-btn" data-auth="register" role="tab">Tạo nhân vật</button>
@@ -36,7 +37,7 @@
         <div class="classes" id="classPick"></div>
       </div>
       <p class="err" id="authErr" role="alert"></p>
-      <p class="small muted reg-only" hidden>Khi tạo tài khoản, bạn đồng ý với <a href="/privacy" target="_blank">chính sách quyền riêng tư</a>.</p>
+      <p class="small muted reg-only" hidden>Khi tạo tài khoản, bạn đồng ý với <a href="privacy.html" target="_blank">chính sách quyền riêng tư</a>.</p>
       <button class="btn primary big" type="submit" id="authSubmit">Vào game</button>
     </form>
   </div>
@@ -62,7 +63,7 @@
         <div class="tiny"><span class="dot"></span> <span id="hOnline">0</span> đang chơi</div>
       </div>
       <div class="hud-actions">
-        <a href="/admin" class="btn ghost sm" id="adminLink" hidden>Quản trị</a>
+        <a href="admin.html" class="btn ghost sm" id="adminLink" hidden>Quản trị</a>
         <button class="btn ghost sm" id="logoutBtn">Thoát</button>
       </div>
     </div>
@@ -170,7 +171,7 @@
           <div class="card">
             <div class="label">Tài khoản</div>
             <h3>Xóa tài khoản</h3>
-            <p class="muted small">Xóa vĩnh viễn tài khoản, nhân vật, vàng, đồ và tin nhắn chat của bạn. Không khôi phục được. Xem <a href="/privacy" target="_blank">chính sách quyền riêng tư</a>.</p>
+            <p class="muted small">Xóa vĩnh viễn tài khoản, nhân vật, vàng, đồ và tin nhắn chat của bạn. Không khôi phục được. Xem <a href="privacy.html" target="_blank">chính sách quyền riêng tư</a>.</p>
             <form id="deleteForm" class="chat-form">
               <input type="password" name="password" required placeholder="Nhập mật khẩu để xác nhận" autocomplete="current-password" aria-label="Mật khẩu">
               <button class="btn sm danger-btn">Xóa</button>
@@ -207,6 +208,10 @@
 </section>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="config.js"></script>
+<script src="game.js"></script>
+<script src="core.js"></script>
+<script src="offline.js"></script>
 <script src="app.js"></script>
 <script type="module" src="world3d.js"></script>
 </body>

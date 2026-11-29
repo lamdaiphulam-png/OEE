@@ -15,6 +15,12 @@ Thế giới, tên thành, quái vật và vật phẩm trong game đều là s�
 - **Cửa hàng**: vũ khí, giáp, phương tiện chở hàng (lừa, lạc đà, xe ngựa…) và bình máu.
 - **Hệ phái**: Kiếm khách (máu trâu), Cung thủ (chí mạng cao), Đạo sĩ (hút máu, hồi máu nhanh).
 
+## Chơi ngay trên web (bản một người)
+
+<https://lamdaiphulam-png.github.io/OEE/thuong-lo/>
+
+Bản này chạy hoàn toàn trong trình duyệt, không cần máy chủ: có thế giới 3D, đánh quái, buôn bán, đi đường, lên cấp. Nhân vật lưu trên máy đang chơi (đổi máy hay xóa dữ liệu trình duyệt thì mất). Không có chat chung, bảng xếp hạng chung và trang admin. Những thứ đó cần bản online ở phần dưới. Trang tự cập nhật mỗi khi `thuong-lo/public/` trên nhánh `main` thay đổi.
+
 ## Chạy máy chủ
 
 Chỉ cần Node.js 18 trở lên. Không phải cài thư viện nào.
@@ -71,5 +77,5 @@ Thư mục [`android/`](android/) chứa ứng dụng Android và hướng dẫn
 ## Cấu trúc
 
 - `server.js`: máy chủ HTTP, API, đẩy chat và thông báo theo thời gian thực (Server-Sent Events), lưu dữ liệu.
-- `game.js`: dữ liệu thế giới và luật chơi (chỉ số, chiến đấu, lên cấp). Mọi tính toán chạy ở máy chủ nên người chơi không sửa được vàng hay cấp từ trình duyệt.
+- `public/game.js`, `public/core.js`: dữ liệu thế giới và luật chơi (chỉ số, chiến đấu, chợ, đi đường). Bản online chạy hai file này trên máy chủ nên người chơi không sửa được vàng hay cấp. Bản một người chạy chúng ngay trong trình duyệt (`public/offline.js`).
 - `public/`: giao diện người chơi (`index.html`, `app.js`), thế giới 3D (`world3d.js`, dùng thư viện three.js r160 đóng gói sẵn trong `public/vendor/`, giấy phép MIT) và trang admin (`admin.html`, `admin.js`).

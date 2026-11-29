@@ -1,4 +1,6 @@
-// Luật chơi và dữ liệu thế giới "Thương Lộ Phương Đông". Toàn bộ tính toán nằm ở server để người chơi không gian lận được.
+// Luật chơi và dữ liệu thế giới "Thương Lộ Phương Đông".
+// Dùng chung cho máy chủ (Node.js) và bản chơi một người chạy trong trình duyệt.
+(function (root) {
 'use strict';
 
 const CLASSES = {
@@ -208,8 +210,11 @@ function die(c) {
   return { xpLoss, goldLoss };
 }
 
-module.exports = {
+const api = {
   CLASSES, GOODS, TOWNS, WEAPONS, ARMORS, CARAVANS, GUARDS, POTIONS, MAX_LEVEL, HUNT_COOLDOWN_MS,
   DEFAULT_SETTINGS, rand, clamp, xpToNext, townIndex, monster, newCharacter, stats, cargoCount,
   addLog, regen, xpMul, gainXp, fight, die,
 };
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+else root.TLGame = api;
+})(typeof self !== 'undefined' ? self : this);
