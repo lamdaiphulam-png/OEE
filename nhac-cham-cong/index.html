@@ -38,7 +38,8 @@
           <button class="btn btn-ghost" id="btnSkip">Hôm nay không đi xe</button>
           <button class="btn btn-ghost" id="btnSound">Bật âm thanh nhắc</button>
         </div>
-        <p class="note" style="color:var(--band-muted)">Xe không chờ người đến muộn. Lỡ xe là muộn ca. Bấm "có mặt" ngay khi tới điểm đón để tự theo dõi.</p>
+        <p class="note" style="color:var(--band-muted)">Xe không chờ người đến muộn. Lỡ xe là muộn ca.</p>
+        <p class="sendstate" id="sendState" aria-live="polite"></p>
       </div>
       <div class="shiftcard">
         <div class="label" id="cdLabel">Xe đến sau</div>
@@ -104,6 +105,11 @@
         <div class="inline"><button class="sbtn" id="btnNotify">Cho phép thông báo</button><button class="sbtn" id="btnTest">Thử chuông</button></div>
       </div>
       <div class="tool">
+        <h3>Quản lý</h3>
+        <p>Xem báo cáo điểm danh: ai đã có mặt, ai đến muộn, ai chưa điểm danh theo từng ngày, tổ và ca.</p>
+        <div class="inline"><a class="sbtn" href="quanly.html">Đăng nhập quản lý</a></div>
+      </div>
+      <div class="tool">
         <h3>Sao lưu dữ liệu</h3>
         <p>Lưu phân ca, điểm đón và lịch sử ra file để chuyển sang máy mới hoặc khôi phục khi lỡ xoá.</p>
         <div class="inline"><button class="sbtn" id="btnBackup">Xuất file sao lưu</button><label class="sbtn" for="fileRestore" tabindex="0">Nhập file sao lưu</label><input type="file" id="fileRestore" class="filein" accept=".json,application/json"></div>
@@ -136,6 +142,20 @@
         <button class="sbtn" id="btnDropTT" hidden>Bỏ bản sửa, dùng bản công ty</button>
       </div>
       <div id="adminBody" hidden>
+        <h3 class="adm-h">Máy chủ báo cáo cho quản lý</h3>
+        <div class="swap" style="margin-top:0;border-top:0;padding-top:0">
+          <div class="field" style="flex:1 1 280px"><label class="label" for="reportUrl">Địa chỉ ứng dụng web Apps Script</label><input id="reportUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec"></div>
+          <button class="sbtn" id="btnTestUrl">Kiểm tra kết nối</button>
+        </div>
+        <p class="note" id="urlMsg" aria-live="polite">Cách tạo máy chủ: xem hướng dẫn trong thư mục <code>nhac-cham-cong/may-chu/</code>.</p>
+
+        <h3 class="adm-h">Ca làm việc</h3>
+        <div class="tablebox"><table class="tt"><thead><tr><th>Mã</th><th>Tên ca</th><th>Bắt đầu</th><th>Kết thúc</th><th></th></tr></thead><tbody id="shiftBody"></tbody></table></div>
+        <div class="swap" style="margin-top:8px;border-top:0;padding-top:0">
+          <div class="field"><label class="label" for="newShiftCode">Mã ca mới</label><input id="newShiftCode" placeholder="S8" maxlength="4" style="width:90px"></div>
+          <button class="sbtn" id="addShift">Thêm ca</button>
+        </div>
+
         <h3 class="adm-h">Điểm đón và giờ xe</h3>
         <p class="note" style="margin-top:0">Sửa trực tiếp trong bảng "Lịch xe theo điểm đón" ở trên.</p>
         <div class="inline"><button class="sbtn" id="addStop">Thêm điểm đón</button></div>

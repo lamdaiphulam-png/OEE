@@ -17,14 +17,15 @@ const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d");
 
 /* Fallback used only until data/lich-xe.json has loaded once. */
-const BUILTIN={version:"tich-hop",shifts:{C1:{name:"Ca 1",start:"06:00",end:"14:00"},C2:{name:"Ca 2",start:"14:00",end:"22:00"},C3:{name:"Ca 3",start:"22:00",end:"06:00"},HC:{name:"Hành chính",start:"08:00",end:"17:00"}},
+const BUILTIN={version:"tich-hop",shifts:{S1:{name:"S1",start:"06:00",end:"14:00"},S2:{name:"S2",start:"14:00",end:"22:00"},S3:{name:"S3",start:"22:00",end:"06:00"},S6:{name:"S6",start:"07:00",end:"19:00"},S7:{name:"S7",start:"19:00",end:"07:00"},HC:{name:"Hành chính",start:"08:00",end:"17:00"}},
   stops:[],teams:[],workers:[]};
 
 /* ---------- state on this phone ---------- */
-function fresh(){return {me:null,log:{},fired:{},early:5,lead1:30,lead2:10,evening:"20:00",company:null,localTT:null}}
+function fresh(){return {me:null,log:{},fired:{},outbox:[],device:null,early:5,lead1:30,lead2:10,evening:"20:00",company:null,localTT:null}}
 let S=fresh();
 try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(fresh(),JSON.parse(r))}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+if(!S.device){S.device="TB-"+Math.random().toString(36).slice(2,8).toUpperCase();save()}
 let editing=false;
 
 /* ---------- company data: shifts, stops, teams, fixed worker list ---------- */
@@ -109,6 +110,7 @@ function verdict(inst,rec,now){
   if(now>inst.pick.getTime())return [["bad","Lỡ xe / chưa xác nhận"]];
   return [];
 }
+const late0=(now,inst)=>Math.round((now-inst.pick.getTime())/MIN);
 function fmtDur(ms){ms=Math.abs(ms);const t=Math.floor(ms/1000),d=Math.floor(t/86400),h=Math.floor(t%86400/3600),m=Math.floor(t%3600/60),s=t%60;
   if(d>0)return d+" ngày "+h+" giờ";return (h>0?h+":"+pad(m):pad(m))+":"+pad(s)}
 function fmtMin(ms){const m=Math.round(ms/MIN);return m>=60?Math.floor(m/60)+" giờ "+(m%60)+" phút":m+" phút"}
@@ -181,6 +183,42 @@ function checkReminders(){
   fire(inst.date+"#3",p,now,"bad","Đến giờ xe đón","Bạn chưa xác nhận có mặt. Lỡ xe thì gọi tổ trưởng ngay.");
   const cut=ymd(addDays(today,-3));Object.keys(S.fired).forEach(k=>{if(k.slice(0,10)<cut)delete S.fired[k]});
 }
+
+/* ---------- report check-ins to the manager ---------- */
+function report(inst,status,arr){
+  const w=meW();if(!w)return;
+  S.outbox=S.outbox.filter(x=>!(x.date===inst.date&&x.workerId===w.id));
+  S.outbox.push({action:"checkin",date:inst.date,workerId:w.id,name:w.name,team:w.team,shift:inst.id,stop:inst.stopName,pick:hm(inst.pick),
+    arrival:arr?new Date(arr).toISOString():"",status,lateMin:arr?Math.round((arr-inst.pick.getTime())/MIN):null,deviceId:S.device,createdAt:Date.now()});
+  save();flushOutbox();
+}
+let flushing=false;
+async function flushOutbox(){
+  const url=T().reportUrl;
+  if(flushing||!S.outbox.length){renderSend();return}
+  if(!url){renderSend();return}
+  flushing=true;renderSend();
+  try{
+    while(S.outbox.length){
+      const item=S.outbox[0];
+      const body=JSON.stringify({...item,queued:Date.now()-item.createdAt>5*MIN});
+      const r=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body});
+      const j=await r.json();
+      if(!j.ok)throw new Error(j.error||"lỗi");
+      S.outbox.shift();S.lastSent={date:item.date,status:item.status,at:Date.now()};save();
+    }
+  }catch(e){S.sendError=String(e.message||e);save()}
+  flushing=false;renderSend();
+}
+function renderSend(){
+  const el=$("sendState");if(!el)return;
+  if(!T().reportUrl){el.textContent="Chưa kết nối máy chủ báo cáo của quản lý. Điểm danh chỉ lưu trên máy này.";return}
+  if(flushing){el.textContent="Đang gửi điểm danh cho quản lý…";return}
+  if(S.outbox.length){el.textContent="⚠ Còn "+S.outbox.length+" lần điểm danh chưa gửi được. Ứng dụng tự gửi lại khi có mạng.";return}
+  if(S.lastSent){const l=S.lastSent;el.textContent="✓ Quản lý đã nhận điểm danh ngày "+(pad(parseYmd(l.date).getDate())+"/"+pad(parseYmd(l.date).getMonth()+1))+" (lúc "+hm(new Date(l.at))+").";return}
+  el.textContent="Bấm \"có mặt\" khi tới điểm đón. Quản lý nhận được ngay.";
+}
+window.addEventListener("online",flushOutbox);
 
 /* ---------- this week's shifts (read-only, from the team) ---------- */
 function renderWeek(){
@@ -265,6 +303,21 @@ function afterEdit(){save();renderEverything()}
 function renderAdmin(){
   if(!editing)return;
   const tt=T(),shiftOpts=[...Object.entries(tt.shifts).map(([k])=>[k,k]),["OFF","Nghỉ"]];
+  // report server
+  if(document.activeElement!==$("reportUrl"))$("reportUrl").value=tt.reportUrl||"";
+  // shifts
+  const sb=$("shiftBody");sb.innerHTML="";
+  Object.entries(tt.shifts).forEach(([k,sh])=>{
+    const tr=document.createElement("tr");const c=x=>{const td=document.createElement("td");td.appendChild(x);tr.appendChild(td)};
+    const code=document.createElement("b");code.className="mono";code.textContent=k;c(code);
+    c(inp("sh-"+k+"-name",sh.name,"Tên ca "+k,v=>{sh.name=v||k;afterEdit()}));
+    ["start","end"].forEach(f=>{const i=inp("sh-"+k+"-"+f,sh[f],k+(f==="start"?" bắt đầu":" kết thúc"),v=>{if(v){sh[f]=v;afterEdit()}});i.type="time";c(i)});
+    tr.appendChild(delCell(()=>{
+      const used=tt.teams.some(t=>t.roster.includes(k)||Object.values(t.overrides||{}).includes(k));
+      if(used){alertUser("warn","Chưa xoá được ca "+k,"Còn tổ đang xếp ca này. Đổi lịch của tổ trước.");return}
+      delete tt.shifts[k];tt.stops.forEach(s=>delete s.times[k]);afterEdit()}));
+    sb.appendChild(tr);
+  });
   // teams
   $("teamHead").innerHTML="<tr><th>Tổ</th>"+DOW.map((d,i)=>"<th>"+DOW[(i+1)%7]+"</th>").join("")+"<th></th></tr>";
   const tb=$("teamBody");tb.innerHTML="";
@@ -282,7 +335,7 @@ function renderAdmin(){
   // date overrides
   const teamOpts=tt.teams.map(t=>[t.id,t.name]);
   const keepTeam=$("ovTeam").value;$("ovTeam").replaceChildren(...sel("x",teamOpts,keepTeam,"","").children);
-  const keepShift=$("ovShift").value||"C2";$("ovShift").replaceChildren(...sel("x",[...Object.entries(tt.shifts).map(([k,v])=>[k,v.name]),["OFF","Nghỉ"]],keepShift,"","").children);
+  const keepShift=$("ovShift").value||"S2";$("ovShift").replaceChildren(...sel("x",[...Object.entries(tt.shifts).map(([k,v])=>[k,v.name]),["OFF","Nghỉ"]],keepShift,"","").children);
   const ol=$("ovAdminList");ol.innerHTML="";const cut=ymd(addDays(today0(),-14));
   tt.teams.forEach(t=>{t.overrides=t.overrides||{};Object.keys(t.overrides).sort().forEach(ds=>{
     if(ds<cut){delete t.overrides[ds];return}
@@ -351,13 +404,15 @@ $("btnChangeMe").onclick=()=>{S.me=null;save();renderEverything();$("pickPanel")
 $("btnArrive").onclick=()=>{
   const now=Date.now(),inst=primary(now);if(!inst)return;
   S.log[inst.date]={arr:now,who:S.me};if(!S.startedAt)S.startedAt=inst.date;save();
+  report(inst,late0(now,inst)>0?"muon":"co-mat",now);
   const late=Math.round((now-inst.pick.getTime())/MIN);
   if(late>0)alertUser("bad","Đã ghi: đến muộn "+late+" phút","Nếu xe đã đi, gọi tổ trưởng ngay và tự đến xưởng trước "+hm(inst.start)+".");
   renderAll();
 };
 $("btnSkip").onclick=()=>{
   const inst=primary(Date.now());if(!inst)return;
-  if((S.log[inst.date]||{}).skip)delete S.log[inst.date];else S.log[inst.date]={skip:true,who:S.me};
+  if((S.log[inst.date]||{}).skip){delete S.log[inst.date];report(inst,"huy-khong-di",null)}
+  else{S.log[inst.date]={skip:true,who:S.me};report(inst,"khong-di",null)}
   save();renderAll();
 };
 $("btnSound").onclick=()=>{soundOn=!soundOn;$("btnSound").textContent=soundOn?"Âm thanh: BẬT":"Bật âm thanh nhắc";if(soundOn)beep(1)};
@@ -403,10 +458,23 @@ $("fileRestore").onchange=e=>{
 document.querySelector('label[for="fileRestore"]').onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("fileRestore").click()}};
 $("btnEdit").onclick=()=>{if(!S.localTT)S.localTT=clone(T());editing=true;save();renderEverything()};
 $("addStop").onclick=()=>{T().stops.push({id:uid("d"),name:"Điểm đón mới",times:{}});afterEdit()};
-$("addTeam").onclick=()=>{T().teams.push({id:uid("t"),name:"Tổ mới",roster:["OFF","C1","C1","C1","C1","C1","C1"],overrides:{}});afterEdit()};
+$("addTeam").onclick=()=>{T().teams.push({id:uid("t"),name:"Tổ mới",roster:["OFF","S1","S1","S1","S1","S1","S1"],overrides:{}});afterEdit()};
 $("addWorker").onclick=()=>{const tt=T();let n=tt.workers.length+1,id;do{id="NV"+String(n++).padStart(3,"0")}while(tt.workers.some(w=>w.id===id));
   tt.workers.push({id,name:"Công nhân mới",team:(tt.teams[0]||{}).id||"",stop:(tt.stops[0]||{}).id||""});afterEdit();
   setTimeout(()=>{const el=$("w-name-"+(tt.workers.length-1));el&&el.focus()},50)};
+$("addShift").onclick=()=>{
+  const tt=T(),k=$("newShiftCode").value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{1,4}$/.test(k)){alertUser("warn","Mã ca không hợp lệ","Dùng 1–4 chữ hoặc số, ví dụ S8.");return}
+  if(tt.shifts[k]||k==="OFF"){alertUser("warn","Ca "+k+" đã có","Chọn mã khác.");return}
+  tt.shifts[k]={name:k,start:"08:00",end:"16:00"};$("newShiftCode").value="";afterEdit();
+};
+$("reportUrl").onchange=e=>{const v=e.target.value.trim();if(v&&!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(v)){alertUser("warn","Địa chỉ chưa đúng","Dán URL ứng dụng web của Apps Script, dạng https://script.google.com/macros/s/.../exec");return}T().reportUrl=v;afterEdit()};
+$("btnTestUrl").onclick=async()=>{
+  const url=T().reportUrl;if(!url){$("urlMsg").textContent="Chưa có địa chỉ.";return}
+  $("urlMsg").textContent="Đang kiểm tra…";
+  try{const j=await (await fetch(url+"?action=ping")).json();$("urlMsg").textContent=j.ok?"✓ Kết nối được máy chủ báo cáo.":"Máy chủ trả lỗi: "+j.error}
+  catch(e){$("urlMsg").textContent="Không kết nối được. Kiểm tra lại URL và quyền truy cập \"Bất kỳ ai\"."}
+};
 $("btnDropTT").onclick=()=>{S.localTT=null;editing=false;save();renderEverything()};
 $("btnExportTT").onclick=()=>{
   const d=clone(T()),now=new Date();
@@ -432,9 +500,9 @@ if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
   let reloaded=false;
   navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!reloaded){reloaded=true;location.reload()}});
 }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){renderAll();checkReminders();loadCompany()}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){renderAll();checkReminders();loadCompany().then(flushOutbox)}});
 
-renderSettings();renderEverything();loadCompany();
+renderSettings();renderEverything();loadCompany().then(flushOutbox);
 setInterval(()=>{renderStatus();checkReminders()},1000);
 setInterval(renderLog,60000);
 try{navigator.wakeLock&&navigator.wakeLock.request("screen").catch(()=>{})}catch(e){}
