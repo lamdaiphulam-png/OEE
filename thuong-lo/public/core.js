@@ -88,16 +88,17 @@ function resolveTravel(c) {
 
 function touch(user) {
   const c = user.char;
+  G.ensureGear(c);
   resolveTravel(c);
   G.regen(c);
   user.lastSeen = Date.now();
 }
 
 function shopView(c) {
-  const next = (list, cur) => list.map((it, i) => ({ ...it, i, owned: i === cur, canBuy: i > cur && c.level >= it.lv }))
-    .filter((it) => it.i >= cur && it.i <= cur + 3);
+  // Lò rèn bán đồ Thường quanh cấp của người chơi; đồ mua vào túi.
+  const near = (list) => list.map((it, i) => ({ ...it, i, canBuy: c.level >= it.lv })).slice(1).filter((it) => it.lv <= c.level + 8).slice(-4);
   return {
-    weapons: next(G.WEAPONS, c.weapon), armors: next(G.ARMORS, c.armor),
+    weapons: near(G.WEAPONS), armors: near(G.ARMORS),
     caravans: G.CARAVANS.map((it, i) => ({ ...it, i })).filter((it) => it.i >= c.caravan && it.i <= c.caravan + 2),
     potions: Object.entries(G.POTIONS).map(([id, p]) => ({ id, ...p })),
     innCost: c.level * 4,
@@ -119,7 +120,7 @@ function stateFor(user) {
     me: {
       username: user.username, role: user.role, ...c, hp: Math.floor(c.hp), stats: s,
       xpNext: G.xpToNext(c.level), cargoCount: G.cargoCount(c), className: G.CLASSES[c.cls]?.name,
-      weaponName: G.WEAPONS[c.weapon].name, armorName: G.ARMORS[c.armor].name, caravanName: G.CARAVANS[c.caravan].name,
+      weaponName: c.equip.weapon?.name || 'Tay không', armorName: c.equip.armor?.name || 'Áo vải', caravanName: G.CARAVANS[c.caravan].name,
       huntReadyIn: Math.max(0, c.lastHunt + G.HUNT_COOLDOWN_MS - Date.now()),
     },
     town: {
@@ -136,6 +137,70 @@ function stateFor(user) {
 
 // ---------- Lệnh của người chơi ----------
 const actions = {};
+
+// ----- Hành trang: mặc, tháo, bán, rương -----
+const findIn = (list, id) => { const i = list.findIndex((x) => x.id === id); if (i < 0) fail('Không tìm thấy món đồ'); return i; };
+actions.equip = (user, body) => {
+  const c = user.char; touch(user);
+  const i = findIn(c.bag, String(body.id));
+  const it = c.bag[i];
+  if (c.level < it.lv) fail(`Cần cấp ${it.lv} để dùng món này`);
+  const old = c.equip[it.slot];
+  c.bag.splice(i, 1);
+  if (old) c.bag.splice(i, 0, old);
+  c.equip[it.slot] = it;
+  c.hp = Math.min(c.hp, G.stats(c).maxHp);
+  save();
+  return { state: stateFor(user) };
+};
+actions.unequip = (user, body) => {
+  const c = user.char; touch(user);
+  const slot = String(body.slot);
+  if (!(slot in c.equip) || !c.equip[slot]) fail('Ô này đang trống');
+  if (c.bag.length >= G.BAG_SIZE) fail('Túi đồ đã đầy');
+  c.bag.push(c.equip[slot]); c.equip[slot] = null;
+  c.hp = Math.min(c.hp, G.stats(c).maxHp);
+  save();
+  return { state: stateFor(user) };
+};
+actions.sellitem = (user, body) => {
+  const c = user.char; touch(user);
+  let sold = [];
+  if (body.maxRarity !== undefined) {
+    const r = int(body.maxRarity, 0, 4);
+    sold = c.bag.filter((x) => x.rarity <= r && !x.locked);
+    c.bag = c.bag.filter((x) => !(x.rarity <= r && !x.locked));
+  } else {
+    const i = findIn(c.bag, String(body.id));
+    sold = c.bag.splice(i, 1);
+  }
+  if (!sold.length) fail('Không có món nào để bán');
+  const gold = sold.reduce((a, x) => a + x.price, 0);
+  c.gold += gold;
+  G.addLog(c, `💰 Bán ${sold.length} món đồ được ${gold} vàng.`, 'good');
+  save();
+  return { state: stateFor(user), gold, count: sold.length };
+};
+actions.lockitem = (user, body) => {
+  const c = user.char; touch(user);
+  const list = [...c.bag, ...c.chest, ...Object.values(c.equip).filter(Boolean)];
+  const it = list.find((x) => x.id === String(body.id)); if (!it) fail('Không tìm thấy món đồ');
+  it.locked = !it.locked;
+  save();
+  return { state: stateFor(user) };
+};
+actions.chest = (user, body) => {
+  const c = user.char; touch(user); notTraveling(c);
+  if (body.op === 'put') {
+    if (c.chest.length >= G.CHEST_SIZE) fail('Rương kho đã đầy');
+    const i = findIn(c.bag, String(body.id)); c.chest.push(c.bag.splice(i, 1)[0]);
+  } else if (body.op === 'take') {
+    if (c.bag.length >= G.BAG_SIZE) fail('Túi đồ đã đầy');
+    const i = findIn(c.chest, String(body.id)); c.bag.push(c.chest.splice(i, 1)[0]);
+  } else fail('Lệnh không hợp lệ');
+  save();
+  return { state: stateFor(user) };
+};
 
 actions.hunt = (user, body, key) => {
   const u = user, c = u.char;
@@ -164,6 +229,18 @@ actions.hunt = (user, body, key) => {
     out.xp = xp; out.gold = gold;
     if (Math.random() < 0.1 * db.settings.dropRate) { c.potions.nho++; out.drop = G.POTIONS.nho.name; }
     if (foe.boss && Math.random() < 0.25 * db.settings.dropRate) { c.potions.lon++; out.drop = G.POTIONS.lon.name; }
+    const item = G.rollDrop(foe, db.settings.dropRate);
+    if (item) {
+      const rn = G.RARITIES[item.rarity].name;
+      if (c.bag.length < G.BAG_SIZE) {
+        c.bag.push(item); out.item = item;
+        G.addLog(c, `🎁 Nhặt được [${rn}] ${item.name}.`, item.rarity >= 2 ? 'good' : 'info');
+        if (item.rarity >= 3) chatPost('Hệ thống', `✨ ${c.name} nhặt được [${rn}] ${item.name} từ ${foe.name}!`, 'system');
+      } else {
+        c.gold += item.price; out.item = { ...item, autoSold: true };
+        G.addLog(c, `🎒 Túi đầy: bán luôn [${rn}] ${item.name} được ${item.price} vàng.`, 'bad');
+      }
+    }
     const ups = G.gainXp(c, xp);
     out.levelUp = ups.length ? c.level : 0;
     if (foe.boss) { c.bossKills++; chatPost('Hệ thống', `🐉 ${c.name} đã hạ gục ${foe.name}!`, 'system'); }
@@ -216,19 +293,27 @@ actions.shop = (user, body, key) => {
     if (c.gold < p.price * qty) fail('Không đủ vàng');
     c.gold -= p.price * qty; c.potions[body.id] = (c.potions[body.id] || 0) + qty;
     G.addLog(c, `Mua ${qty} ${p.name}.`);
-  } else {
-    const map = { weapon: [G.WEAPONS, 'weapon'], armor: [G.ARMORS, 'armor'], caravan: [G.CARAVANS, 'caravan'] }[kind];
-    if (!map) fail('Không có hàng này');
-    const [list, field] = map;
-    const i = int(body.i, 0, list.length - 1);
+  } else if (kind === 'weapon' || kind === 'armor') {
+    const list = kind === 'weapon' ? G.WEAPONS : G.ARMORS;
+    const i = int(body.i, 1, list.length - 1);
     const it = list[i];
-    if (i <= c[field]) fail('Bạn đã có món tốt hơn hoặc bằng');
-    if (it.lv && c.level < it.lv) fail(`Cần cấp ${it.lv}`);
-    const refund = Math.floor(list[c[field]].price * 0.3);
+    if (c.level < it.lv) fail(`Cần cấp ${it.lv}`);
+    if (c.gold < it.price) fail('Không đủ vàng');
+    if (c.bag.length >= G.BAG_SIZE) fail('Túi đồ đã đầy');
+    c.gold -= it.price;
+    const item = G.makeItem(kind, it.lv + 2, 0, kind === 'weapon' ? { name: it.name, atk: it.atk } : { name: it.name, def: it.def, hp: it.hp });
+    c.bag.push(item);
+    G.addLog(c, `🛒 Mua ${it.name} (${it.price} vàng), đã cho vào túi. Mở Hành trang để mặc.`, 'good');
+  } else {
+    if (kind !== 'caravan') fail('Không có hàng này');
+    const i = int(body.i, 0, G.CARAVANS.length - 1);
+    const it = G.CARAVANS[i];
+    if (i <= c.caravan) fail('Bạn đã có phương tiện tốt hơn hoặc bằng');
+    const refund = Math.floor(G.CARAVANS[c.caravan].price * 0.3);
     const cost = it.price - refund;
     if (c.gold < cost) fail('Không đủ vàng');
-    c.gold -= cost; c[field] = i;
-    G.addLog(c, `🛒 Mua ${it.name} (${cost} vàng, đã trừ ${refund} vàng bán lại đồ cũ).`, 'good');
+    c.gold -= cost; c.caravan = i;
+    G.addLog(c, `🛒 Mua ${it.name} (${cost} vàng, đã trừ ${refund} vàng bán lại cái cũ).`, 'good');
   }
   save();
   return { state: stateFor(user) };

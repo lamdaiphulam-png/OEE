@@ -186,6 +186,7 @@ function render() {
 
   renderTravelBanner();
   renderHunt(); renderMarket(); renderTravel(); renderShop(); renderChar(); renderLog();
+  if (!$('#invModal').hidden) renderInv();
   window.World3D?.update(S);
 }
 
@@ -249,15 +250,17 @@ async function hunt(monId = selMonster) {
   b.replaceChildren(
     h('h3', {}, x.win ? `Hạ gục ${x.foe}!` : `Thua ${x.foe}…`),
     x.win ? h('div', { class: 'reward num' }, h('span', { class: 'x' }, `+${fmt(x.xp)} KN`), h('span', { class: 'g' }, `+${fmt(x.gold)} vàng`),
-      x.drop ? h('span', {}, `🎁 ${x.drop}`) : null, x.levelUp ? h('span', {}, `🎉 Lên cấp ${x.levelUp}!`) : null)
+      x.drop ? h('span', {}, `🎁 ${x.drop}`) : null, x.item ? itemTag(x.item) : null, x.levelUp ? h('span', {}, `🎉 Lên cấp ${x.levelUp}!`) : null)
       : h('p', {}, 'Bạn được đưa về quán trọ. Hãy nâng trang bị hoặc chọn quái dễ hơn.'),
     h('ul', {}, x.lines.map((l) => h('li', {}, l))));
   if (x.levelUp) toast(`🎉 Chúc mừng! Bạn đã lên cấp ${x.levelUp}`);
+  else if (x.item && x.item.rarity >= 2) toast(`✨ Nhặt được [${RAR[x.item.rarity].name}] ${x.item.name}`);
   if (!x.win) $('#autoHunt').checked = false;
   return x;
 }
 window.tlHunt = hunt;
 window.tlApi = api;
+window.tlPotion = (type) => act('/api/potion', { type });
 window.tlState = () => S;
 window.tlSelected = () => selMonster;
 window.tlSelect = (id) => { selMonster = id; if (S) renderHunt(); };
@@ -352,8 +355,8 @@ function renderShop() {
     it.owned ? h('span', { class: 'small muted' }, 'Đang dùng')
       : h('button', { class: 'btn sm' + (it.canBuy !== false ? ' primary' : ''), disabled: it.canBuy === false || !!me.travel,
         onclick: () => act('/api/shop', { kind, i: it.i }, `Đã mua ${it.name}`) }, it.canBuy === false ? `Cấp ${it.lv}` : `${fmt(it.price)} vàng`));
-  $('#shopWeapons').replaceChildren(...sh.weapons.map((w) => item(w, 'weapon', `+${w.atk} tấn công · cần cấp ${w.lv}`)));
-  $('#shopArmors').replaceChildren(...sh.armors.map((a) => item(a, 'armor', `+${a.def} phòng thủ, +${a.hp} máu · cần cấp ${a.lv}`)));
+  $('#shopWeapons').replaceChildren(...sh.weapons.map((w) => item(w, 'weapon', `+${w.atk} tấn công · cần cấp ${w.lv} · vào túi đồ`)));
+  $('#shopArmors').replaceChildren(...sh.armors.map((a) => item(a, 'armor', `+${a.def} phòng thủ, +${a.hp} máu · cần cấp ${a.lv} · vào túi đồ`)));
   $('#shopCaravans').replaceChildren(...sh.caravans.map((c) => item({ ...c, owned: c.i === me.caravan }, 'caravan', `Chở ${c.cap} kiện (+1 kiện mỗi cấp)`)));
   $('#shopPotions').replaceChildren(...sh.potions.map((p) => h('div', { class: 'item' },
     h('div', {}, h('b', {}, p.name), h('small', {}, `Hồi ${Math.round(p.heal * 100)}% máu · đang có ${me.potions[p.id] || 0}`)),
@@ -367,7 +370,7 @@ function renderChar() {
   $('#cName').textContent = `${CLASS_ICON[me.cls]} ${me.name} — ${me.className}`;
   const rows = [
     ['Cấp', me.level], ['Máu tối đa', fmt(st.maxHp)], ['Tấn công', fmt(st.atk)], ['Phòng thủ', fmt(st.def)],
-    ['Chí mạng', Math.round(st.crit * 100) + '%'], ['Hút máu', Math.round(st.steal * 100) + '%'],
+    ['Chí mạng', (st.crit * 100).toFixed(1) + '%'], ['Hút máu', Math.round(st.steal * 100) + '%'],
     ['Vũ khí', me.weaponName], ['Giáp', me.armorName], ['Phương tiện', `${me.caravanName} (${st.capacity} kiện)`],
     ['Quái đã hạ', fmt(me.kills)], ['Boss đã hạ', fmt(me.bossKills)], ['Số lần ngã', fmt(me.deaths)], ['Tổng lãi buôn', fmt(me.tradeProfit) + ' vàng'],
   ];
@@ -400,10 +403,116 @@ $$('[data-rank]').forEach((b) => b.addEventListener('click', () => {
   rankTab = b.dataset.rank; $$('[data-rank]').forEach((x) => x.classList.toggle('on', x === b)); loadRank();
 }));
 
+// ---------- Hành trang: trang bị, túi đồ, rương kho ----------
+const RAR = window.TLGame.RARITIES, SLOTS = window.TLGame.SLOTS;
+let bagView = 'bag', selItem = null;
+const statLine = (it) => [it.atk && `+${it.atk} tấn công`, it.def && `+${it.def} phòng thủ`, it.hp && `+${it.hp} máu`, it.crit && `+${(it.crit * 100).toFixed(1)}% chí mạng`].filter(Boolean);
+function itemTag(it) {
+  return h('span', { class: 'itag', style: `--rc:${RAR[it.rarity].color};--rt:${RAR[it.rarity].text}` }, `${SLOTS[it.slot].icon} ${it.name}${it.autoSold ? ' (đã bán vì túi đầy)' : ''}`);
+}
+function cell(it, onclick, extra = '') {
+  if (!it) return h('button', { class: 'cell empty ' + extra, onclick, 'aria-label': 'Ô trống' });
+  const sel = selItem && selItem.id === it.id;
+  return h('button', { class: 'cell ' + extra + (sel ? ' sel' : ''), style: `--rc:${RAR[it.rarity].color};--rt:${RAR[it.rarity].text}`, onclick, title: `[${RAR[it.rarity].name}] ${it.name}` },
+    h('span', { class: 'ci' }, SLOTS[it.slot].icon), h('span', { class: 'cl num' }, it.lv), it.locked ? h('span', { class: 'lk' }, '🔒') : null);
+}
+function openInv() {
+  if (!S) return;
+  $('#invModal').hidden = false;
+  renderInv();
+  setTimeout(() => $('#invClose').focus(), 0);
+}
+function closeInv() { $('#invModal').hidden = true; selItem = null; }
+window.tlOpenInv = openInv;
+$$('[data-open-inv]').forEach((b) => b.addEventListener('click', openInv));
+$('#invClose').addEventListener('click', closeInv);
+$('#invModal').addEventListener('click', (e) => { if (e.target.id === 'invModal') closeInv(); });
+addEventListener('keydown', (e) => {
+  if (e.target.closest?.('input,textarea,select')) return;
+  if (e.key === 'Escape' && !$('#invModal').hidden) { closeInv(); e.stopPropagation(); }
+  else if ((e.key === 'i' || e.key === 'I' || e.key === 'b' || e.key === 'B') && S && !$('#game').hidden) { $('#invModal').hidden ? openInv() : closeInv(); }
+}, true);
+$$('[data-bag]').forEach((b) => b.addEventListener('click', () => { bagView = b.dataset.bag; selItem = null; renderInv(); }));
+$$('[data-sellmax]').forEach((b) => b.addEventListener('click', async () => {
+  const r = +b.dataset.sellmax;
+  const n = S.me.bag.filter((x) => x.rarity <= r && !x.locked).length;
+  if (!n) return toast('Không có món nào để bán', true);
+  if (!confirm(`Bán ${n} món đồ ${r ? 'trắng và xanh lá' : 'trắng'} (trừ đồ đã khóa)?`)) return;
+  const res = await act('/api/sellitem', { maxRarity: r });
+  if (res) toast(`Đã bán ${res.count} món, được ${fmt(res.gold)} vàng`);
+}));
+
+function renderInv() {
+  const me = S.me, st = me.stats;
+  $('#invGold').textContent = fmt(me.gold);
+  // Ô trang bị quanh nhân vật.
+  const slotBtn = (k) => {
+    const it = me.equip[k];
+    const b = it ? cell(it, () => { selItem = { where: 'equip', id: it.id, slot: k }; renderInv(); }, 'slot')
+      : h('button', { class: 'cell empty slot', disabled: true }, h('span', { class: 'ci' }, SLOTS[k].icon));
+    return h('div', { class: 'slotwrap' }, b, h('span', { class: 'sn' }, SLOTS[k].name));
+  };
+  $('#dollGrid').replaceChildren(
+    h('div', { class: 'dcol' }, slotBtn('helm'), slotBtn('armor'), slotBtn('boots')),
+    h('div', { class: 'dfig' }, h('div', { class: 'dava' }, ({ kiem: '🗡️', cung: '🏹', dao: '☯️' })[me.cls]), h('b', {}, me.name), h('span', { class: 'muted small' }, `${me.className} · Cấp ${me.level}`)),
+    h('div', { class: 'dcol' }, slotBtn('weapon'), slotBtn('ring'), slotBtn('amulet')));
+  const rows = [['Máu', fmt(st.maxHp)], ['Tấn công', fmt(st.atk)], ['Phòng thủ', fmt(st.def)], ['Chí mạng', (st.crit * 100).toFixed(1) + '%']];
+  $('#dollStats').replaceChildren(...rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', { class: 'num' }, v)]));
+  // Túi đồ hoặc rương kho.
+  const list = bagView === 'bag' ? me.bag : me.chest, size = bagView === 'bag' ? window.TLGame.BAG_SIZE : window.TLGame.CHEST_SIZE;
+  $$('[data-bag]').forEach((b) => b.classList.toggle('on', b.dataset.bag === bagView));
+  $('#bagCount').textContent = `${me.bag.length}/${window.TLGame.BAG_SIZE}`;
+  $('#chestCount').textContent = `${me.chest.length}/${window.TLGame.CHEST_SIZE}`;
+  const cells = [];
+  for (let i = 0; i < size; i++) { const it = list[i]; cells.push(cell(it, it ? () => { selItem = { where: bagView, id: it.id }; renderInv(); } : null)); }
+  $('#bagGrid').replaceChildren(...cells);
+  $('#bagActions').hidden = bagView !== 'bag';
+  $('#chestNote').hidden = bagView !== 'chest';
+  renderDetail();
+}
+
+function renderDetail() {
+  const box = $('#invDetail'), me = S.me;
+  let it = null;
+  if (selItem) {
+    const src = selItem.where === 'equip' ? Object.values(me.equip) : selItem.where === 'bag' ? me.bag : me.chest;
+    it = src.find((x) => x && x.id === selItem.id) || null;
+  }
+  if (!it) { selItem = null; box.replaceChildren(h('p', { class: 'muted' }, 'Chọn một món đồ để xem chi tiết. Đồ hiếm có màu: trắng, xanh lá, xanh dương, tím, cam.')); return; }
+  const R = RAR[it.rarity];
+  const cur = selItem.where !== 'equip' ? me.equip[it.slot] : null;
+  const cmp = (k, label, pct) => {
+    const a = it[k] || 0, b = cur ? cur[k] || 0 : 0;
+    if (!a && !b) return null;
+    const d = a - b, f = (v) => (pct ? (v * 100).toFixed(1) + '%' : v);
+    return h('li', {}, `${label}: ${pct ? '+' + f(a) : '+' + a}`, cur && d ? h('span', { class: d > 0 ? 'up' : 'down' }, ` (${d > 0 ? '▲' : '▼'} ${f(Math.abs(d))})`) : null);
+  };
+  const busy2 = !!me.travel;
+  const tooHigh = me.level < it.lv;
+  const btns = [];
+  if (selItem.where === 'bag') {
+    btns.push(h('button', { class: 'btn primary sm', disabled: tooHigh, onclick: () => act('/api/equip', { id: it.id }, `Đã mặc ${it.name}`).then(() => { selItem = null; }) }, tooHigh ? `Cần cấp ${it.lv}` : 'Mặc vào'));
+    btns.push(h('button', { class: 'btn gold sm', disabled: !!it.locked, onclick: () => act('/api/sellitem', { id: it.id }, `Đã bán ${it.name} được ${fmt(it.price)} vàng`) }, `Bán ${fmt(it.price)} vàng`));
+    btns.push(h('button', { class: 'btn sm', disabled: busy2, onclick: () => act('/api/chest', { op: 'put', id: it.id }, 'Đã cất vào rương') }, 'Cất vào rương'));
+  } else if (selItem.where === 'chest') {
+    btns.push(h('button', { class: 'btn primary sm', disabled: busy2, onclick: () => act('/api/chest', { op: 'take', id: it.id }, 'Đã lấy ra túi') }, 'Lấy ra túi'));
+  } else {
+    btns.push(h('button', { class: 'btn sm', onclick: () => act('/api/unequip', { slot: it.slot }, `Đã tháo ${it.name}`) }, 'Tháo ra'));
+  }
+  btns.push(h('button', { class: 'btn sm', onclick: () => act('/api/lockitem', { id: it.id }) }, it.locked ? '🔓 Mở khóa' : '🔒 Khóa (không bán nhầm)'));
+  box.replaceChildren(...[
+    h('div', { class: 'd-head', style: `--rc:${R.color};--rt:${R.text}` }, h('span', { class: 'd-ic' }, SLOTS[it.slot].icon),
+      h('div', {}, h('b', { class: 'd-name' }, it.name), h('div', { class: 'small' }, h('span', { class: 'rtag' }, R.name), ` · ${SLOTS[it.slot].name} · cần cấp ${it.lv}`))),
+    h('ul', { class: 'd-stats' }, cmp('atk', 'Tấn công'), cmp('def', 'Phòng thủ'), cmp('hp', 'Máu'), cmp('crit', 'Chí mạng', true)),
+    cur ? h('p', { class: 'small muted' }, `So với đang mặc: ${cur.name}`) : selItem.where !== 'equip' ? h('p', { class: 'small muted' }, `Ô ${SLOTS[it.slot].name.toLowerCase()} đang trống.`) : null,
+    busy2 && selItem.where !== 'equip' ? h('p', { class: 'small muted' }, 'Đang đi đường: chưa mở được rương kho.') : null,
+    h('div', { class: 'd-btns' }, btns)].filter(Boolean));
+}
+
 // ---------- Tabs ----------
-$$('#tabs button').forEach((b) => b.addEventListener('click', () => {
+$$('#tabs button[data-tab]').forEach((b) => b.addEventListener('click', () => {
   const tab = b.dataset.tab;
-  $$('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
+  $$('#tabs button[data-tab]').forEach((x) => x.classList.toggle('on', x === b));
   $$('.main-col > .panel').forEach((p) => { p.hidden = p.dataset.panel !== tab; });
   $('.side').classList.toggle('show', tab === 'chat');
   $('.log-card').hidden = tab === 'chat';
@@ -439,7 +548,7 @@ $('#chatForm').addEventListener('submit', async (e) => {
 // Cập nhật máu hồi dần mỗi 5 giây khi đang mở trang.
 setInterval(() => {
   const typing = document.activeElement?.closest?.('#marketBody');
-  if (S && !busy && !typing && !$('#autoHunt').checked && document.visibilityState === 'visible') refresh();
+  if (S && !busy && !typing && $('#invModal').hidden && !$('#autoHunt').checked && document.visibilityState === 'visible') refresh();
 }, 5000);
 
 renderClassPick();

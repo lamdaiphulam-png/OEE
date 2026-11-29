@@ -38,6 +38,26 @@ try {
   if (have) s = (await api('/api/market', { side: 'sell', good: 'lua', qty: have }, token)).state;
   check(!s.me.cargo.lua, 'bán hàng');
   check((await api('/api/move', { x: 1, z: 2 }, token)).ok, 'cập nhật vị trí 3D');
+  // Trang bị: chắc chắn rơi đồ, mặc, tháo, cất rương, lấy ra, bán.
+  await api('/api/admin/player', { username: 'ci_test', action: 'level', value: 30 }, adm);
+  await api('/api/admin/settings', { dropRate: 20 }, adm);
+  await sleep(1200);
+  const bag0 = (await api('/api/state', null, token)).me.bag.length;
+  const hr = await api('/api/hunt', { monster: '1-0', autoPotion: true }, token);
+  check(hr.result.win && hr.result.item && hr.state.me.bag.length === bag0 + 1, 'đánh quái rơi đồ có độ hiếm');
+  const it = hr.result.item;
+  s = (await api('/api/equip', { id: it.id }, token)).state;
+  check(s.me.equip[it.slot]?.id === it.id && s.me.bag.length === bag0, 'mặc trang bị');
+  s = (await api('/api/unequip', { slot: it.slot }, token)).state;
+  check(!s.me.equip[it.slot] && s.me.bag.length === bag0 + 1, 'tháo trang bị');
+  s = (await api('/api/chest', { op: 'put', id: it.id }, token)).state;
+  check(s.me.chest.length === 1 && s.me.bag.length === bag0, 'cất vào rương kho');
+  s = (await api('/api/chest', { op: 'take', id: it.id }, token)).state;
+  check(s.me.bag.length === bag0 + 1, 'lấy ra từ rương');
+  const g0 = s.me.gold;
+  s = (await api('/api/sellitem', { id: it.id }, token)).state;
+  check(s.me.bag.length === bag0 && s.me.gold === g0 + it.price, 'bán đồ');
+  await api('/api/admin/settings', { dropRate: 1 }, adm);
   await api('/api/delete-account', { password: 'secret1' }, token);
   check((await api('/api/admin/overview', null, adm)).players === 1, 'xóa tài khoản');
   for (const p of ['/', '/admin', '/privacy', '/world3d.js', '/vendor/three.module.min.js', '/manifest.webmanifest']) {
