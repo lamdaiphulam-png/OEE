@@ -12,21 +12,39 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
 <link rel="stylesheet" href="style.css">
 <style>
-.ql-band{padding-bottom:18px}
+.ql-band{padding-bottom:0}
 .login{max-width:420px;margin:32px auto;display:grid;gap:14px}
 .login input{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:10px 12px;font-size:1rem}
+.tabs{display:flex;gap:4px;margin-top:14px;overflow-x:auto}
+.tabs button{background:transparent;border:0;color:var(--band-muted);padding:10px 14px;font-weight:700;border-bottom:3px solid transparent;white-space:nowrap}
+.tabs button[aria-selected="true"]{color:var(--band-fg);border-bottom-color:var(--accent)}
+.role{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:.75rem;font-weight:700;margin-left:6px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px}
 .tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;text-align:left;cursor:pointer}
 .tile[aria-pressed="true"]{outline:3px solid var(--accent);outline-offset:-3px}
 .tile .v{font-family:var(--f-display);font-size:2rem;font-weight:700;line-height:1}
 .tile.bad .v{color:var(--bad)} .tile.warn .v{color:var(--warn)} .tile.ok .v{color:var(--ok)}
 .filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
-.filters select,.filters input{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:7px 9px}
+.filters select,.filters input{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:7px 9px;min-width:0}
 .grp td{background:var(--sunk);font-weight:700;font-size:.82rem}
 .flag{color:var(--bad);font-weight:600;font-size:.75rem}
 .muted{color:var(--muted)}
 #rows td{white-space:nowrap}
-.panel table{min-width:620px}
+.rep table{min-width:620px}
+.savebar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;box-shadow:0 4px 14px #0001}
+.savebar.dirty{border-color:var(--warn);background:var(--warn-bg)}
+.savebar .grow{flex:1 1 200px;font-size:.9rem}
+.plan h3{font-size:1.25rem;margin:0 0 8px}
+.plan .panel{display:grid;gap:10px}
+.wt{min-width:900px}
+.wt td{padding:4px 4px}
+.wt input,.wt select,.st input,.sh input,.acc input,.acc select{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:5px 6px;min-width:0;width:100%}
+.wt select.day{width:64px;font-family:var(--f-mono);font-size:.8rem;padding:4px 2px}
+.wt td.c-id input{min-width:84px}.wt td.c-name input{min-width:170px}.wt td.c-team input{min-width:110px}.wt td.c-stop select{min-width:220px}
+.st td.c-sname input{min-width:280px}.sh td.c-shname input{min-width:140px}
+.st input[type=time],.sh input[type=time]{min-width:110px}
+.st{min-width:560px}.sh{min-width:480px}.acc{min-width:760px}
+.del{border:0;background:none;color:var(--bad);font-weight:600;cursor:pointer}
 </style>
 </head>
 <body>
@@ -34,8 +52,13 @@
   <div class="wrap">
     <div class="topline">
       <div class="brand"><div class="punch-icon" aria-hidden="true">QL</div><h1>Quản lý xe đón</h1></div>
-      <div class="who"><span class="me" id="mgrName"></span><button class="btn-link" id="btnLogout" hidden>Đăng xuất</button><a class="btn-link" href="./" style="text-decoration:none">Về trang công nhân</a></div>
+      <div class="who"><span class="me" id="mgrName"></span><button class="btn-link" id="btnLogout" hidden>Đăng xuất</button><a class="btn-link" href="./" style="text-decoration:none">Trang công nhân</a></div>
     </div>
+    <nav class="tabs" id="tabs" hidden role="tablist">
+      <button role="tab" id="tab-report" aria-selected="true" data-tab="report">Điểm danh</button>
+      <button role="tab" id="tab-plan" aria-selected="false" data-tab="plan" hidden>Phân ca và điểm đón</button>
+      <button role="tab" id="tab-acc" aria-selected="false" data-tab="acc" hidden>Tài khoản</button>
+    </nav>
   </div>
 </header>
 
@@ -43,17 +66,18 @@
   <div class="banner" id="msg" hidden><span id="msgText"></span></div>
 
   <section class="panel login" id="loginBox" aria-labelledby="h-login" hidden>
-    <h2 id="h-login">Đăng nhập quản lý</h2>
+    <h2 id="h-login">Đăng nhập</h2>
     <form id="loginForm" class="login" style="margin:0">
       <div class="field"><label class="label" for="user">Tài khoản</label><input id="user" autocomplete="username" required></div>
       <div class="field"><label class="label" for="pass">Mật khẩu</label><input id="pass" type="password" autocomplete="current-password" required></div>
       <label style="display:flex;gap:8px;align-items:center;font-size:.9rem"><input type="checkbox" id="remember" style="width:auto"> Ghi nhớ trên máy này</label>
       <button class="btn btn-in" type="submit" id="btnLogin">Đăng nhập</button>
-      <p class="note" style="margin:0">Tài khoản quản lý được tạo trong trang tính <b>QuanLy</b> của Google Sheet điểm danh.</p>
+      <p class="note" style="margin:0"><b>Admin</b>: toàn quyền, quản lý tài khoản. <b>Quản lý</b>: sửa phân ca, điểm đón, xem điểm danh tất cả. <b>Tổ trưởng</b>: chỉ xem điểm danh của tổ mình. Công nhân không cần đăng nhập.</p>
     </form>
   </section>
 
-  <section id="dash" hidden aria-labelledby="h-dash">
+  <!-- Điểm danh -->
+  <section id="pane-report" class="rep" hidden aria-labelledby="h-dash">
     <div class="panel-head"><h2 id="h-dash">Báo cáo điểm danh</h2><span class="label" id="updated"></span></div>
     <div class="filters">
       <div class="field"><label class="label" for="fDate">Ngày ca</label><input type="date" id="fDate"></div>
@@ -70,9 +94,86 @@
         <tbody id="rows"></tbody>
       </table></div>
     </div>
-    <p class="note">"Chung máy" nghĩa là cùng một điện thoại đã điểm danh cho nhiều người trong ngày, có thể là điểm danh hộ. "Gửi trễ" nghĩa là điểm danh lúc mất mạng, gửi sau.</p>
+    <p class="note">"Chung máy": cùng một điện thoại điểm danh cho nhiều người trong ngày, có thể là điểm danh hộ. "Gửi trễ": điểm danh lúc mất mạng, gửi sau.</p>
+  </section>
+
+  <!-- Phân ca (admin, quản lý) -->
+  <section id="pane-plan" class="plan" hidden aria-label="Phân ca và điểm đón">
+    <div class="savebar" id="saveBar">
+      <span class="grow" id="saveState">Đang tải lịch…</span>
+      <button class="sbtn primary" id="btnSave" disabled>Lưu cho mọi người</button>
+      <button class="sbtn" id="btnDiscard" disabled>Bỏ thay đổi</button>
+    </div>
+
+    <div class="panel">
+      <h3>Nhập / xuất Excel</h3>
+      <p class="note" style="margin:0">File gồm các trang: Ca, DiemDon (tên điểm đón chi tiết và giờ xe theo ca), PhanCa (mỗi công nhân một dòng, ca từ T2 đến CN), DoiCa. Sửa trong Excel hoặc Google Sheets rồi nhập lại. Ứng dụng kiểm tra lỗi và cho xem trước thay đổi.</p>
+      <div class="inline">
+        <button class="sbtn" id="btnXlsxOut">Xuất Excel</button>
+        <label class="sbtn primary" for="fileXlsx" tabindex="0">Nhập từ Excel</label>
+        <input type="file" id="fileXlsx" class="filein" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv">
+      </div>
+      <p class="note" id="xlsxMsg" aria-live="polite"></p>
+      <div class="ximport" id="xImport" hidden>
+        <h4 id="xTitle"></h4><ul id="xList"></ul>
+        <div class="inline"><button class="sbtn primary" id="xApply">Áp dụng vào bản đang sửa</button><button class="sbtn" id="xCancel">Huỷ</button></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head" style="margin:0"><h3>Công nhân và phân ca</h3><span class="label" id="wCount"></span></div>
+      <div class="filters">
+        <div class="field"><label class="label" for="wSearch">Tìm</label><input id="wSearch" type="search" placeholder="Mã NV hoặc tên"></div>
+        <div class="field"><label class="label" for="wTeam">Tổ</label><select id="wTeam"></select></div>
+        <button class="sbtn" id="addWorker">Thêm công nhân</button>
+      </div>
+      <div class="tablebox"><table class="wt"><thead id="wHead"></thead><tbody id="wBody"></tbody></table></div>
+      <datalist id="teamList"></datalist>
+      <div class="filters" style="border-top:1px solid var(--line);padding-top:10px">
+        <span class="label" style="align-self:center">Xếp nhanh</span>
+        <div class="field"><label class="label" for="bTeam">Cho tổ</label><select id="bTeam"></select></div>
+        <div class="field"><label class="label" for="bDay">Thứ</label><select id="bDay"><option value="all">Cả tuần (T2–T7)</option><option value="1">T2</option><option value="2">T3</option><option value="3">T4</option><option value="4">T5</option><option value="5">T6</option><option value="6">T7</option><option value="0">CN</option></select></div>
+        <div class="field"><label class="label" for="bShift">Ca</label><select id="bShift"></select></div>
+        <button class="sbtn" id="bApply">Áp dụng</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>Đổi ca theo ngày</h3>
+      <div class="filters">
+        <div class="field"><label class="label" for="ovWho">Công nhân hoặc tổ</label><select id="ovWho"></select></div>
+        <div class="field"><label class="label" for="ovDate">Ngày</label><input type="date" id="ovDate"></div>
+        <div class="field"><label class="label" for="ovShift">Sang ca</label><select id="ovShift"></select></div>
+        <button class="sbtn primary" id="ovAdd">Thêm đổi ca</button>
+      </div>
+      <ul class="overrides" id="ovList"></ul>
+    </div>
+
+    <div class="panel">
+      <h3>Điểm đón và giờ xe</h3>
+      <div class="tablebox"><table class="st"><thead id="stHead"></thead><tbody id="stBody"></tbody></table></div>
+      <div class="inline"><button class="sbtn" id="addStop">Thêm điểm đón</button></div>
+    </div>
+
+    <div class="panel">
+      <h3>Ca làm việc</h3>
+      <div class="tablebox"><table class="sh"><thead><tr><th>Mã</th><th>Tên ca</th><th>Bắt đầu</th><th>Kết thúc</th><th></th></tr></thead><tbody id="shBody"></tbody></table></div>
+      <div class="filters"><div class="field"><label class="label" for="newShift">Mã ca mới</label><input id="newShift" maxlength="4" placeholder="S8" style="width:90px"></div><button class="sbtn" id="addShift">Thêm ca</button></div>
+    </div>
+  </section>
+
+  <!-- Tài khoản (admin) -->
+  <section id="pane-acc" hidden aria-labelledby="h-acc">
+    <div class="panel-head"><h2 id="h-acc">Tài khoản</h2><span class="label">Chỉ admin thấy mục này</span></div>
+    <div class="panel" style="display:grid;gap:10px">
+      <div class="tablebox"><table class="acc"><thead><tr><th>Tài khoản</th><th>Họ tên</th><th>Vai trò</th><th>Tổ phụ trách</th><th>Mật khẩu mới</th><th></th></tr></thead><tbody id="accBody"></tbody></table></div>
+      <div class="inline"><button class="sbtn" id="addAcc">Thêm tài khoản</button><button class="sbtn primary" id="saveAcc">Lưu tài khoản</button></div>
+      <p class="note" id="accMsg" aria-live="polite">Tổ trưởng: ghi tên tổ đúng như cột Tổ của công nhân, nhiều tổ cách nhau dấu phẩy. Mật khẩu ít nhất 6 ký tự; để trống là giữ mật khẩu cũ.</p>
+    </div>
   </section>
 </main>
+<script src="common.js"></script>
+<script src="excel.js"></script>
 <script src="quanly.js"></script>
 </body>
 </html>

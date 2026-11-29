@@ -19,16 +19,25 @@ Không cần App Store hay CH Play, không cần tài khoản, chạy được k
 - **Xuất file sao lưu** / **Nhập file sao lưu** để chuyển sang máy mới hoặc khôi phục.
 - Lịch sử 14 ngày có thể **Sao chép CSV** để gửi tổ trưởng qua Zalo hoặc Excel.
 
-## Cập nhật lịch xe cho mọi người (tổ trưởng)
+## Phân quyền
 
-Giờ ca và giờ xe của từng điểm đón nằm trong một file chung: `data/lich-xe.json`.
+| Vai trò | Đăng nhập | Được làm gì |
+|---|---|---|
+| **Admin** | `quanly.html` | Toàn quyền: phân ca, điểm đón, ca làm việc, nhập/xuất Excel, xem điểm danh tất cả, **quản lý tài khoản** |
+| **Quản lý** | `quanly.html` | Phân ca, điểm đón, ca làm việc, nhập/xuất Excel, xem điểm danh tất cả |
+| **Tổ trưởng** | `quanly.html` | Chỉ xem điểm danh của tổ mình. Không sửa được phân ca |
+| **Công nhân** | Không cần, chọn tên trong danh sách | Xem ca, giờ xe, điểm đón của mình; điểm danh; chỉnh nhắc nhở, kiểu chuông, âm lượng, rung |
 
-1. Trong ứng dụng, mở **Dành cho tổ trưởng: sửa lịch xe**, bấm **Sửa lịch trên máy này** và sửa giờ, thêm hoặc xoá điểm đón.
-2. Bấm **Xuất file lịch xe**. Bạn sẽ nhận được file `lich-xe.json`.
-3. Trên GitHub, vào thư mục `nhac-cham-cong/data/` → *Add file* → *Upload files*, chọn file vừa xuất (thay file cũ), rồi bấm *Commit* vào nhánh `main`.
-4. Khoảng 1–2 phút sau, mọi điện thoại sẽ nhận lịch mới ở lần mở ứng dụng tiếp theo.
+Quyền được kiểm tra trên máy chủ (Google Apps Script), không chỉ trên giao diện.
+Tài khoản nằm trong trang tính **QuanLy** của Google Sheet; admin thêm/sửa/xoá tài khoản ngay trong tab **Tài khoản**.
 
-Cũng có thể sửa trực tiếp file `lich-xe.json` trên GitHub. Mỗi lần sửa thì đổi `version`.
+## Phân ca và điểm đón (admin, quản lý)
+
+- Phân ca **theo từng công nhân**: mỗi người có ca riêng từ T2 đến CN và đổi ca theo ngày riêng. Tổ chỉ để nhóm người và giới hạn quyền xem của tổ trưởng.
+- **Xếp nhanh**: chọn tổ, thứ, ca để xếp cho cả tổ một lần. **Đổi ca theo ngày** áp dụng cho một người hoặc cả tổ.
+- Điểm đón ghi **tên chi tiết**, không dùng mã.
+- Bấm **Lưu cho mọi người**: lịch được lưu lên máy chủ và điện thoại công nhân nhận ở lần mở ứng dụng tiếp theo. Không cần tải file lên GitHub.
+- File `data/lich-xe.json` chỉ dùng làm bản mẫu ban đầu và chứa địa chỉ máy chủ (`reportUrl`).
 
 ## Đăng ứng dụng (làm một lần)
 
@@ -40,21 +49,20 @@ Cũng có thể sửa trực tiếp file `lich-xe.json` trên GitHub. Mỗi lầ
 
 Khi sửa `index.html`, `app.js` hoặc `style.css`, hãy tăng `VERSION` trong `sw.js`. Ứng dụng trên điện thoại sẽ hiện "Có phiên bản ứng dụng mới".
 
-## Nhập / xuất Excel (tổ trưởng)
+## Nhập / xuất Excel (admin, quản lý)
 
-Trong mục **Dành cho tổ trưởng**:
+Trong `quanly.html`, tab **Phân ca và điểm đón**:
 
 1. Bấm **Xuất Excel**. File `phan-ca-diem-don-<ngày>.xlsx` gồm các trang:
    - **Ca**: mã ca, tên ca, giờ bắt đầu, giờ kết thúc.
-   - **DiemDon**: mã điểm, tên điểm, và giờ xe đón theo từng mã ca (mỗi cột một ca).
-   - **PhanCa**: mã tổ, tên tổ, ca từ T2 đến CN (ghi mã ca hoặc "Nghỉ").
-   - **DoiCa**: mã tổ, ngày, ca, dùng cho đổi ca theo ngày.
-   - **CongNhan**: mã NV, họ tên, mã tổ, mã điểm đón.
+   - **DiemDon**: tên điểm đón chi tiết và giờ xe đón theo từng mã ca (mỗi cột một ca).
+   - **PhanCa**: mỗi công nhân một dòng: mã NV, họ tên, tổ, điểm đón (ghi đúng tên), ca từ T2 đến CN (mã ca hoặc "Nghỉ").
+   - **DoiCa**: mã NV, họ tên, ngày, ca, dùng cho đổi ca theo ngày.
 2. Sửa file trong Excel hoặc Google Sheets. Có thể thêm hoặc xoá dòng, nhưng **không đổi tên cột**.
 3. Bấm **Nhập từ Excel** và chọn file. Ứng dụng báo lỗi theo từng dòng (trùng mã, sai giờ, mã tổ hoặc điểm đón không tồn tại…) và cho xem trước những gì sẽ được thêm, xoá hoặc sửa.
-4. Bấm **Áp dụng**, sau đó bấm **Xuất file lịch xe** và tải `lich-xe.json` lên GitHub.
+4. Bấm **Áp dụng vào bản đang sửa**, kiểm tra, rồi bấm **Lưu cho mọi người**.
 
-Trang nào không có trong file khi nhập thì giữ nguyên dữ liệu cũ. Ví dụ, nhập một file CSV chỉ có bảng công nhân thì chỉ thay danh sách công nhân.
+Trang nào không có trong file khi nhập thì giữ nguyên dữ liệu cũ. Ví dụ, nhập một file CSV chỉ có bảng PhanCa thì chỉ thay danh sách công nhân và phân ca.
 Giờ ghi được dạng `05:10`, `5h10` hoặc giờ của Excel. Ngày ghi được dạng `2026-12-01`, `01/12/2026` hoặc ngày của Excel.
 Nhập và xuất Excel cần có mạng, vì thư viện đọc Excel được tải khi dùng.
 
@@ -78,5 +86,6 @@ Mã ca: **S1, S2, S3, S6, S7, HC**. Tổ trưởng sửa giờ, thêm hoặc xo�
 | `manifest.webmanifest`, `icons/` | Thông tin để cài lên màn hình chính |
 | `quanly.html`, `quanly.js` | Trang quản lý xem báo cáo điểm danh |
 | `may-chu/Code.gs` | Máy chủ Google Apps Script nhận điểm danh |
+| `common.js` | Mô hình dữ liệu và gọi máy chủ, dùng chung cho hai trang |
 | `excel.js` | Nhập / xuất Excel phân ca, điểm đón, công nhân |
 | `sw.js` | Lưu ứng dụng để chạy khi mất mạng, tự lấy lịch xe mới |

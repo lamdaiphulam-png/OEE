@@ -15,21 +15,29 @@ Miễn phí, không cần máy chủ riêng. Dữ liệu nằm trong một Googl
    Bấm **Triển khai** rồi sao chép **URL ứng dụng web** (dạng `https://script.google.com/macros/s/.../exec`).
 5. Mở ứng dụng Xe đón → **Dành cho tổ trưởng** → **Sửa trên máy này** → dán URL vào ô **Địa chỉ ứng dụng web Apps Script** → **Kiểm tra kết nối** → **Xuất file lịch xe**, rồi tải file `lich-xe.json` lên GitHub như thường lệ.
 
-## Tài khoản quản lý
+## Tài khoản và phân quyền
 
 Trang tính **QuanLy**, mỗi dòng là một tài khoản:
 
-| Tài khoản | Họ tên | Mật khẩu | Tổ phụ trách (để trống = tất cả) |
-|---|---|---|---|
-| quanly | Quản lý xưởng | *đổi ngay* | |
-| totruong_a | Tổ trưởng A | ... | A |
-| totruong_bc | Tổ trưởng B, C | ... | B, C |
+| Tài khoản | Họ tên | Mật khẩu | Vai trò | Tổ phụ trách |
+|---|---|---|---|---|
+| admin | Quản trị | *đổi ngay* | admin | |
+| ql_lan | Quản lý Lan | ... | quanly | |
+| tt_a | Tổ trưởng A | ... | totruong | Tổ A |
+| tt_bc | Tổ trưởng B, C | ... | totruong | Tổ B, Tổ C |
 
-- Cột "Tổ phụ trách" ghi **mã tổ** (A, B, C…), cách nhau bằng dấu phẩy.
+- **admin**: toàn quyền, quản lý tài khoản. **quanly**: sửa phân ca và xem điểm danh tất cả. **totruong**: chỉ xem điểm danh tổ mình.
+- "Tổ phụ trách" ghi **tên tổ** đúng như cột Tổ của công nhân, cách nhau dấu phẩy.
+- Admin có thể sửa tài khoản ngay trong `quanly.html` → tab **Tài khoản** (mật khẩu ít nhất 6 ký tự).
 - **Đổi mật khẩu mẫu `doi-mat-khau-nay` ngay.**
+- Nâng cấp từ bản cũ: chạy `caiDat` một lần, cột Vai trò được thêm tự động (người không ghi tổ thành admin, người có tổ thành tổ trưởng).
 - Không chia sẻ Google Sheet này cho người khác, vì mật khẩu nằm trong đó.
 
 Quản lý đăng nhập tại `https://<tài-khoản>.github.io/<repo>/quanly.html`, hoặc bấm **Đăng nhập quản lý** trong ứng dụng.
+
+## Lịch phân ca lưu ở đâu
+
+Khi admin hoặc quản lý bấm **Lưu cho mọi người**, toàn bộ lịch (ca, điểm đón, công nhân, phân ca) được lưu vào trang tính **DuLieu** (dạng JSON, đừng sửa tay). Điện thoại công nhân đọc lịch từ đây.
 
 ## Dữ liệu ghi nhận
 

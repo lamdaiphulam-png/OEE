@@ -105,9 +105,9 @@
         <div class="inline"><button class="sbtn" id="btnNotify">Cho phép thông báo</button><button class="sbtn" id="btnTest">Thử chuông</button></div>
       </div>
       <div class="tool">
-        <h3>Quản lý</h3>
-        <p>Xem báo cáo điểm danh: ai đã có mặt, ai đến muộn, ai chưa điểm danh theo từng ngày, tổ và ca.</p>
-        <div class="inline"><a class="sbtn" href="quanly.html">Đăng nhập quản lý</a></div>
+        <h3>Admin, quản lý, tổ trưởng</h3>
+        <p>Đăng nhập để xem điểm danh. Admin và quản lý sửa phân ca, điểm đón, danh sách công nhân.</p>
+        <div class="inline"><a class="sbtn" href="quanly.html">Đăng nhập</a></div>
       </div>
       <div class="tool">
         <h3>Sao lưu dữ liệu</h3>
@@ -130,70 +130,9 @@
   </section>
 
   <section class="panel" aria-labelledby="h-tt">
-    <div class="panel-head"><h2 id="h-tt">Lịch xe theo điểm đón</h2><span class="label" id="ttSource">Lịch công ty</span></div>
+    <div class="panel-head"><h2 id="h-tt">Lịch xe theo điểm đón</h2><span class="label" id="ttSource">Do quản lý cập nhật</span></div>
     <p class="ttinfo" id="ttInfo"></p>
     <div class="tablebox"><table class="tt"><thead id="ttHead"></thead><tbody id="ttBody"></tbody></table></div>
-    <details class="admin" id="admin">
-      <summary>Dành cho tổ trưởng: danh sách công nhân, phân ca, lịch xe</summary>
-      <p class="note">Bấm "Sửa trên máy này", sửa các bảng, rồi bấm "Xuất file lịch xe". Tải file lên thư mục <code>nhac-cham-cong/data/</code> trên GitHub, thay file <code>lich-xe.json</code> cũ. Mọi điện thoại nhận danh sách mới ở lần mở ứng dụng tiếp theo.</p>
-      <div class="inline">
-        <button class="sbtn" id="btnEdit">Sửa trên máy này</button>
-        <button class="sbtn primary" id="btnExportTT" hidden>Xuất file lịch xe</button>
-        <button class="sbtn" id="btnDropTT" hidden>Bỏ bản sửa, dùng bản công ty</button>
-      </div>
-      <div class="xio">
-        <h3 class="adm-h" style="margin-top:14px">Nhập / xuất Excel</h3>
-        <p class="note" style="margin-top:0">Xuất toàn bộ ca, điểm đón, phân ca tổ, đổi ca và danh sách công nhân ra một file Excel. Sửa trong Excel hoặc Google Sheets rồi nhập lại. Ứng dụng kiểm tra lỗi và cho xem trước thay đổi trước khi áp dụng.</p>
-        <div class="inline">
-          <button class="sbtn" id="btnXlsxOut">Xuất Excel</button>
-          <label class="sbtn primary" for="fileXlsx" tabindex="0">Nhập từ Excel</label>
-          <input type="file" id="fileXlsx" class="filein" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv">
-        </div>
-        <p class="note" id="xlsxMsg" aria-live="polite"></p>
-        <div class="ximport" id="xImport" hidden>
-          <h4 id="xTitle"></h4>
-          <ul id="xList"></ul>
-          <div class="inline"><button class="sbtn primary" id="xApply">Áp dụng</button><button class="sbtn" id="xCancel">Huỷ</button></div>
-        </div>
-      </div>
-      <div id="adminBody" hidden>
-        <h3 class="adm-h">Máy chủ báo cáo cho quản lý</h3>
-        <div class="swap" style="margin-top:0;border-top:0;padding-top:0">
-          <div class="field" style="flex:1 1 280px"><label class="label" for="reportUrl">Địa chỉ ứng dụng web Apps Script</label><input id="reportUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec"></div>
-          <button class="sbtn" id="btnTestUrl">Kiểm tra kết nối</button>
-        </div>
-        <p class="note" id="urlMsg" aria-live="polite">Cách tạo máy chủ: xem hướng dẫn trong thư mục <code>nhac-cham-cong/may-chu/</code>.</p>
-
-        <h3 class="adm-h">Ca làm việc</h3>
-        <div class="tablebox"><table class="tt"><thead><tr><th>Mã</th><th>Tên ca</th><th>Bắt đầu</th><th>Kết thúc</th><th></th></tr></thead><tbody id="shiftBody"></tbody></table></div>
-        <div class="swap" style="margin-top:8px;border-top:0;padding-top:0">
-          <div class="field"><label class="label" for="newShiftCode">Mã ca mới</label><input id="newShiftCode" placeholder="S8" maxlength="4" style="width:90px"></div>
-          <button class="sbtn" id="addShift">Thêm ca</button>
-        </div>
-
-        <h3 class="adm-h">Điểm đón và giờ xe</h3>
-        <p class="note" style="margin-top:0">Sửa trực tiếp trong bảng "Lịch xe theo điểm đón" ở trên.</p>
-        <div class="inline"><button class="sbtn" id="addStop">Thêm điểm đón</button></div>
-
-        <h3 class="adm-h">Tổ và phân ca tuần</h3>
-        <div class="tablebox"><table class="tt"><thead id="teamHead"></thead><tbody id="teamBody"></tbody></table></div>
-        <div class="inline"><button class="sbtn" id="addTeam">Thêm tổ</button></div>
-
-        <h3 class="adm-h">Đổi ca theo ngày</h3>
-        <div class="swap" style="margin-top:0;border-top:0;padding-top:0">
-          <div class="field"><label class="label" for="ovTeam">Tổ</label><select id="ovTeam"></select></div>
-          <div class="field"><label class="label" for="ovDate">Ngày</label><input type="date" id="ovDate"></div>
-          <div class="field"><label class="label" for="ovShift">Sang ca</label><select id="ovShift"></select></div>
-          <button class="sbtn primary" id="ovAdd">Thêm đổi ca</button>
-        </div>
-        <ul class="overrides" id="ovAdminList"></ul>
-
-        <h3 class="adm-h">Danh sách công nhân <span class="label" id="wCount"></span></h3>
-        <div class="tablebox"><table class="tt"><thead><tr><th>Mã NV</th><th>Họ tên</th><th>Tổ</th><th>Điểm đón</th><th></th></tr></thead><tbody id="wBody"></tbody></table></div>
-        <div class="inline"><button class="sbtn" id="addWorker">Thêm công nhân</button></div>
-        <p class="note">File lịch xe được đăng công khai cùng ứng dụng. Chỉ ghi mã nhân viên và tên gọi ngắn, không ghi số điện thoại, CCCD hay địa chỉ nhà.</p>
-      </div>
-    </details>
   </section>
 
   <section class="panel" aria-labelledby="h-set">
@@ -203,7 +142,11 @@
         <div class="field"><label class="label" for="lead1">Nhắc chuẩn bị đi (phút trước)</label><input type="number" id="lead1" min="1" max="180"></div>
         <div class="field"><label class="label" for="lead2">Nhắc ra điểm đón (phút trước)</label><input type="number" id="lead2" min="1" max="60"></div>
         <div class="field"><label class="label" for="evening">Giờ nhắc ca ngày mai</label><input type="time" id="evening"></div>
+        <div class="field"><label class="label" for="tone">Kiểu chuông</label><select id="tone"><option value="bip">Bíp bíp</option><option value="chuong">Chuông ngân</option><option value="coi">Còi báo</option></select></div>
+        <div class="field"><label class="label" for="vol">Âm lượng</label><input type="range" id="vol" min="10" max="100" step="10"></div>
+        <div class="field"><label class="label" for="vibrate">Rung</label><select id="vibrate"><option value="1">Có rung</option><option value="0">Không rung</option></select></div>
     </div>
+    <p class="note">Công nhân chỉ chỉnh được phần nhắc nhở trên máy mình. Ca làm và điểm đón do quản lý xếp.</p>
   </section>
 </main>
 
@@ -211,7 +154,7 @@
   <div><strong id="tTitle"></strong><p id="tBody"></p></div>
   <button id="tClose">Đã hiểu</button>
 </div>
-<script src="excel.js"></script>
+<script src="common.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
