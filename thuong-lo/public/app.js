@@ -130,6 +130,7 @@ function connectStream() {
     else if (m.type === 'announce') { showAnnounce(m.text); }
     else if (m.type === 'refresh') { refresh(); if (m.text) toast(m.text); }
     else if (m.type === 'kick') { logout(m.reason); }
+    else if (m.type === 'pos' || m.type === 'leave') window.World3D?.onNet(m);
   };
 }
 
@@ -173,6 +174,7 @@ function render() {
 
   renderTravelBanner();
   renderHunt(); renderMarket(); renderTravel(); renderShop(); renderChar(); renderLog();
+  window.World3D?.update(S);
 }
 
 function showAnnounce(text) {
@@ -220,15 +222,15 @@ function renderHunt() {
       h('h4', {}, m.name),
       h('span', { class: 'lvl ' + cls }, `Cấp ${m.lv} · ${label}`),
       h('span', { class: 'meta num' }, `❤ ${fmt(m.hp)} · ⚔ ${m.atk} · 🛡 ${m.def} · ✨ ${fmt(m.xp)} KN`),
-      h('button', { class: 'btn primary sm', disabled: !!me.travel, onclick: (e) => { e.stopPropagation(); selMonster = m.id; hunt(); } }, 'Đánh')));
+      h('button', { class: 'btn primary sm', disabled: !!me.travel, onclick: (e) => { e.stopPropagation(); selMonster = m.id; if (window.World3D?.active) { window.World3D.attackType(m.id); renderHunt(); } else hunt(); } }, 'Đánh')));
   });
 }
 
-async function hunt() {
-  if (!selMonster || !S) return;
-  const r = await act('/api/hunt', { monster: selMonster, autoPotion: $('#autoPotion').checked });
+async function hunt(monId = selMonster) {
+  if (!monId || !S) return null;
+  const r = await act('/api/hunt', { monster: monId, autoPotion: $('#autoPotion').checked });
   const b = $('#battle');
-  if (!r) { $('#autoHunt').checked = false; return; }
+  if (!r) { if (!window.World3D?.active) $('#autoHunt').checked = false; return null; }
   const x = r.result;
   b.hidden = false;
   b.className = 'card battle ' + (x.win ? 'win' : 'lose');
@@ -240,11 +242,18 @@ async function hunt() {
     h('ul', {}, x.lines.map((l) => h('li', {}, l))));
   if (x.levelUp) toast(`🎉 Chúc mừng! Bạn đã lên cấp ${x.levelUp}`);
   if (!x.win) $('#autoHunt').checked = false;
+  return x;
 }
+window.tlHunt = hunt;
+window.tlApi = api;
+window.tlState = () => S;
+window.tlSelected = () => selMonster;
+window.tlSelect = (id) => { selMonster = id; if (S) renderHunt(); };
+window.tlAutoHunt = () => $('#autoHunt').checked;
 
 // Tự động săn: đánh lại sau mỗi lần hồi sức.
 setInterval(() => {
-  if (!S || !$('#autoHunt').checked || busy || S.me.travel) return;
+  if (!S || !$('#autoHunt').checked || busy || S.me.travel || window.World3D?.active) return;
   if (!selMonster) { toast('Chọn một con quái trước đã', true); $('#autoHunt').checked = false; return; }
   hunt();
 }, 1250);
@@ -397,6 +406,7 @@ function addChat(m) {
   const li = m.kind === 'chat' || m.kind === 'admin'
     ? h('li', { class: m.kind }, h('span', { class: 'small muted' }, time + ' '), h('b', {}, m.from + (m.kind === 'admin' ? ' [GM]' : '') + ': '), m.text)
     : h('li', { class: m.kind }, m.kind === 'announce' ? '📢 ' + m.text : m.text);
+  if (m.kind === 'chat' || m.kind === 'admin') window.World3D?.onChat(m);
   const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
   list.append(li);
   while (list.children.length > 100) list.firstChild.remove();

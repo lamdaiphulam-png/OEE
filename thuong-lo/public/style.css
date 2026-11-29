@@ -223,3 +223,24 @@ tr:last-child td{border-bottom:0}
 
 .danger-btn{background:var(--bad);border-color:var(--bad);color:#fff}
 .danger-btn:hover{background:var(--bad);filter:brightness(1.08)}
+
+/* Thế giới 3D */
+.world-card{padding:0;overflow:hidden}
+.world{position:relative;height:min(62vh,560px);min-height:320px;background:#2a1b3d;touch-action:none;user-select:none;-webkit-user-select:none}
+.world canvas{display:block;width:100%;height:100%;outline:none}
+.world-labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.wl{position:absolute;left:0;top:0;transform:translate(-50%,-100%);white-space:nowrap;font-size:11px;font-weight:700;line-height:1.2;
+  padding:2px 7px;border-radius:6px;background:rgba(20,12,28,.62);color:#f8efe0;text-align:center;will-change:transform}
+.wl.me{color:#ffd572}
+.wl.other{color:#9fe0d8}
+.wl.easy{color:#9be39f} .wl.hard{color:#ff9a90} .wl.even{color:#ffd572}
+.wl .hpb{display:block;height:3px;border-radius:2px;background:#e5484d;margin-top:2px}
+.bubble{position:absolute;left:0;top:0;transform:translate(-50%,-100%);max-width:200px;white-space:normal;background:#fffaf1;color:#2a1b2e;
+  padding:5px 9px;border-radius:10px;font-size:12px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.float{position:absolute;left:0;top:0;transform:translate(-50%,-100%);font-weight:800;font-size:16px;text-shadow:0 1px 3px rgba(0,0,0,.8);pointer-events:none}
+.float.dmg{color:#fff} .float.crit{color:#ffcf4a;font-size:20px} .float.hurt{color:#ff6b6b} .float.xp{color:#8fc1ff} .float.gold{color:#ffd572}
+.world-hint{position:absolute;left:10px;bottom:10px;right:56px;font-size:12px;color:#f8efe0;background:rgba(20,12,28,.55);padding:5px 10px;border-radius:8px;pointer-events:none;transition:opacity .6s}
+.world-travel{position:absolute;inset:0;display:grid;place-items:center;background:rgba(20,12,28,.55);color:#ffd572;font-weight:700;font-size:1.2rem}
+.world-btn{position:absolute;right:10px;bottom:10px;width:40px;height:40px;border-radius:10px;border:0;background:rgba(20,12,28,.65);color:#fff;font-size:20px;cursor:pointer}
+.world-card.full{position:fixed;inset:0;z-index:60;border-radius:0;border:0}
+.world-card.full .world{height:100%;max-height:none}

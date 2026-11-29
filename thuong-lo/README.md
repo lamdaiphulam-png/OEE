@@ -6,6 +6,8 @@ Thế giới, tên thành, quái vật và vật phẩm trong game đều là s�
 
 ## Cách chơi
 
+- **Thế giới 3D**: mỗi thành là một khung cảnh 3D riêng (kinh đô, cửa ải, ốc đảo, thành đá đỏ, cao nguyên tuyết, cảng biển). Chạm hoặc nhấp mặt đất để đi (hoặc dùng phím WASD/mũi tên), chạm vào quái để chạy tới đánh, kéo để xoay góc nhìn, cuộn hoặc chụm hai ngón để phóng to. Thấy người chơi khác cùng thành đi lại và bong bóng chat trên đầu họ. Bấm ⛶ để chơi toàn màn hình. Máy không hỗ trợ 3D (WebGL) vẫn chơi được bằng các thẻ quái như cũ.
+
 - **Săn quái**: mỗi thành có 3 loại quái. Đánh để nhận kinh nghiệm (KN), vàng và bình máu. Bật *Tự động săn* để cày. Bị hạ gục thì mất 10% KN của cấp hiện tại và 3% vàng.
 - **Lên cấp**: mỗi cấp được 3 điểm tiềm năng để cộng vào Sức mạnh (tấn công) hoặc Thể lực (máu, phòng thủ). Cấp tối đa là 60.
 - **Buôn bán**: mua đặc sản ở thành sản xuất, chở tới thành *đang cần* ở xa để bán giá cao. Mỗi đồng lãi cũng cho thêm KN. Mua nhiều làm giá tăng, bán nhiều làm giá giảm, và giá tự trôi về mức gốc theo thời gian.
@@ -60,4 +62,4 @@ Thư mục [`android/`](android/) chứa ứng dụng Android và hướng dẫn
 
 - `server.js`: máy chủ HTTP, API, đẩy chat và thông báo theo thời gian thực (Server-Sent Events), lưu dữ liệu.
 - `game.js`: dữ liệu thế giới và luật chơi (chỉ số, chiến đấu, lên cấp). Mọi tính toán chạy ở máy chủ nên người chơi không sửa được vàng hay cấp từ trình duyệt.
-- `public/`: giao diện người chơi (`index.html`, `app.js`) và trang admin (`admin.html`, `admin.js`).
+- `public/`: giao diện người chơi (`index.html`, `app.js`), thế giới 3D (`world3d.js`, dùng thư viện three.js r160 đóng gói sẵn trong `public/vendor/`, giấy phép MIT) và trang admin (`admin.html`, `admin.js`).

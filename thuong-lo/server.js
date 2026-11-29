@@ -127,6 +127,18 @@ function push(filter, payload) {
 }
 function onlineNames() { return [...new Set([...streams].map((s) => s.key))]; }
 function pushOnline() { push(null, { type: 'online', n: onlineNames().length }); }
+
+// Vị trí nhân vật trong thế giới 3D, chỉ giữ trong bộ nhớ. Người chơi khác chỉ thấy mã ẩn danh, không thấy tên đăng nhập.
+const POS_SECRET = crypto.randomBytes(16).toString('hex');
+const positions = new Map();
+const pidOf = (key) => crypto.createHash('sha256').update(POS_SECRET + key).digest('hex').slice(0, 12);
+const townOf = (key) => db.users[key]?.char.town;
+function leaveWorld(key) {
+  const p = positions.get(key);
+  if (!p) return;
+  positions.delete(key);
+  push((s) => s.key !== key && townOf(s.key) === p.town, { type: 'leave', pid: p.pid });
+}
 setInterval(() => push(null, { type: 'ping' }), 25_000);
 
 function chatPost(from, text, kind = 'chat') {
@@ -475,10 +487,34 @@ route('POST', '/api/travel', async (req, body, a) => {
   if (c.gold < cost) fail(`Cần ${cost} vàng cho lộ phí`);
   c.gold -= cost;
   const now = Date.now();
+  leaveWorld(a.key);
   c.travel = { from: c.town, to: t.id, departAt: now, arriveAt: now + dist * db.settings.travelSecondsPerLeg * 1000, guard: guardIdx };
   G.addLog(c, `🐪 Khởi hành tới ${t.name} (${dist} chặng, lộ phí ${cost} vàng, ${G.GUARDS[guardIdx].name.toLowerCase()}).`);
   save();
   return { state: stateFor(a.user) };
+});
+
+route('POST', '/api/move', async (req, body, a) => {
+  const c = a.user.char;
+  if (c.travel) { leaveWorld(a.key); return { ok: false }; }
+  const now = Date.now();
+  const prev = positions.get(a.key);
+  if (prev && prev.town === c.town && now - prev.t < 120) return { ok: true };
+  const num = (v) => G.clamp(Number(v) || 0, -45, 45);
+  const p = { pid: pidOf(a.key), name: c.name, cls: c.cls, level: c.level, town: c.town,
+    x: num(body.x), z: num(body.z), ry: Number(body.ry) || 0, t: now };
+  if (prev && prev.town !== c.town) leaveWorld(a.key);
+  positions.set(a.key, p);
+  push((s) => s.key !== a.key && townOf(s.key) === c.town, { type: 'pos', p });
+  return { ok: true };
+});
+
+route('GET', '/api/world', async (req, body, a) => {
+  const town = a.user.char.town, now = Date.now();
+  const players = [...positions.entries()]
+    .filter(([k, p]) => k !== a.key && p.town === town && now - p.t < 180_000)
+    .map(([, p]) => p);
+  return { players };
 });
 
 route('GET', '/api/leaderboard', async () => {
@@ -690,7 +726,8 @@ function serveStatic(url, res) {
   if (!file.startsWith(PUBLIC_DIR + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Không tìm thấy'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
+      'Cache-Control': p.startsWith('/vendor/') ? 'public, max-age=31536000, immutable' : 'no-cache' });
     res.end(data);
   });
 }
@@ -706,7 +743,10 @@ const server = http.createServer(async (req, res) => {
       res.write('retry: 3000\n\n');
       const s = { res, key: a.key };
       streams.add(s); pushOnline();
-      req.on('close', () => { streams.delete(s); pushOnline(); });
+      req.on('close', () => {
+        streams.delete(s); pushOnline();
+        if (![...streams].some((x) => x.key === a.key)) leaveWorld(a.key);
+      });
       return;
     }
     if (url.pathname.startsWith('/api/')) {

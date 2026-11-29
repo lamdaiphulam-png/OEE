@@ -102,6 +102,14 @@
             <button class="btn" data-potion="lon">💊 Đại hoàn đan <b class="num" id="potLon"></b></button>
           </div>
         </div>
+        <div class="card world-card" id="worldCard" hidden>
+          <div class="world" id="world3d">
+            <div class="world-labels" id="worldLabels" aria-hidden="true"></div>
+            <div class="world-hint" id="worldHint">Chạm mặt đất để đi · chạm quái để đánh · kéo để xoay · cuộn/chụm để phóng to</div>
+            <div class="world-travel" id="worldTravel" hidden>🐫 Đoàn buôn đang trên đường…</div>
+            <button class="world-btn" id="worldFull" type="button" aria-label="Toàn màn hình" title="Toàn màn hình">⛶</button>
+          </div>
+        </div>
         <div class="monsters" id="monsters"></div>
         <div class="card auto">
           <label class="switch"><input type="checkbox" id="autoHunt"><span></span> Tự động săn quái đang chọn</label>
@@ -200,5 +208,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="app.js"></script>
+<script type="module" src="world3d.js"></script>
 </body>
 </html>
