@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Thương Lộ Phương Đông</title>
+<meta name="theme-color" content="#2a1b3d">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Playfair+Display:wght@600;800&display=swap&subset=vietnamese" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Màn hình đăng nhập -->
+<section id="auth" class="auth" hidden>
+  <div class="auth-card">
+    <div class="crest" aria-hidden="true">
+      <svg viewBox="0 0 64 64" width="64" height="64"><circle cx="32" cy="32" r="30" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 40c8-6 14-6 20 0s14 6 20 0 8-4 8-4" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M22 34v-8c0-3 2-5 5-5h1l2-4 2 4h1c3 0 5 2 5 5v8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="32" cy="14" r="2.5" fill="currentColor"/></svg>
+    </div>
+    <h1>Thương Lộ Phương Đông</h1>
+    <p class="muted">Dẫn đoàn lạc đà vượt sa mạc, đánh cướp, buôn hàng và lên cấp cùng người chơi khắp nơi.</p>
+    <div class="seg" role="tablist">
+      <button class="seg-btn on" data-auth="login" role="tab">Đăng nhập</button>
+      <button class="seg-btn" data-auth="register" role="tab">Tạo nhân vật</button>
+    </div>
+    <form id="authForm" autocomplete="on">
+      <label>Tên đăng nhập<input name="username" required minlength="3" maxlength="16" autocomplete="username" pattern="[A-Za-z0-9_]+"></label>
+      <label>Mật khẩu<input name="password" type="password" required minlength="6" autocomplete="current-password"></label>
+      <div class="reg-only" hidden>
+        <label>Tên nhân vật<input name="name" maxlength="18" placeholder="Ví dụ: Lãng Khách"></label>
+        <div class="label">Chọn hệ phái</div>
+        <div class="classes" id="classPick"></div>
+      </div>
+      <p class="err" id="authErr" role="alert"></p>
+      <button class="btn primary big" type="submit" id="authSubmit">Vào game</button>
+    </form>
+  </div>
+</section>
+
+<!-- Màn hình chơi -->
+<section id="game" hidden>
+  <header class="hud">
+    <div class="wrap hud-in">
+      <div class="who">
+        <div class="avatar" id="avatar" aria-hidden="true"></div>
+        <div>
+          <div class="who-name"><span id="hName"></span> <span class="tag" id="hClass"></span></div>
+          <div class="who-sub"><span class="lv">Cấp <b id="hLevel" class="num"></b></span> · <span id="hTown"></span></div>
+        </div>
+      </div>
+      <div class="bars">
+        <div class="bar hp"><i id="hpFill"></i><span><b>Máu</b> <span id="hpText" class="num"></span></span></div>
+        <div class="bar xp"><i id="xpFill"></i><span><b>KN</b> <span id="xpText" class="num"></span></span></div>
+      </div>
+      <div class="purse">
+        <div class="gold num" title="Vàng"><span class="coin" aria-hidden="true"></span><b id="hGold"></b></div>
+        <div class="tiny"><span class="dot"></span> <span id="hOnline">0</span> đang chơi</div>
+      </div>
+      <div class="hud-actions">
+        <a href="/admin" class="btn ghost sm" id="adminLink" hidden>Quản trị</a>
+        <button class="btn ghost sm" id="logoutBtn">Thoát</button>
+      </div>
+    </div>
+    <div class="ribbon" id="eventRibbon" hidden></div>
+    <div class="ribbon announce" id="announceRibbon" hidden></div>
+  </header>
+
+  <nav class="tabs wrap" role="tablist" id="tabs">
+    <button data-tab="hunt" class="on">⚔️ Săn quái</button>
+    <button data-tab="market">📦 Chợ</button>
+    <button data-tab="travel">🐪 Hành trình</button>
+    <button data-tab="shop">🛒 Cửa hàng</button>
+    <button data-tab="char">🧭 Nhân vật</button>
+    <button data-tab="rank">🏆 Xếp hạng</button>
+    <button data-tab="chat" class="mobile-only">💬 Chat</button>
+  </nav>
+
+  <main class="wrap layout">
+    <div class="main-col">
+      <div class="travelling card" id="travelCard" hidden>
+        <div class="label">Đang trên đường</div>
+        <h2 id="travelTitle"></h2>
+        <div class="road"><div class="road-fill" id="travelFill"></div><div class="camel" id="travelCamel">🐫</div></div>
+        <p class="muted" id="travelEta"></p>
+      </div>
+
+      <section data-panel="hunt" class="panel">
+        <div class="card town-card">
+          <div>
+            <div class="label">Bạn đang ở</div>
+            <h2 id="townName"></h2>
+            <p class="muted" id="townDesc"></p>
+          </div>
+          <div class="quick">
+            <button class="btn" id="innBtn"></button>
+            <button class="btn" data-potion="nho">🧪 Bình nhỏ <b class="num" id="potNho"></b></button>
+            <button class="btn" data-potion="lon">💊 Đại hoàn đan <b class="num" id="potLon"></b></button>
+          </div>
+        </div>
+        <div class="monsters" id="monsters"></div>
+        <div class="card auto">
+          <label class="switch"><input type="checkbox" id="autoHunt"><span></span> Tự động săn quái đang chọn</label>
+          <label class="switch"><input type="checkbox" id="autoPotion" checked><span></span> Tự uống bình khi máu dưới 35%</label>
+        </div>
+        <div class="card battle" id="battle" hidden></div>
+      </section>
+
+      <section data-panel="market" class="panel" hidden>
+        <div class="card">
+          <div class="row-between">
+            <div><div class="label">Chợ</div><h2 id="marketTown"></h2></div>
+            <div class="cap"><span class="label">Hàng trên xe</span> <b class="num" id="capText"></b></div>
+          </div>
+          <p class="muted">Mua hàng thành này sản xuất (rẻ), chở tới thành <b>đang cần</b> ở xa để bán giá cao. Mỗi đồng lãi cho thêm kinh nghiệm. Mua nhiều làm giá tăng, bán nhiều làm giá giảm.</p>
+          <div class="table-wrap"><table class="market"><thead><tr><th>Mặt hàng</th><th class="r">Giá mua</th><th class="r">Giá bán</th><th class="r">Đang chở</th><th></th></tr></thead><tbody id="marketBody"></tbody></table></div>
+        </div>
+      </section>
+
+      <section data-panel="travel" class="panel" hidden>
+        <div class="card">
+          <div class="label">Bản đồ thương lộ</div>
+          <h2>Từ Đông sang Tây</h2>
+          <div class="map" id="map"></div>
+          <div class="guards" id="guards"></div>
+          <p class="muted small">Chở hàng càng xa càng dễ gặp cướp. Thuê tiêu sư hoặc tiêu cục để giảm nguy cơ và đánh cướp mạnh hơn. Đi tay không thì không bị cướp.</p>
+          <div class="towns" id="townList"></div>
+        </div>
+      </section>
+
+      <section data-panel="shop" class="panel" hidden>
+        <div class="grid2">
+          <div class="card"><div class="label">Lò rèn</div><h3>Vũ khí</h3><div id="shopWeapons" class="shop"></div></div>
+          <div class="card"><div class="label">Lò rèn</div><h3>Giáp</h3><div id="shopArmors" class="shop"></div></div>
+          <div class="card"><div class="label">Chuồng ngựa</div><h3>Phương tiện chở hàng</h3><div id="shopCaravans" class="shop"></div></div>
+          <div class="card"><div class="label">Hiệu thuốc</div><h3>Bình máu</h3><div id="shopPotions" class="shop"></div></div>
+        </div>
+      </section>
+
+      <section data-panel="char" class="panel" hidden>
+        <div class="grid2">
+          <div class="card">
+            <div class="label">Nhân vật</div><h3 id="cName"></h3>
+            <dl class="stats" id="cStats"></dl>
+          </div>
+          <div class="card">
+            <div class="label">Điểm tiềm năng: <b id="cPoints" class="num"></b></div>
+            <h3>Tăng chỉ số</h3>
+            <div class="alloc">
+              <div><b>Sức mạnh</b> <span class="num" id="cStr"></span><p class="muted small">+2.5 tấn công mỗi điểm</p></div>
+              <div class="alloc-btns"><button class="btn sm" data-stat="str" data-n="1">+1</button><button class="btn sm" data-stat="str" data-n="5">+5</button></div>
+            </div>
+            <div class="alloc">
+              <div><b>Thể lực</b> <span class="num" id="cVit"></span><p class="muted small">+12 máu, +0.8 phòng thủ mỗi điểm</p></div>
+              <div class="alloc-btns"><button class="btn sm" data-stat="vit" data-n="1">+1</button><button class="btn sm" data-stat="vit" data-n="5">+5</button></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section data-panel="rank" class="panel" hidden>
+        <div class="card">
+          <div class="seg" id="rankSeg">
+            <button class="seg-btn on" data-rank="level">Cấp độ</button>
+            <button class="seg-btn" data-rank="rich">Giàu nhất</button>
+            <button class="seg-btn" data-rank="trader">Thương nhân</button>
+          </div>
+          <div class="table-wrap"><table class="rank"><thead><tr><th>#</th><th>Nhân vật</th><th>Hệ</th><th class="r">Cấp</th><th class="r" id="rankCol">Vàng</th></tr></thead><tbody id="rankBody"></tbody></table></div>
+        </div>
+      </section>
+
+      <section class="card log-card">
+        <div class="label">Nhật ký hành trình</div>
+        <ul class="log" id="log"></ul>
+      </section>
+    </div>
+
+    <aside class="side" data-panel="chat">
+      <div class="card chat">
+        <div class="label">Kênh thế giới</div>
+        <ul class="chat-list" id="chatList"></ul>
+        <form id="chatForm" class="chat-form"><input id="chatInput" maxlength="200" placeholder="Nói gì đó…" autocomplete="off" aria-label="Tin nhắn"><button class="btn primary sm">Gửi</button></form>
+      </div>
+    </aside>
+  </main>
+</section>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

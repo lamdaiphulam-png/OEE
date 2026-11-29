@@ -1,0 +1,59 @@
+# Thương Lộ Phương Đông
+
+Game web nhiều người chơi thuộc thể loại thương lộ: dẫn đoàn buôn đi qua 6 thành từ Đông sang Tây, đánh quái để lên cấp và buôn hàng để làm giàu. Có kênh chat chung và bảng xếp hạng. Admin quản lý máy chủ ở trang `/admin`.
+
+Thế giới, tên thành, quái vật và vật phẩm trong game đều là sáng tác riêng.
+
+## Cách chơi
+
+- **Săn quái**: mỗi thành có 3 loại quái. Đánh để nhận kinh nghiệm (KN), vàng và bình máu. Bật *Tự động săn* để cày. Bị hạ gục thì mất 10% KN của cấp hiện tại và 3% vàng.
+- **Lên cấp**: mỗi cấp được 3 điểm tiềm năng để cộng vào Sức mạnh (tấn công) hoặc Thể lực (máu, phòng thủ). Cấp tối đa là 60.
+- **Buôn bán**: mua đặc sản ở thành sản xuất, chở tới thành *đang cần* ở xa để bán giá cao. Mỗi đồng lãi cũng cho thêm KN. Mua nhiều làm giá tăng, bán nhiều làm giá giảm, và giá tự trôi về mức gốc theo thời gian.
+- **Hành trình**: thành càng xa càng cần cấp cao (6 → 12 → 20 → 28 → 38). Khi chở hàng có thể gặp cướp. Thuê tiêu sư hoặc tiêu cục để giảm nguy cơ.
+- **Cửa hàng**: vũ khí, giáp, phương tiện chở hàng (lừa, lạc đà, xe ngựa…) và bình máu.
+- **Hệ phái**: Kiếm khách (máu trâu), Cung thủ (chí mạng cao), Đạo sĩ (hút máu, hồi máu nhanh).
+
+## Chạy máy chủ
+
+Chỉ cần Node.js 18 trở lên. Không phải cài thư viện nào.
+
+```bash
+cd thuong-lo
+ADMIN_PASSWORD='mat-khau-cua-ban' npm start
+```
+
+Mở `http://localhost:3000` để chơi và `http://localhost:3000/admin` để quản trị.
+
+| Biến môi trường | Ý nghĩa | Mặc định |
+|---|---|---|
+| `PORT` | Cổng máy chủ | `3000` |
+| `ADMIN_USER` | Tên tài khoản admin | `admin` |
+| `ADMIN_PASSWORD` | Mật khẩu admin. Đặt biến này để đổi mật khẩu bất cứ lúc nào | Tạo ngẫu nhiên lần đầu, in ra màn hình và lưu vào `data/admin-password.txt` |
+| `DATA_DIR` | Thư mục lưu dữ liệu | `thuong-lo/data` |
+
+Toàn bộ dữ liệu (tài khoản, nhân vật, chat, giá chợ, nhật ký admin) nằm trong `data/db.json`. Muốn sao lưu thì chép file này. Thư mục `data/` không được đưa lên git.
+
+### Đưa lên mạng cho người khác chơi
+
+GitHub Pages chỉ chạy trang tĩnh nên không chạy được máy chủ game. Hãy dùng một dịch vụ chạy Node.js hoặc Docker, ví dụ Render, Railway, Fly.io hoặc một VPS:
+
+- **Docker**: `docker build -t thuong-lo thuong-lo && docker run -p 3000:3000 -v thuong-lo-data:/data -e ADMIN_PASSWORD=... thuong-lo`
+- **Render / Railway**: tạo Web Service từ repo, *Root directory* là `thuong-lo`, lệnh chạy `npm start`, thêm biến `ADMIN_PASSWORD`. Gắn ổ đĩa lưu trữ (persistent disk) và đặt `DATA_DIR` trỏ vào ổ đó, nếu không dữ liệu sẽ mất mỗi lần triển khai lại.
+
+## Quyền admin
+
+Đăng nhập trang `/admin` bằng tài khoản admin.
+
+- **Tổng quan**: số người chơi, đang online, hoạt động 24 giờ, cấp trung bình, tổng vàng lưu hành, thành đông nhất.
+- **Người chơi**: tìm kiếm, xem chi tiết. Có thể cộng/trừ vàng, tặng KN, đặt cấp, tặng bình máu, hồi máu, dịch chuyển, đổi mật khẩu, cấm chat, đá khỏi game, khóa/mở khóa, cấp/gỡ quyền admin, làm lại nhân vật, xóa tài khoản.
+- **Cài đặt máy chủ**: hệ số KN, vàng, rơi đồ, KN từ buôn bán, thời gian đi đường, tỉ lệ gặp cướp, lời chào, đóng/mở đăng ký, chế độ bảo trì (chỉ admin vào được).
+- **Sự kiện**: nhân KN (ví dụ x2 trong 60 phút), hiện băng rôn cho mọi người chơi.
+- **Thông báo toàn server**, **xóa kênh chat**, **tặng quà toàn server**.
+- **Kinh tế**: xem hệ số giá ở từng thành, đặt lại giá về mức gốc.
+- **Nhật ký thao tác admin**.
+
+## Cấu trúc
+
+- `server.js`: máy chủ HTTP, API, đẩy chat và thông báo theo thời gian thực (Server-Sent Events), lưu dữ liệu.
+- `game.js`: dữ liệu thế giới và luật chơi (chỉ số, chiến đấu, lên cấp). Mọi tính toán chạy ở máy chủ nên người chơi không sửa được vàng hay cấp từ trình duyệt.
+- `public/`: giao diện người chơi (`index.html`, `app.js`) và trang admin (`admin.html`, `admin.js`).
