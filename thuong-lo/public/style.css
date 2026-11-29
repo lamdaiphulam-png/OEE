@@ -220,3 +220,6 @@ tr:last-child td{border-bottom:0}
   .chat{height:60vh}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.danger-btn{background:var(--bad);border-color:var(--bad);color:#fff}
+.danger-btn:hover{background:var(--bad);filter:brightness(1.08)}

@@ -69,7 +69,7 @@ function renderClassPick() {
 $$('[data-auth]').forEach((b) => b.addEventListener('click', () => {
   authMode = b.dataset.auth;
   $$('[data-auth]').forEach((x) => x.classList.toggle('on', x === b));
-  $('.reg-only').hidden = authMode !== 'register';
+  $$('.reg-only').forEach((el) => { el.hidden = authMode !== 'register'; });
   $('#authSubmit').textContent = authMode === 'register' ? 'Tạo nhân vật & vào game' : 'Vào game';
   $('#authForm [name=password]').autocomplete = authMode === 'register' ? 'new-password' : 'current-password';
   $('#authErr').textContent = '';
@@ -98,6 +98,15 @@ function logout(reason) {
   if (reason) $('#authErr').textContent = reason;
 }
 $('#logoutBtn').addEventListener('click', () => logout());
+$('#deleteForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!confirm('Xóa vĩnh viễn tài khoản và nhân vật? Không thể khôi phục.')) return;
+  try {
+    await api('/api/delete-account', { password: new FormData(e.target).get('password') });
+    token = null;
+    logout('Tài khoản của bạn đã được xóa.');
+  } catch (err) { toast(err.message, true); }
+});
 
 // ---------- Vào game ----------
 async function startGame() {

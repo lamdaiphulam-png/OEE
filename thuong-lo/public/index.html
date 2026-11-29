@@ -6,6 +6,8 @@
 <title>Thương Lộ Phương Đông</title>
 <meta name="theme-color" content="#2a1b3d">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Playfair+Display:wght@600;800&display=swap&subset=vietnamese" rel="stylesheet">
@@ -34,6 +36,7 @@
         <div class="classes" id="classPick"></div>
       </div>
       <p class="err" id="authErr" role="alert"></p>
+      <p class="small muted reg-only" hidden>Khi tạo tài khoản, bạn đồng ý với <a href="/privacy" target="_blank">chính sách quyền riêng tư</a>.</p>
       <button class="btn primary big" type="submit" id="authSubmit">Vào game</button>
     </form>
   </div>
@@ -155,6 +158,15 @@
               <div><b>Thể lực</b> <span class="num" id="cVit"></span><p class="muted small">+12 máu, +0.8 phòng thủ mỗi điểm</p></div>
               <div class="alloc-btns"><button class="btn sm" data-stat="vit" data-n="1">+1</button><button class="btn sm" data-stat="vit" data-n="5">+5</button></div>
             </div>
+          </div>
+          <div class="card">
+            <div class="label">Tài khoản</div>
+            <h3>Xóa tài khoản</h3>
+            <p class="muted small">Xóa vĩnh viễn tài khoản, nhân vật, vàng, đồ và tin nhắn chat của bạn. Không khôi phục được. Xem <a href="/privacy" target="_blank">chính sách quyền riêng tư</a>.</p>
+            <form id="deleteForm" class="chat-form">
+              <input type="password" name="password" required placeholder="Nhập mật khẩu để xác nhận" autocomplete="current-password" aria-label="Mật khẩu">
+              <button class="btn sm danger-btn">Xóa</button>
+            </form>
           </div>
         </div>
       </section>

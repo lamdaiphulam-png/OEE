@@ -40,6 +40,10 @@ GitHub Pages chỉ chạy trang tĩnh nên không chạy được máy chủ gam
 - **Docker**: `docker build -t thuong-lo thuong-lo && docker run -p 3000:3000 -v thuong-lo-data:/data -e ADMIN_PASSWORD=... thuong-lo`
 - **Render / Railway**: tạo Web Service từ repo, *Root directory* là `thuong-lo`, lệnh chạy `npm start`, thêm biến `ADMIN_PASSWORD`. Gắn ổ đĩa lưu trữ (persistent disk) và đặt `DATA_DIR` trỏ vào ổ đó, nếu không dữ liệu sẽ mất mỗi lần triển khai lại.
 
+## Ứng dụng điện thoại (CH Play)
+
+Thư mục [`android/`](android/) chứa ứng dụng Android và hướng dẫn từng bước đưa lên CH Play. Máy chủ có sẵn trang chính sách quyền riêng tư (`/privacy`) và người chơi tự xóa được tài khoản trong tab Nhân vật, hai thứ Google Play bắt buộc.
+
 ## Quyền admin
 
 Đăng nhập trang `/admin` bằng tài khoản admin.

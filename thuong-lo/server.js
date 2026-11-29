@@ -307,7 +307,21 @@ route('POST', '/api/login', async (req, body) => {
   return { token: newSession(user.username), role: user.role };
 });
 
-route('POST', '/api/logout', async (req, body, a) => { delete db.sessions[a.token]; save(); return { ok: true }; }, true);
+route('POST', '/api/logout', async (req, body, a) => { delete db.sessions[a.token]; save(); return { ok: true }; });
+
+// Người chơi tự xóa tài khoản và toàn bộ dữ liệu nhân vật (yêu cầu của Google Play).
+route('POST', '/api/delete-account', async (req, body, a) => {
+  rateLimit(req.socket.remoteAddress);
+  if (!checkPass(String(body.password || ''), a.user.pass)) fail('Sai mật khẩu');
+  if (a.user.role === 'admin') fail('Tài khoản admin không tự xóa được');
+  const name = a.user.username, charName = a.user.char.name;
+  endSessions(a.key);
+  delete db.users[a.key];
+  db.chat = db.chat.filter((m) => m.from !== charName);
+  adminLog('Hệ thống', `${name} tự xóa tài khoản`);
+  save();
+  return { ok: true };
+});
 
 route('GET', '/api/state', async (req, body, a) => stateFor(a.user));
 
@@ -671,6 +685,7 @@ function serveStatic(url, res) {
   let p = decodeURIComponent(url.pathname);
   if (p === '/') p = '/index.html';
   if (p === '/admin') p = '/admin.html';
+  if (p === '/privacy' || p === '/xoa-tai-khoan') p = '/privacy.html';
   const file = path.normalize(path.join(PUBLIC_DIR, p));
   if (!file.startsWith(PUBLIC_DIR + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
