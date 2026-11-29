@@ -1,6 +1,6 @@
 // Ứng dụng luôn lấy bản mới nhất khi có mạng; mất mạng (hoặc mạng quá chậm) thì dùng bản đã lưu.
 // Đổi VERSION khi thêm/bớt file trong SHELL.
-const VERSION = "xe-don-v10";
+const VERSION = "xe-don-v11";
 const SHELL = ["./", "index.html", "style.css", "app.js", "quanly.html", "quanly.js", "excel.js", "common.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png", "data/lich-xe.json"];
 const TIMEOUT = 4000;

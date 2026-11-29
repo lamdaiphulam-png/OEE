@@ -27,6 +27,7 @@ async function loadCompany(){
     const r=await XD.loadSchedule({token:S.token});
     if(r.error){if(r.auth===false){logout("Phiên đăng nhập hết hạn hoặc mật khẩu đã được đặt lại. Đăng nhập lại.");return}showBanner("warn",r.error);return}
     const d=r.data,old=S.company&&S.company.version;
+    if(r.token)S.token=r.token; // gia hạn phiên mỗi lần có mạng
     S.company=d;save();
     if(old&&old!==d.version)showBanner("ok","Lịch đã được cập nhật"+(d.updatedBy?" bởi "+d.updatedBy:"")+" ("+d.version+").");
     renderEverything();
@@ -111,7 +112,7 @@ function renderStatus(){
   cd.classList.remove("pulse");
   const blank=()=>{$("btnArrive").disabled=true;$("btnSkip").disabled=true;["sName","sPick","sBy","sTime"].forEach(i=>$(i).textContent="–")};
   if(!meW()){set("chip-idle","Bắt đầu","Chọn tên của bạn","Tìm mã nhân viên hoặc tên trong danh sách bên dưới. Ca và điểm đón sẽ tự hiện theo tổ của bạn.","Xe đến sau","--:--");blank();return}
-  if(!inst){set("chip-idle","Chưa có ca","Chưa có ca nào trong 7 ngày tới","Tổ trưởng chưa xếp ca cho tổ của bạn.","Xe đến sau","--:--");blank();return}
+  if(!inst){const un=meW()&&meW().unscheduled;set("chip-idle","Chưa có ca",un?"Bạn chưa có trong lịch phân ca":"Chưa có ca nào trong 7 ngày tới",un?"Tài khoản đã tạo xong. Quản lý sẽ xếp ca và điểm đón cho mã nhân viên của bạn.":"Quản lý chưa xếp ca cho bạn trong 7 ngày tới.","Xe đến sau","--:--");blank();return}
   const rec=S.log[inst.date]||{},p=inst.pick.getTime(),by=p-S.early*MIN,dl=dayLabel(inst.date,now);
   $("sName").textContent=inst.name+" · "+dl;$("sPick").textContent=hm(inst.pick);$("sBy").textContent=hm(new Date(by));$("sTime").textContent=hm(inst.start);
   $("btnArrive").disabled=!!rec.arr||now<p-3*60*MIN;
@@ -324,7 +325,7 @@ $("formLogin").onsubmit=async e=>{e.preventDefault();
 $("formReg").onsubmit=async e=>{e.preventDefault();
   if($("rPass").value!==$("rPass2").value){authMsg("Hai lần nhập mật khẩu không giống nhau.");return}
   const j=await authCall($("btnReg"),{action:"workerRegister",id:$("rId").value.trim(),code:$("rCode").value.trim(),pass:$("rPass").value});
-  if(j){signedIn(j);showBanner("ok","Đã tạo tài khoản. Lần sau đăng nhập bằng mã nhân viên và mật khẩu vừa đặt.")}};
+  if(j){signedIn(j);showBanner("ok",(j.reset?"Đã đặt mật khẩu mới.":"Đã tạo tài khoản.")+" Lần sau đăng nhập bằng mã nhân viên và mật khẩu vừa đặt.")}};
 $("btnChangeMe").onclick=()=>{
   const b=$("btnChangeMe");
   if(S.outbox.length&&!b.dataset.sure){b.dataset.sure="1";b.textContent="Còn điểm danh chưa gửi. Bấm lần nữa để đăng xuất";setTimeout(()=>{delete b.dataset.sure;b.textContent="Đăng xuất"},5000);return}

@@ -60,22 +60,22 @@
   <section class="panel auth" id="authPanel" aria-labelledby="h-auth" hidden>
     <div class="authtabs" role="tablist">
       <button role="tab" id="tabLogin" aria-selected="true">Đăng nhập</button>
-      <button role="tab" id="tabReg" aria-selected="false">Tạo tài khoản lần đầu</button>
+      <button role="tab" id="tabReg" aria-selected="false">Lần đầu / Quên mật khẩu</button>
     </div>
     <h2 id="h-auth" class="sr-only">Đăng nhập</h2>
     <form id="formLogin" class="authform">
       <div class="field"><label class="label" for="lId">Mã nhân viên</label><input id="lId" autocomplete="username" autocapitalize="characters" required placeholder="Ví dụ: NV012"></div>
       <div class="field"><label class="label" for="lPass">Mật khẩu</label><input id="lPass" type="password" autocomplete="current-password" required></div>
       <button class="btn btn-in" type="submit" id="btnLogin">Đăng nhập</button>
-      <p class="note">Quên mật khẩu? Báo quản lý để được đặt lại, rồi tạo tài khoản lại bằng mã xác minh.</p>
+      <p class="note">Đăng nhập một lần là máy giữ phiên. Ứng dụng vẫn nhắc giờ xe và đổ chuông khi mất mạng.</p>
     </form>
     <form id="formReg" class="authform" hidden>
-      <p class="note" style="margin:0">Dùng <b>mã nhân viên</b> và <b>mã xác minh</b> do quản lý cấp (ví dụ ngày sinh hoặc mã in trên phiếu). Mã nhân viên gắn với ca làm và điểm đón của bạn.</p>
+      <p class="note" style="margin:0"><b>Lần đầu dùng</b> hoặc <b>quên mật khẩu</b>: xin quản lý <b>mã xác minh</b>, rồi nhập cùng mã nhân viên và đặt mật khẩu mới. Mỗi mã chỉ dùng được một lần. Quản lý không biết mật khẩu của bạn.</p>
       <div class="field"><label class="label" for="rId">Mã nhân viên</label><input id="rId" autocomplete="username" autocapitalize="characters" required></div>
       <div class="field"><label class="label" for="rCode">Mã xác minh</label><input id="rCode" autocomplete="one-time-code" required></div>
       <div class="field"><label class="label" for="rPass">Mật khẩu mới (ít nhất 6 ký tự)</label><input id="rPass" type="password" autocomplete="new-password" minlength="6" required></div>
       <div class="field"><label class="label" for="rPass2">Nhập lại mật khẩu</label><input id="rPass2" type="password" autocomplete="new-password" minlength="6" required></div>
-      <button class="btn btn-in" type="submit" id="btnReg">Tạo tài khoản</button>
+      <button class="btn btn-in" type="submit" id="btnReg">Xác minh và đặt mật khẩu</button>
     </form>
     <p class="authmsg" id="authMsg" aria-live="polite"></p>
     <p class="note">Admin, quản lý, tổ trưởng: <a href="quanly.html">đăng nhập trang quản lý</a>.</p>
