@@ -30,7 +30,9 @@ function migrate(src){
     const t=teams.find(x=>x.id===w.team);
     const roster=Array.isArray(w.roster)&&w.roster.length===7?w.roster:(t&&t.roster?t.roster.slice():["OFF","OFF","OFF","OFF","OFF","OFF","OFF"]);
     const overrides=w.overrides&&typeof w.overrides==="object"?w.overrides:(t&&t.overrides?clone(t.overrides):{});
-    return {id:String(w.id),name:String(w.name||w.id),team:t?t.name:String(w.team||""),stop:String(w.stop||""),roster,overrides};
+    const o={id:String(w.id),name:String(w.name||w.id),team:t?t.name:String(w.team||""),stop:String(w.stop||""),roster,overrides};
+    if(w.unscheduled)o.unscheduled=true;
+    return o;
   });
   delete d.teams;
   d.stops.forEach(s=>{s.times=s.times||{};s.id=String(s.id||uid("d"))});
@@ -76,7 +78,7 @@ async function loadSchedule(auth){
   if(!j.ok)return {error:j.error,auth:j.auth};
   if(!j.data){cfg.workers=cfg.workers||[];return {data:Object.assign(cfg,{source:"file"})}}
   const d=migrate(j.data);d.reportUrl=cfg.reportUrl;d.source="server";
-  return {data:d};
+  return {data:d,token:j.token};
 }
 const ROLES={admin:"Admin",quanly:"Quản lý",totruong:"Tổ trưởng"};
 

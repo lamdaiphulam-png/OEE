@@ -18,8 +18,10 @@ var SHEET_LOG = 'DiemDanh';
 var SHEET_ACC = 'QuanLy';
 var SHEET_DATA = 'DuLieu';
 var SHEET_WACC = 'TaiKhoanNV';
-var WACC_HEADERS = ['Mã NV', 'Mã xác minh', 'Mật khẩu (đã mã hoá, đừng sửa)', 'Muối', 'Tạo tài khoản lúc', 'Đăng nhập cuối', 'Sai liên tiếp', 'Khoá đến'];
-var TOKEN_DAYS = 60;
+var WACC_HEADERS = ['Mã NV', 'Mã xác minh (dùng 1 lần)', 'Mật khẩu (đã mã hoá, đừng sửa)', 'Muối', 'Tạo tài khoản lúc', 'Đăng nhập cuối', 'Sai liên tiếp', 'Khoá đến', 'Họ tên', 'Mã hết hạn'];
+var TOKEN_DAYS = 180;      // phiên đăng nhập; tự gia hạn mỗi lần điện thoại có mạng
+var CODE_DAYS_ONE = 7;     // mã cấp lẻ khi công nhân yêu cầu
+var CODE_DAYS_BULK = 30;   // mã cấp hàng loạt (nhập Excel, đợt đầu)
 var LOG_HEADERS = ['Nhận lúc', 'Ngày ca', 'Mã NV', 'Họ tên', 'Tổ', 'Ca', 'Điểm đón', 'Giờ xe', 'Có mặt lúc', 'Trạng thái', 'Muộn (phút)', 'Mã thiết bị', 'Gửi trễ'];
 var ACC_HEADERS = ['Tài khoản', 'Họ tên', 'Mật khẩu', 'Vai trò (admin / quanly / totruong)', 'Tổ phụ trách (tên tổ, cách nhau dấu phẩy)'];
 var ROLES = ['admin', 'quanly', 'totruong'];
@@ -63,6 +65,7 @@ function caiDat() {
   dat.getRange('A:A').setNumberFormat('@');
   var wa = ss.getSheetByName(SHEET_WACC) || ss.insertSheet(SHEET_WACC);
   if (wa.getLastRow() === 0) { wa.appendRow(WACC_HEADERS); wa.setFrozenRows(1); }
+  else wa.getRange(1, 1, 1, WACC_HEADERS.length).setValues([WACC_HEADERS]); // bản cũ: thêm cột Họ tên, Mã hết hạn
   wa.getRange('A:D').setNumberFormat('@');
   secret_();
 }
@@ -104,13 +107,15 @@ function waccAll_() {
   if (sh.getLastRow() < 2) return out;
   var v = sh.getRange(2, 1, sh.getLastRow() - 1, WACC_HEADERS.length).getValues();
   for (var i = 0; i < v.length; i++) if (v[i][0] !== '') out.push({ row: i + 2, id: String(v[i][0]).trim(), code: String(v[i][1]).trim(), hash: String(v[i][2]), salt: String(v[i][3]),
-    created: v[i][4], last: v[i][5], fails: Number(v[i][6]) || 0, lockUntil: v[i][7] instanceof Date ? v[i][7].getTime() : Number(v[i][7]) || 0 });
+    created: v[i][4], last: v[i][5], fails: Number(v[i][6]) || 0, lockUntil: v[i][7] instanceof Date ? v[i][7].getTime() : Number(v[i][7]) || 0,
+    name: String(v[i][8] || ''), codeExp: v[i][9] instanceof Date ? v[i][9].getTime() : Number(v[i][9]) || 0 });
   return out;
 }
 function waccFind_(id) { var k = norm_(id), all = waccAll_(); for (var i = 0; i < all.length; i++) if (norm_(all[i].id) === k) return all[i]; return null; }
 function waccWrite_(a) {
   var sh = waccSheet_();
-  var row = [a.id, a.code || '', a.hash || '', a.salt || '', a.created || '', a.last || '', a.fails || 0, a.lockUntil ? new Date(a.lockUntil) : ''];
+  var row = [a.id, a.code || '', a.hash || '', a.salt || '', a.created || '', a.last || '', a.fails || 0, a.lockUntil ? new Date(a.lockUntil) : '',
+    a.name || '', a.codeExp ? new Date(a.codeExp) : ''];
   if (a.row) sh.getRange(a.row, 1, 1, row.length).setValues([row]);
   else { sh.appendRow(row); a.row = sh.getLastRow(); }
 }
@@ -126,33 +131,40 @@ function failed_(a) {
   if (a.fails >= 5) { a.lockUntil = Date.now() + 15 * 60000; a.fails = 0; }
   waccWrite_(a);
 }
+function codeValid_(a) { return !!a.code && (!a.codeExp || a.codeExp > Date.now()); }
+function newCode_() {
+  var n = 0, bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid(), Utilities.Charset.UTF_8);
+  for (var i = 0; i < 4; i++) n = n * 256 + ((bytes[i] + 256) % 256);
+  return String(100000 + n % 900000);
+}
+/** Tạo tài khoản lần đầu, hoặc đặt mật khẩu mới khi quên: cần mã xác minh còn hạn. Mã chỉ dùng được một lần. */
 function workerRegister_(d) {
-  var w = workerOf_(d.id);
-  if (!w) return { ok: false, error: 'Mã NV "' + d.id + '" không có trong danh sách công nhân. Báo quản lý.' };
-  var a = waccFind_(w.id);
-  if (!a || !a.code) return { ok: false, error: 'Bạn chưa được cấp mã xác minh. Báo quản lý để được cấp.' };
+  var a = waccFind_(d.id);
+  if (!a || !a.code) return { ok: false, error: 'Mã NV này không có mã xác minh còn hiệu lực (mỗi mã chỉ dùng được một lần). Xin quản lý cấp mã.' };
   if (locked_(a)) return { ok: false, error: 'Nhập sai quá nhiều lần. Thử lại sau 15 phút.' };
-  if (a.hash) return { ok: false, error: 'Mã NV này đã có tài khoản. Hãy đăng nhập; quên mật khẩu thì báo quản lý đặt lại.' };
+  if (!codeValid_(a)) return { ok: false, error: 'Mã xác minh đã hết hạn. Xin quản lý cấp mã mới.' };
   if (norm_(a.code) !== norm_(d.code)) { failed_(a); Utilities.sleep(600); return { ok: false, error: 'Mã xác minh không đúng.' }; }
   if (!d.pass || String(d.pass).length < 6) return { ok: false, error: 'Mật khẩu cần ít nhất 6 ký tự.' };
-  a.salt = Utilities.getUuid().slice(0, 12); a.hash = hash_(String(d.pass), a.salt); a.created = new Date(); a.last = new Date(); a.fails = 0; a.lockUntil = 0;
+  var reset = !!a.hash;
+  a.salt = Utilities.getUuid().slice(0, 12); a.hash = hash_(String(d.pass), a.salt);
+  if (!reset) a.created = new Date();
+  a.last = new Date(); a.fails = 0; a.lockUntil = 0; a.code = ''; a.codeExp = 0; // mã đã dùng
   waccWrite_(a);
-  return { ok: true, token: makeToken_(w.id, a.hash), id: w.id };
+  return { ok: true, token: makeToken_(a.id, a.hash), id: a.id, reset: reset };
 }
 function workerLogin_(d) {
   var a = waccFind_(d.id);
   if (a && locked_(a)) return { ok: false, error: 'Nhập sai quá nhiều lần. Thử lại sau 15 phút.' };
-  if (!a || !a.hash) { Utilities.sleep(600); return { ok: false, error: 'Mã NV chưa có tài khoản. Bấm "Tạo tài khoản lần đầu".' }; }
-  if (hash_(String(d.pass || ''), a.salt) !== a.hash) { failed_(a); Utilities.sleep(600); return { ok: false, error: 'Sai mật khẩu.' }; }
-  if (!workerOf_(a.id)) return { ok: false, error: 'Mã NV không còn trong danh sách công nhân. Báo quản lý.' };
+  if (!a || !a.hash) { Utilities.sleep(600); return { ok: false, error: 'Mã NV chưa có tài khoản. Bấm "Lần đầu / Quên mật khẩu" và dùng mã xác minh quản lý cấp.' }; }
+  if (hash_(String(d.pass || ''), a.salt) !== a.hash) { failed_(a); Utilities.sleep(600); return { ok: false, error: 'Sai mật khẩu. Quên mật khẩu thì xin quản lý mã xác minh mới.' }; }
   a.fails = 0; a.last = new Date(); waccWrite_(a);
   return { ok: true, token: makeToken_(a.id, a.hash), id: a.id };
 }
 function workerMe_(a) {
   var d = readData_() || {};
-  var w = workerOf_(a.id);
-  if (!w) return { ok: false, error: 'Mã NV không còn trong danh sách công nhân. Báo quản lý.', auth: false };
-  return { ok: true, data: { schema: d.schema || 3, version: d.version, updatedBy: d.updatedBy, shifts: d.shifts || {}, stops: d.stops || [], workers: [w] } };
+  var w = workerOf_(a.id) || { id: a.id, name: a.name || a.id, team: '', stop: '', roster: ['OFF', 'OFF', 'OFF', 'OFF', 'OFF', 'OFF', 'OFF'], overrides: {}, unscheduled: true };
+  a.last = new Date(); waccWrite_(a);
+  return { ok: true, token: makeToken_(a.id, a.hash), data: { schema: d.schema || 3, version: d.version, updatedBy: d.updatedBy, shifts: d.shifts || {}, stops: d.stops || [], workers: [w] } };
 }
 function workerChangePass_(a, d) {
   if (hash_(String(d.old || ''), a.salt) !== a.hash) return { ok: false, error: 'Mật khẩu cũ không đúng.' };
@@ -160,29 +172,50 @@ function workerChangePass_(a, d) {
   a.salt = Utilities.getUuid().slice(0, 12); a.hash = hash_(String(d.pass), a.salt); waccWrite_(a);
   return { ok: true, token: makeToken_(a.id, a.hash) };
 }
-/** Danh sách tài khoản công nhân cho admin/quản lý. */
+/** Danh sách tài khoản công nhân cho admin/quản lý: người trong lịch + người đã được cấp mã. Không bao giờ trả mật khẩu. */
 function workerAccounts_() {
-  var d = readData_() || { workers: [] }, byId = {};
-  waccAll_().forEach(function (a) { byId[norm_(a.id)] = a; });
-  return (d.workers || []).map(function (w) {
-    var a = byId[norm_(w.id)] || {};
-    return { id: w.id, name: w.name, team: w.team || '', code: a.code || '', active: !!a.hash, last: a.last instanceof Date ? a.last.toISOString() : '', locked: !!(a.lockUntil && a.lockUntil > Date.now()) };
-  });
+  var d = readData_() || { workers: [] }, seen = {}, out = [];
+  var wacc = {}; waccAll_().forEach(function (a) { wacc[norm_(a.id)] = a; });
+  function item(id, name, team, inSchedule) {
+    var a = wacc[norm_(id)] || {};
+    return { id: id, name: name || a.name || '', team: team || '', inSchedule: inSchedule, active: !!a.hash,
+      code: codeValid_(a) ? a.code : '', codeExp: codeValid_(a) && a.codeExp ? new Date(a.codeExp).toISOString() : '',
+      last: a.last instanceof Date ? a.last.toISOString() : '', locked: !!(a.lockUntil && a.lockUntil > Date.now()) };
+  }
+  (d.workers || []).forEach(function (w) { seen[norm_(w.id)] = 1; out.push(item(w.id, w.name, w.team, true)); });
+  Object.keys(wacc).forEach(function (k) { if (!seen[k]) out.push(item(wacc[k].id, wacc[k].name, '', false)); });
+  return out;
 }
-function saveWorkerAccounts_(changes) {
+/** Cấp mã xác minh (một người hoặc hàng loạt), mở khoá. Admin/quản lý không đặt được mật khẩu của công nhân. */
+function saveWorkerAccounts_(changes, days) {
   if (!Array.isArray(changes)) return { ok: false, error: 'Dữ liệu không hợp lệ' };
-  var all = waccAll_(), byId = {};
+  if (changes.length > 5000) return { ok: false, error: 'Tối đa 5000 dòng mỗi lần' };
+  var all = waccAll_(), byId = {}, issued = [], errors = [];
   all.forEach(function (a) { byId[norm_(a.id)] = a; });
-  var n = 0;
-  changes.forEach(function (c) {
-    if (!c || !c.id) return;
-    var a = byId[norm_(c.id)] || { id: String(c.id).trim() };
-    if (c.code !== undefined) a.code = str_(c.code, 40).trim();
-    if (c.reset) { a.hash = ''; a.salt = ''; a.fails = 0; a.lockUntil = 0; }
+  var sh = waccSheet_(), appends = [];
+  changes.forEach(function (c, i) {
+    var id = String(c && c.id || '').trim();
+    if (!id) return;
+    if (!/^[\w.\-\/]{1,30}$/.test(id)) { errors.push('Dòng ' + (i + 1) + ': mã NV "' + id + '" có ký tự lạ'); return; }
+    var a = byId[norm_(id)] || { id: id, isNew: true };
+    if (c.name) a.name = str_(c.name, 60).trim();
+    if (c.code || c.gen) {
+      var code = c.code ? str_(c.code, 40).trim() : newCode_();
+      if (code.length < 4) { errors.push('Dòng ' + (i + 1) + ': mã xác minh của ' + id + ' cần ít nhất 4 ký tự'); return; }
+      a.code = code; a.codeExp = Date.now() + (days || CODE_DAYS_BULK) * 86400000;
+      issued.push({ id: a.id, name: a.name || '', code: a.code, exp: new Date(a.codeExp).toISOString(), active: !!a.hash });
+    }
     if (c.unlock) { a.fails = 0; a.lockUntil = 0; }
-    waccWrite_(a); byId[norm_(a.id)] = a; n++;
+    byId[norm_(id)] = a;
+    if (a.isNew) { delete a.isNew; appends.push(a); } else waccWrite_(a);
   });
-  return { ok: true, saved: n };
+  if (appends.length) {
+    var start = Math.max(sh.getLastRow(), 1) + 1;
+    sh.getRange(start, 1, appends.length, WACC_HEADERS.length).setValues(appends.map(function (a) {
+      return [a.id, a.code || '', '', '', '', '', 0, '', a.name || '', a.codeExp ? new Date(a.codeExp) : ''];
+    }));
+  }
+  return { ok: true, issued: issued, errors: errors };
 }
 
 /* ---------- tài khoản ---------- */
@@ -234,8 +267,7 @@ function writeData_(obj) {
 function checkin_(d) {
   var acc = checkToken_(d.token);
   if (!acc) return { ok: false, error: 'Phiên đăng nhập hết hạn. Đăng nhập lại để gửi điểm danh.', auth: false };
-  var w = workerOf_(acc.id);
-  if (!w) return { ok: false, error: 'Mã NV không còn trong danh sách công nhân.', auth: false };
+  var w = workerOf_(acc.id) || { id: acc.id, name: acc.name || acc.id, team: '' };
   d.workerId = w.id; d.name = w.name; d.team = w.team || '';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || '')) return { ok: false, error: 'Thiếu ngày ca' };
   var sh = ss_().getSheetByName(SHEET_LOG);
@@ -338,9 +370,16 @@ function doPost(e) {
       if (!full) return json_({ ok: false, error: 'Chỉ admin và quản lý xem được tài khoản công nhân' });
       return json_({ ok: true, accounts: workerAccounts_() });
     }
+    if (d.action === 'issueCode') {
+      if (!full) return json_({ ok: false, error: 'Chỉ admin và quản lý cấp được mã xác minh' });
+      var w1 = workerOf_(d.id);
+      var r1 = saveWorkerAccounts_([{ id: w1 ? w1.id : d.id, name: d.name || (w1 && w1.name) || '', gen: true }], CODE_DAYS_ONE);
+      if (!r1.issued.length) return json_({ ok: false, error: r1.errors[0] || 'Thiếu mã NV' });
+      return json_({ ok: true, issued: r1.issued[0], inSchedule: !!workerOf_(d.id) });
+    }
     if (d.action === 'saveWorkerAccounts') {
       if (!full) return json_({ ok: false, error: 'Chỉ admin và quản lý sửa được tài khoản công nhân' });
-      return json_(saveWorkerAccounts_(d.changes));
+      return json_(saveWorkerAccounts_(d.changes, d.days));
     }
     if (d.action === 'saveData') {
       if (!full) return json_({ ok: false, error: 'Tài khoản tổ trưởng không được sửa phân ca' });

@@ -34,14 +34,18 @@ Quyền được kiểm tra trên máy chủ (Google Apps Script), không chỉ 
 
 ### Tài khoản công nhân
 
-1. Admin hoặc quản lý mở `quanly.html` → tab **Tài khoản** → **Tài khoản công nhân**. Cấp **mã xác minh** cho từng người: gõ tay (ví dụ ngày sinh `15051990`), bấm **Tạo mã ngẫu nhiên cho người chưa có**, hoặc **Nhập mã xác minh từ Excel** (cột "Mã NV" và "Mã xác minh"). Bấm **Lưu tài khoản công nhân**.
-2. **Xuất danh sách mã (Excel)** để in phiếu, phát tận tay từng người.
-3. Công nhân mở ứng dụng → **Tạo tài khoản lần đầu**: nhập mã NV, mã xác minh, đặt mật khẩu (ít nhất 6 ký tự). Mã NV gắn với ca làm và điểm đón của người đó.
-4. Lần sau đăng nhập bằng **mã NV + mật khẩu**. Phiên đăng nhập giữ 60 ngày.
-5. Quên mật khẩu: quản lý bấm **Đặt lại mật khẩu** → lưu; công nhân tạo lại tài khoản bằng mã xác minh. Nhập sai 5 lần sẽ bị khoá 15 phút (quản lý có nút **Mở khoá**).
+Admin và quản lý **không đặt, không biết mật khẩu** của công nhân. Họ chỉ **cấp mã xác minh** khi công nhân yêu cầu (lần đầu dùng hoặc quên mật khẩu). Mỗi mã **dùng một lần**: cấp lẻ hết hạn sau 7 ngày, cấp hàng loạt hết hạn sau 30 ngày.
 
-Mật khẩu được mã hoá trên máy chủ. Điểm danh luôn ghi theo người đang đăng nhập, không thể điểm danh thay người khác bằng cách chọn tên.
-Tài khoản nằm trong trang tính **QuanLy** của Google Sheet; admin thêm/sửa/xoá tài khoản ngay trong tab **Tài khoản**.
+Trong `quanly.html` → tab **Tài khoản** → **Tài khoản công nhân**:
+- **Cấp nhanh**: gõ mã NV (thêm họ tên nếu người đó chưa có trong lịch) → **Tạo mã xác minh** → mã hiện to, bấm **Sao chép** để gửi riêng.
+- **Nhập hàng loạt từ Excel**: **Tải file mẫu** (cột Mã NV, Họ tên, Mã xác minh; để trống mã thì tự tạo mã 6 số) → **Chọn file Excel** → xem trước → **Cấp mã**. Ứng dụng tự tải về file danh sách mã vừa cấp để in phiếu. Người đã có tài khoản hoặc đang có mã chờ dùng được bỏ qua, trừ khi tick "cấp lại".
+- Bảng trạng thái: đã tạo tài khoản / chờ công nhân dùng mã / chưa có mã / bị khoá / chưa có trong lịch. Nút **Cấp mã**, **Mở khoá**, **Xuất các mã đang chờ dùng**.
+
+Phía công nhân: tab **Lần đầu / Quên mật khẩu** → mã NV + mã xác minh + mật khẩu mới. Lần sau đăng nhập bằng mã NV + mật khẩu.
+
+**Phiên đăng nhập được lưu trên máy** (180 ngày, tự gia hạn mỗi lần có mạng). Khi mất mạng, ứng dụng vẫn mở được, vẫn hiện lịch đã tải, vẫn nhắc và đổ chuông; điểm danh được giữ lại và tự gửi khi có mạng. Để chắc chắn có báo thức cả khi tắt ứng dụng, tải lịch xe vào Lịch của điện thoại (.ics).
+
+Mật khẩu được mã hoá trên máy chủ. Nhập sai 5 lần bị khoá 15 phút. Điểm danh luôn ghi theo người đang đăng nhập.
 
 ## Phân ca và điểm đón (admin, quản lý)
 

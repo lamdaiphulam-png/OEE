@@ -202,37 +202,48 @@ function renderAccounts(){
   });
 }
 
-/* ================= Tài khoản công nhân (admin, quản lý) ================= */
+/* ================= Tài khoản công nhân (admin, quản lý): chỉ cấp mã xác minh, không đụng mật khẩu ================= */
+let bulkRows=null;
 async function loadWacc(){
   $("waMsg").textContent="Đang tải…";
   try{const j=await call({action:"workerAccounts"});if(!j.ok){$("waMsg").textContent=j.error;return}
-    wacc=j.accounts;waChanges={};renderWacc();$("waMsg").textContent=""}
+    wacc=j.accounts;renderWacc();$("waMsg").textContent=""}
   catch(e){$("waMsg").textContent=e.message}
 }
-function waStatus(a){const c=waChanges[a.id]||{};if(c.reset)return ["warn","Sẽ đặt lại"];if(a.locked)return ["bad","Đang bị khoá"];if(a.active)return ["ok","Đã tạo tài khoản"];return [a.code||c.code?"warn":"bad",a.code||c.code?"Chưa tạo tài khoản":"Chưa có mã xác minh"]}
-function waChange(id,patch){waChanges[id]=Object.assign(waChanges[id]||{},patch);$("waSave").disabled=false;renderWacc()}
+const fmtDate=iso=>iso?new Date(iso).toLocaleDateString("vi-VN"):"";
+function waStatus(a){if(a.locked)return ["bad","Đang bị khoá"];if(a.active)return ["ok","Đã tạo tài khoản"];if(a.code)return ["warn","Chờ công nhân dùng mã"];return ["bad","Chưa có mã"]}
 function renderWacc(){
   if(!wacc)return;
   const q=norm($("waSearch").value),f=$("waFilter").value;
-  const codeOf=a=>(waChanges[a.id]&&waChanges[a.id].code!==undefined)?waChanges[a.id].code:a.code;
-  const list=wacc.filter(a=>(!q||norm(a.id).includes(q)||norm(a.name).includes(q))&&(!f||(f==="none"&&!a.active)||(f==="nocode"&&!codeOf(a))||(f==="active"&&a.active)||(f==="locked"&&a.locked)));
-  const act=wacc.filter(a=>a.active).length;
-  $("waCount").textContent=act+" / "+wacc.length+" người đã tạo tài khoản";
+  const list=wacc.filter(a=>(!q||norm(a.id).includes(q)||norm(a.name).includes(q))&&(!f||(f==="none"&&!a.active)||(f==="code"&&a.code)||(f==="active"&&a.active)||(f==="locked"&&a.locked)||(f==="nosched"&&!a.inSchedule)));
+  $("waCount").textContent=wacc.filter(a=>a.active).length+" / "+wacc.length+" người đã tạo tài khoản";
   const tb=$("waBody");tb.innerHTML="";
   list.slice(0,300).forEach(a=>{
-    const tr=document.createElement("tr");if(waChanges[a.id])tr.className="changed";
-    const st=waStatus(a);
-    tr.innerHTML='<td class="mono">'+esc(a.id)+"</td><td>"+esc(a.name)+"</td><td>"+esc(a.team)+'</td><td><span class="tag t-'+st[0]+'">'+st[1]+"</span>"+(a.last?'<br><small class="muted">'+new Date(a.last).toLocaleString("vi-VN")+"</small>":"")+"</td>";
-    const c=document.createElement("td"),i=document.createElement("input");i.className="codein";i.value=codeOf(a)||"";i.setAttribute("aria-label","Mã xác minh "+a.id);i.placeholder="Chưa có";i.onchange=()=>waChange(a.id,{code:i.value.trim()});c.appendChild(i);tr.appendChild(c);
+    const tr=document.createElement("tr"),st=waStatus(a);
+    tr.innerHTML='<td class="mono">'+esc(a.id)+"</td><td>"+esc(a.name)+(a.inSchedule?"":' <span class="tag t-warn">chưa có trong lịch</span>')+"</td><td>"+esc(a.team)+'</td><td><span class="tag t-'+st[0]+'">'+st[1]+"</span>"+(a.last?'<br><small class="muted">dùng lần cuối '+new Date(a.last).toLocaleString("vi-VN")+"</small>":"")+'</td><td class="mono">'+(a.code?esc(a.code)+'<br><small class="muted">hết hạn '+fmtDate(a.codeExp)+"</small>":"–")+"</td>";
     const b=document.createElement("td");
-    if(a.active){const r=document.createElement("button");r.className="del";r.textContent=(waChanges[a.id]||{}).reset?"Huỷ đặt lại":"Đặt lại mật khẩu";r.onclick=()=>waChange(a.id,{reset:!(waChanges[a.id]||{}).reset});b.appendChild(r)}
-    if(a.locked){const u=document.createElement("button");u.className="del";u.style.color="var(--ok)";u.textContent=" Mở khoá";u.onclick=()=>waChange(a.id,{unlock:true});b.appendChild(u)}
+    const g=document.createElement("button");g.className="sbtn";g.textContent=a.code?"Cấp mã khác":a.active?"Cấp mã (quên mật khẩu)":"Cấp mã";g.onclick=()=>issue(a.id,"");b.appendChild(g);
+    if(a.locked){const u=document.createElement("button");u.className="del";u.style.color="var(--ok)";u.textContent=" Mở khoá";u.onclick=async()=>{try{const j=await call({action:"saveWorkerAccounts",changes:[{id:a.id,unlock:true}]});$("waMsg").textContent=j.ok?"Đã mở khoá "+a.id+".":j.error;loadWacc()}catch(e){$("waMsg").textContent=e.message}};b.appendChild(u)}
     tr.appendChild(b);tb.appendChild(tr);
   });
   if(list.length>300){const tr=document.createElement("tr");tr.innerHTML='<td colspan="6" class="muted">Đang hiện 300 người đầu. Dùng ô Tìm để xem người khác.</td>';tb.appendChild(tr)}
-  if(!list.length)tb.innerHTML='<tr><td colspan="6" class="muted">Không có ai trong mục này. Danh sách lấy từ lịch đã lưu trên máy chủ.</td></tr>';
+  if(!list.length)tb.innerHTML='<tr><td colspan="6" class="muted">Không có ai trong mục này.</td></tr>';
 }
-function randCode(){const a=new Uint32Array(1);crypto.getRandomValues(a);return String(100000+a[0]%900000)}
+async function issue(id,name){
+  id=String(id||"").trim();if(!id)return;
+  $("qBtn").disabled=true;$("waMsg").textContent="Đang tạo mã cho "+id+"…";
+  try{
+    const j=await call({action:"issueCode",id,name});
+    if(!j.ok){$("waMsg").textContent=j.error;return}
+    const x=j.issued;
+    $("qWho").textContent="Mã xác minh của "+x.id+(x.name?" · "+x.name:"")+(x.active?" (đặt lại mật khẩu)":" (tạo tài khoản lần đầu)");
+    $("qCode").textContent=x.code;$("qExp").textContent="Dùng một lần, hết hạn "+new Date(x.exp).toLocaleString("vi-VN")+"."+(j.inSchedule?"":" Mã NV này chưa có trong lịch phân ca: nhớ xếp ca và điểm đón.");
+    $("qCard").hidden=false;$("qCard").scrollIntoView({behavior:"smooth",block:"nearest"});
+    $("qId").value="";$("qName").value="";
+    await loadWacc();
+  }catch(e){$("waMsg").textContent=e.message}
+  finally{$("qBtn").disabled=false}
+}
 
 /* ================= khung chung ================= */
 function showTab(name){
@@ -371,29 +382,55 @@ $("saveAcc").onclick=async()=>{
   }catch(e){$("accMsg").textContent=e.message}
 };
 // tài khoản công nhân
-$("waSearch").oninput=renderWacc;$("waFilter").onchange=renderWacc;
-$("waGen").onclick=()=>{if(!wacc)return;let n=0;wacc.forEach(a=>{const c=waChanges[a.id]||{};if(!a.active&&!(c.code!==undefined?c.code:a.code)){waChanges[a.id]=Object.assign(c,{code:randCode()});n++}});
-  $("waSave").disabled=!Object.keys(waChanges).length;renderWacc();$("waMsg").textContent=n?"Đã tạo "+n+" mã. Bấm \"Lưu tài khoản công nhân\", rồi \"Xuất danh sách mã\" để in phát cho công nhân.":"Ai chưa có tài khoản cũng đã có mã."};
-$("waOut").onclick=async()=>{if(!wacc)return;
-  if(Object.keys(waChanges).length){$("waMsg").textContent="Lưu thay đổi trước khi xuất danh sách.";return}
-  try{const blob=await window.XeDonExcel.exportSimple("MaXacMinh",[["Mã NV","Họ tên","Tổ","Mã xác minh","Trạng thái"]].concat(wacc.map(a=>[a.id,a.name,a.team,a.code,a.active?"Đã tạo tài khoản":"Chưa tạo"])),[10,26,14,14,18]);
-    saveBlob("ma-xac-minh-"+ymd(new Date())+".xlsx",blob);$("waMsg").textContent="Đã xuất. File có mã xác minh: giữ kín, chỉ phát cho đúng người."}
+$("waSearch").oninput=renderWacc;$("waFilter").onchange=renderWacc;$("waReload").onclick=loadWacc;
+$("qForm").onsubmit=e=>{e.preventDefault();issue($("qId").value,$("qName").value.trim())};
+$("qCopy").onclick=()=>{const t=$("qWho").textContent+": "+$("qCode").textContent;navigator.clipboard.writeText(t).then(()=>{$("qCopy").textContent="Đã chép"},()=>{const r=document.createRange();r.selectNodeContents($("qCode"));getSelection().removeAllRanges();getSelection().addRange(r)});setTimeout(()=>$("qCopy").textContent="Sao chép",2000)};
+$("waOut").onclick=async()=>{if(!wacc)return;const rows=wacc.filter(a=>a.code);
+  if(!rows.length){$("waMsg").textContent="Không có mã nào đang chờ dùng.";return}
+  try{const blob=await window.XeDonExcel.exportSimple("MaXacMinh",[["Mã NV","Họ tên","Tổ","Mã xác minh","Hết hạn","Dùng để"]].concat(rows.map(a=>[a.id,a.name,a.team,a.code,fmtDate(a.codeExp),a.active?"Đặt lại mật khẩu":"Tạo tài khoản lần đầu"])),[10,26,14,14,12,22]);
+    saveBlob("ma-xac-minh-"+ymd(new Date())+".xlsx",blob);$("waMsg").textContent="Đã xuất "+rows.length+" mã. File này là thông tin bí mật: chỉ phát cho đúng người."}
   catch(e){$("waMsg").textContent=e.message}};
-$("waFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f||!wacc)return;
-  try{const t=await window.XeDonExcel.readRows(f,["ma nv","ma xac minh"]);
-    if(!t){$("waMsg").textContent="Không thấy trang nào có cột \"Mã NV\" và \"Mã xác minh\".";return}
-    const ids=Object.fromEntries(wacc.map(a=>[norm(a.id),a.id]));let ok=0;const miss=[];
-    t.rows.forEach(r=>{const id=ids[norm(r.get("ma nv"))],code=r.get("ma xac minh");if(!id){if(r.get("ma nv"))miss.push(r.get("ma nv"));return}if(code){waChanges[id]=Object.assign(waChanges[id]||{},{code});ok++}});
-    $("waSave").disabled=!Object.keys(waChanges).length;renderWacc();
-    $("waMsg").textContent="Đã đọc "+ok+" mã từ trang "+t.sheet+"."+(miss.length?" Không có trong danh sách: "+miss.slice(0,8).join(", ")+(miss.length>8?"…":"")+".":"")+" Bấm \"Lưu tài khoản công nhân\"."}
-  catch(err){$("waMsg").textContent=err.message||"Không đọc được file."}};
+$("bkTpl").onclick=async()=>{try{const blob=await window.XeDonExcel.exportSimple("TaiKhoan",[["Mã NV","Họ tên","Mã xác minh"],["NV001","Nguyễn Văn A",""],["NV002","Trần Thị B","15051990"]],[10,26,16]);saveBlob("mau-tai-khoan-cong-nhan.xlsx",blob)}catch(e){$("waMsg").textContent=e.message}};
+$("waFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+  $("bulkBox").hidden=true;bulkRows=null;
+  try{
+    if(!wacc)await loadWacc();
+    const t=await window.XeDonExcel.readRows(f,["ma nv"]);
+    if(!t){$("waMsg").textContent="Không thấy trang nào có cột \"Mã NV\". Bấm \"Tải file mẫu\" để xem cách điền.";return}
+    const known=Object.fromEntries((wacc||[]).map(a=>[norm(a.id),a])),seen=new Set(),rows=[],errs=[];let skip=0;
+    t.rows.forEach(r=>{const id=r.get("ma nv"),name=r.get("ho ten"),code=r.get("ma xac minh");
+      if(!id)return;
+      if(!/^[\w.\-\/]{1,30}$/.test(id)){errs.push("Dòng "+r.line+": mã NV \""+id+"\" có ký tự lạ (khoảng trắng, dấu…)");return}
+      if(seen.has(norm(id))){errs.push("Dòng "+r.line+": mã NV "+id+" bị trùng");return}seen.add(norm(id));
+      if(code&&code.length<4){errs.push("Dòng "+r.line+": mã xác minh của "+id+" cần ít nhất 4 ký tự");return}
+      const k=known[norm(id)];
+      if(k&&(k.active||k.code)&&!code&&!$("bkAgain").checked){skip++;return}
+      rows.push({id:k?k.id:id,name:name||undefined,code:code||undefined,gen:!code,isNew:!k,again:!!(k&&k.active)});
+    });
+    const ul=$("bulkList");ul.innerHTML="";
+    const add=t=>{const li=document.createElement("li");li.textContent=t;ul.appendChild(li)};
+    if(errs.length){$("bulkBox").className="ximport bad";$("bulkTitle").textContent="Có "+errs.length+" lỗi trong file, sửa rồi chọn lại";errs.slice(0,30).forEach(add);$("bulkGo").hidden=true}
+    else{
+      bulkRows=rows;$("bulkBox").className="ximport ok";$("bulkTitle").textContent="Trang "+t.sheet+": sẽ cấp mã cho "+rows.length+" người";
+      add(rows.filter(r=>r.isNew).length+" mã NV mới (chưa có trong danh sách tài khoản)");
+      add(rows.filter(r=>r.code).length+" người dùng mã ghi trong file, "+rows.filter(r=>r.gen).length+" người được tạo mã 6 số tự động");
+      if(rows.some(r=>r.again))add(rows.filter(r=>r.again).length+" người đã có tài khoản sẽ được cấp mã để đặt lại mật khẩu");
+      if(skip)add(skip+" người đã có tài khoản hoặc đang có mã chờ dùng được bỏ qua");
+      $("bulkGo").hidden=!rows.length;
+    }
+    $("bulkBox").hidden=false;
+  }catch(err){$("waMsg").textContent=err.message||"Không đọc được file."}};
 document.querySelector('label[for="waFile"]').onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("waFile").click()}};
-$("waSave").onclick=async()=>{
-  const changes=Object.entries(waChanges).map(([id,c])=>({id,...c}));if(!changes.length)return;
-  $("waSave").disabled=true;$("waMsg").textContent="Đang lưu…";
-  try{const j=await call({action:"saveWorkerAccounts",changes});if(!j.ok){$("waMsg").textContent=j.error;$("waSave").disabled=false;return}
-    await loadWacc();$("waMsg").textContent="Đã lưu "+j.saved+" tài khoản công nhân."}
-  catch(e){$("waMsg").textContent=e.message;$("waSave").disabled=false}};
+$("bulkCancel").onclick=()=>{bulkRows=null;$("bulkBox").hidden=true};
+$("bulkGo").onclick=async()=>{if(!bulkRows)return;$("bulkGo").disabled=true;$("bulkTitle").textContent="Đang cấp mã…";
+  try{const j=await call({action:"saveWorkerAccounts",changes:bulkRows.map(r=>({id:r.id,name:r.name,code:r.code,gen:r.gen})),days:30});
+    if(!j.ok){$("bulkTitle").textContent=j.error;return}
+    $("bulkBox").hidden=true;bulkRows=null;
+    if(j.issued.length){const blob=await window.XeDonExcel.exportSimple("MaXacMinh",[["Mã NV","Họ tên","Mã xác minh","Hết hạn"]].concat(j.issued.map(x=>[x.id,x.name,x.code,fmtDate(x.exp)])),[10,26,14,12]);saveBlob("ma-xac-minh-moi-cap-"+ymd(new Date())+".xlsx",blob)}
+    await loadWacc();
+    $("waMsg").textContent="Đã cấp "+j.issued.length+" mã và tải về file danh sách mã vừa cấp."+(j.errors.length?" Lỗi: "+j.errors.slice(0,5).join("; "):"");
+  }catch(e){$("bulkTitle").textContent=e.message}
+  finally{$("bulkGo").disabled=false}};
 
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
 
