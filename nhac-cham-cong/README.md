@@ -15,9 +15,11 @@ Không cần App Store hay CH Play, không cần tài khoản, chạy được k
 
 ## Lưu trữ dữ liệu
 
-- Dữ liệu cá nhân (phân ca, đổi ca, lịch sử 60 ngày, cài đặt nhắc) nằm trong bộ nhớ của ứng dụng trên điện thoại.
-- **Xuất file sao lưu** / **Nhập file sao lưu** để chuyển sang máy mới hoặc khôi phục.
-- Lịch sử 14 ngày có thể **Sao chép CSV** để gửi tổ trưởng qua Zalo hoặc Excel.
+- Trên điện thoại công nhân chỉ có lịch sử 60 ngày và cài đặt nhắc. Điểm danh được gửi về Google Sheet.
+- **Sao lưu và khôi phục chỉ dành cho admin và quản lý**: trong `quanly.html`, tab **Phân ca và điểm đón**, mục **Sao lưu và khôi phục**.
+  - **Xuất file sao lưu** (.json): toàn bộ ca, điểm đón, công nhân, phân ca, đổi ca; có thể kèm điểm danh trong một khoảng ngày.
+  - **Nhập file sao lưu**: xem trước thay đổi, khôi phục vào bản đang sửa, rồi bấm **Lưu cho mọi người**.
+- Tổ trưởng và công nhân không có chức năng sao lưu hay khôi phục.
 
 ## Phân quyền
 

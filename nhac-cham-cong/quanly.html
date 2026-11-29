@@ -121,6 +121,26 @@
     </div>
 
     <div class="panel">
+      <h3>Sao lưu và khôi phục</h3>
+      <p class="note" style="margin:0">File sao lưu (.json) chứa toàn bộ ca, điểm đón, công nhân, phân ca và đổi ca. Có thể kèm điểm danh trong một khoảng ngày để lưu trữ. Khi khôi phục, chỉ lịch được nạp vào bản đang sửa; điểm danh vẫn nằm trong Google Sheet.</p>
+      <div class="filters">
+        <label style="display:flex;gap:8px;align-items:center;font-size:.9rem"><input type="checkbox" id="bkAtt" checked style="width:auto"> Kèm điểm danh</label>
+        <div class="field"><label class="label" for="bkFrom">Từ ngày</label><input type="date" id="bkFrom"></div>
+        <div class="field"><label class="label" for="bkTo">Đến ngày</label><input type="date" id="bkTo"></div>
+      </div>
+      <div class="inline">
+        <button class="sbtn" id="btnBackup">Xuất file sao lưu</button>
+        <label class="sbtn primary" for="fileRestore" tabindex="0">Nhập file sao lưu</label>
+        <input type="file" id="fileRestore" class="filein" accept=".json,application/json">
+      </div>
+      <p class="note" id="bkMsg" aria-live="polite"></p>
+      <div class="ximport" id="bkImport" hidden>
+        <h4 id="bkTitle"></h4><ul id="bkList"></ul>
+        <div class="inline"><button class="sbtn primary" id="bkApply">Khôi phục vào bản đang sửa</button><button class="sbtn" id="bkCancel">Huỷ</button></div>
+      </div>
+    </div>
+
+    <div class="panel">
       <div class="panel-head" style="margin:0"><h3>Công nhân và phân ca</h3><span class="label" id="wCount"></span></div>
       <div class="filters">
         <div class="field"><label class="label" for="wSearch">Tìm</label><input id="wSearch" type="search" placeholder="Mã NV hoặc tên"></div>
