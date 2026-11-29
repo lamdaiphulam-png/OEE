@@ -211,6 +211,7 @@ function showDash(){
     draft=clone(TT);
     try{const saved=JSON.parse(localStorage.getItem(DRAFT)||"null");if(saved&&saved.data){draft=migrate(saved.data);draft.reportUrl=TT.reportUrl;dirty=true;msg("Đã mở lại bản đang sửa chưa lưu từ lần trước.",true)}}catch(e){}
     $("ovDate").value=ymd(addDays(new Date(),1));
+    $("bkTo").value=ymd(new Date());$("bkFrom").value=ymd(addDays(new Date(),-30));
     renderSaveBar();renderPlan();
   }
   let tab="report";try{tab=sessionStorage.getItem(KEY+"-tab")||"report"}catch(e){}
@@ -285,6 +286,42 @@ document.querySelector('label[for="fileXlsx"]').onkeydown=e=>{if(e.key==="Enter"
 $("xCancel").onclick=()=>{pendingImport=null;$("xImport").hidden=true};
 $("xApply").onclick=()=>{if(!pendingImport)return;pendingImport.reportUrl=draft.reportUrl;draft=pendingImport;pendingImport=null;$("xImport").hidden=true;
   $("xlsxMsg").textContent="Đã áp dụng vào bản đang sửa. Kiểm tra rồi bấm \"Lưu cho mọi người\".";edited()};
+// sao lưu và khôi phục (chỉ admin, quản lý)
+let pendingRestore=null;
+$("btnBackup").onclick=async()=>{
+  if(!full())return;
+  const out={app:"nhac-xe-don-saoluu",v:3,exported:new Date().toISOString(),by:mgr.name||mgr.user,data:clone(draft)};
+  delete out.data.source;delete out.data.reportUrl;
+  if($("bkAtt").checked){
+    const from=$("bkFrom").value,to=$("bkTo").value;
+    if(!from||!to||from>to){$("bkMsg").textContent="Chọn khoảng ngày hợp lệ cho điểm danh.";return}
+    $("bkMsg").textContent="Đang lấy điểm danh từ máy chủ…";
+    try{const j=await call({action:"report",from,to});if(!j.ok){$("bkMsg").textContent=j.error;return}out.attendance={from,to,rows:j.rows}}
+    catch(e){$("bkMsg").textContent=e.message;return}
+  }
+  saveBlob("sao-luu-xe-don-"+ymd(new Date())+".json",new Blob([JSON.stringify(out,null,1)],{type:"application/json"}));
+  $("bkMsg").textContent="Đã xuất file sao lưu ("+out.data.workers.length+" công nhân"+(out.attendance?", "+out.attendance.rows.length+" lượt điểm danh":"")+"). Cất file trong Google Drive hoặc máy tính.";
+};
+$("fileRestore").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f||!full())return;
+  $("bkImport").hidden=true;pendingRestore=null;
+  try{
+    const j=JSON.parse(await f.text());
+    if(j.app==="nhac-xe-don")throw new Error("Đây là file sao lưu cá nhân của công nhân (bản cũ), không chứa lịch phân ca.");
+    if(j.app!=="nhac-xe-don-saoluu"||!j.data)throw new Error("File không đúng. Chọn file sao lưu do trang quản lý xuất ra.");
+    const d=migrate(j.data);
+    if(!d.shifts||!Object.keys(d.shifts).length||!Array.isArray(d.workers))throw new Error("File sao lưu thiếu dữ liệu ca hoặc công nhân.");
+    d.reportUrl=draft.reportUrl;pendingRestore=d;
+    const ch=window.XeDonExcel.diff(draft,d);
+    $("bkTitle").textContent="File sao lưu ngày "+(j.exported?new Date(j.exported).toLocaleString("vi-VN"):"?")+(j.by?" của "+j.by:"")+": "+d.workers.length+" công nhân, "+d.stops.length+" điểm đón.";
+    $("bkList").innerHTML="";(ch.length?ch:["Giống hệt bản đang sửa."]).forEach(t=>{const li=document.createElement("li");li.textContent=t;$("bkList").appendChild(li)});
+    $("bkApply").hidden=!ch.length;$("bkImport").className="ximport ok";$("bkImport").hidden=false;$("bkMsg").textContent="";
+  }catch(err){$("bkMsg").textContent=err instanceof SyntaxError?"File không đọc được.":err.message}
+};
+document.querySelector('label[for="fileRestore"]').onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("fileRestore").click()}};
+$("bkCancel").onclick=()=>{pendingRestore=null;$("bkImport").hidden=true};
+$("bkApply").onclick=()=>{if(!pendingRestore)return;draft=pendingRestore;pendingRestore=null;$("bkImport").hidden=true;
+  $("bkMsg").textContent="Đã khôi phục vào bản đang sửa. Kiểm tra rồi bấm \"Lưu cho mọi người\".";edited()};
 // tài khoản
 $("addAcc").onclick=()=>{accounts.push({user:"",name:"",role:"totruong",teams:[],pass:"",isNew:true});renderAccounts()};
 $("saveAcc").onclick=async()=>{

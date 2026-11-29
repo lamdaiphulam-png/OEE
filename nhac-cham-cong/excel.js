@@ -180,5 +180,5 @@ function diff(a,b){
   return out;
 }
 
-window.XeDonExcel={exportWorkbook,importFile};
+window.XeDonExcel={exportWorkbook,importFile,diff};
 })();

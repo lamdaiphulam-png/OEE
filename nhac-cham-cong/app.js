@@ -342,22 +342,6 @@ $("btnIcs").onclick=()=>{
   saveFile("xe-don-"+S.me+"-"+ymd(new Date())+".ics",text,"text/calendar");
   alertUser("warn","Đã tạo lịch "+count+" chuyến xe","Mở file vừa tải và chọn Thêm vào Lịch. Báo thức sẽ kêu cả khi ứng dụng đang tắt.");
 };
-$("btnBackup").onclick=()=>{
-  const data={app:"nhac-xe-don",v:2,exported:new Date().toISOString(),me:S.me,log:S.log,early:S.early,lead1:S.lead1,lead2:S.lead2,evening:S.evening,startedAt:S.startedAt,tone:S.tone,vol:S.vol,vibrate:S.vibrate};
-  saveFile("sao-luu-xe-don-"+(S.me||"")+"-"+ymd(new Date())+".json",JSON.stringify(data,null,1),"application/json");
-  $("backupMsg").textContent="Đã xuất file sao lưu. Giữ file này trong Zalo hoặc Google Drive.";
-};
-$("fileRestore").onchange=e=>{
-  const f=e.target.files[0];if(!f)return;
-  f.text().then(t=>{
-    const d=JSON.parse(t);if(d.app!=="nhac-xe-don"||typeof d.log!=="object")throw 0;
-    ["me","log","early","lead1","lead2","evening","startedAt","tone","vol","vibrate"].forEach(k=>{if(d[k]!==undefined)S[k]=d[k]});
-    save();renderSettings();renderEverything();
-    $("backupMsg").textContent="Đã khôi phục dữ liệu từ "+f.name+".";
-  }).catch(()=>{$("backupMsg").textContent="File không đúng. Chọn file sao lưu do ứng dụng này xuất ra."});
-  e.target.value="";
-};
-document.querySelector('label[for="fileRestore"]').onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("fileRestore").click()}};
 
 /* ---------- install + offline ---------- */
 let deferredPrompt=null;
