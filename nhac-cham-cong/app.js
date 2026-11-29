@@ -498,7 +498,9 @@ $("btnInstall").onclick=async()=>{if(!deferredPrompt)return;deferredPrompt.promp
 window.addEventListener("appinstalled",()=>{$("installed").hidden=false;$("btnInstall").hidden=true});
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
   navigator.serviceWorker.register("sw.js").then(reg=>{
-    const offer=w=>showBanner("ok","Có phiên bản ứng dụng mới.",()=>{w.postMessage("skipWaiting")});
+    const offer=w=>{w.postMessage("skipWaiting")};
+    setInterval(()=>reg.update().catch(()=>{}),30*60000);
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)reg.update().catch(()=>{})});
     if(reg.waiting&&navigator.serviceWorker.controller)offer(reg.waiting);
     reg.addEventListener("updatefound",()=>{const w=reg.installing;w&&w.addEventListener("statechange",()=>{if(w.state==="installed"&&navigator.serviceWorker.controller)offer(w)})});
   }).catch(()=>{});

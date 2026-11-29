@@ -1,10 +1,11 @@
 // Đổi số phiên bản khi sửa index.html / app.js / style.css để máy người dùng nhận bản mới.
-const VERSION = "xe-don-v4";
+const VERSION = "xe-don-v5";
 const SHELL = ["./", "index.html", "style.css", "app.js", "quanly.html", "quanly.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png", "data/lich-xe.json"];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)));
+  // Bản mới tự thay bản cũ ngay, trang sẽ tự tải lại.
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
