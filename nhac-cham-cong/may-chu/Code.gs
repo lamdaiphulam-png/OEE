@@ -6,7 +6,9 @@
  *      admin    : toàn quyền, quản lý tài khoản
  *      quanly   : toàn quyền phân ca, điểm đón, xem điểm danh tất cả
  *      totruong : chỉ xem điểm danh của tổ mình, không sửa phân ca
- *    Công nhân không cần tài khoản: chỉ xem lịch và gửi điểm danh.
+ *  - Tài khoản công nhân (trang tính TaiKhoanNV): đăng nhập bằng Mã NV + mật khẩu.
+ *    Lần đầu tự tạo tài khoản bằng Mã NV + Mã xác minh do admin/quản lý cấp.
+ *    Công nhân chỉ nhận lịch của chính mình và chỉ điểm danh cho chính mình.
  *
  * Cài đặt / cập nhật: xem README.md trong thư mục này.
  * Sau khi dán bản mới: chạy hàm caiDat một lần, rồi Triển khai → Quản lý các bản triển khai → Sửa → Phiên bản mới.
@@ -15,6 +17,9 @@
 var SHEET_LOG = 'DiemDanh';
 var SHEET_ACC = 'QuanLy';
 var SHEET_DATA = 'DuLieu';
+var SHEET_WACC = 'TaiKhoanNV';
+var WACC_HEADERS = ['Mã NV', 'Mã xác minh', 'Mật khẩu (đã mã hoá, đừng sửa)', 'Muối', 'Tạo tài khoản lúc', 'Đăng nhập cuối', 'Sai liên tiếp', 'Khoá đến'];
+var TOKEN_DAYS = 60;
 var LOG_HEADERS = ['Nhận lúc', 'Ngày ca', 'Mã NV', 'Họ tên', 'Tổ', 'Ca', 'Điểm đón', 'Giờ xe', 'Có mặt lúc', 'Trạng thái', 'Muộn (phút)', 'Mã thiết bị', 'Gửi trễ'];
 var ACC_HEADERS = ['Tài khoản', 'Họ tên', 'Mật khẩu', 'Vai trò (admin / quanly / totruong)', 'Tổ phụ trách (tên tổ, cách nhau dấu phẩy)'];
 var ROLES = ['admin', 'quanly', 'totruong'];
@@ -56,6 +61,128 @@ function caiDat() {
   }
   var dat = ss.getSheetByName(SHEET_DATA) || ss.insertSheet(SHEET_DATA);
   dat.getRange('A:A').setNumberFormat('@');
+  var wa = ss.getSheetByName(SHEET_WACC) || ss.insertSheet(SHEET_WACC);
+  if (wa.getLastRow() === 0) { wa.appendRow(WACC_HEADERS); wa.setFrozenRows(1); }
+  wa.getRange('A:D').setNumberFormat('@');
+  secret_();
+}
+
+/* ---------- bảo mật: băm mật khẩu, phiên đăng nhập ---------- */
+function secret_() {
+  var props = PropertiesService.getScriptProperties();
+  var s = props.getProperty('SECRET');
+  if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); props.setProperty('SECRET', s); }
+  return s;
+}
+function b64_(bytes) { return Utilities.base64EncodeWebSafe(bytes).replace(/=+$/, ''); }
+function hash_(pass, salt) {
+  var h = salt + '|' + pass;
+  for (var i = 0; i < 300; i++) h = b64_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, h + '|' + salt, Utilities.Charset.UTF_8));
+  return h;
+}
+function sign_(payload) { return b64_(Utilities.computeHmacSha256Signature(payload, secret_())).slice(0, 32); }
+function makeToken_(id, passHash) {
+  var exp = Date.now() + TOKEN_DAYS * 86400000;
+  var payload = encodeURIComponent(id) + '.' + exp + '.' + passHash.slice(0, 10);
+  return payload + '.' + sign_(payload);
+}
+/** Trả về {id, row} nếu phiên hợp lệ; đổi hoặc đặt lại mật khẩu làm mọi phiên cũ hết hạn. */
+function checkToken_(tok) {
+  var p = String(tok || '').split('.');
+  if (p.length !== 4) return null;
+  var payload = p[0] + '.' + p[1] + '.' + p[2];
+  if (sign_(payload) !== p[3] || Number(p[1]) < Date.now()) return null;
+  var id = decodeURIComponent(p[0]), acc = waccFind_(id);
+  if (!acc || !acc.hash || acc.hash.slice(0, 10) !== p[2]) return null;
+  return acc;
+}
+
+/* ---------- tài khoản công nhân ---------- */
+function waccSheet_() { var sh = ss_().getSheetByName(SHEET_WACC); if (!sh) { caiDat(); sh = ss_().getSheetByName(SHEET_WACC); } return sh; }
+function waccAll_() {
+  var sh = waccSheet_(), out = [];
+  if (sh.getLastRow() < 2) return out;
+  var v = sh.getRange(2, 1, sh.getLastRow() - 1, WACC_HEADERS.length).getValues();
+  for (var i = 0; i < v.length; i++) if (v[i][0] !== '') out.push({ row: i + 2, id: String(v[i][0]).trim(), code: String(v[i][1]).trim(), hash: String(v[i][2]), salt: String(v[i][3]),
+    created: v[i][4], last: v[i][5], fails: Number(v[i][6]) || 0, lockUntil: v[i][7] instanceof Date ? v[i][7].getTime() : Number(v[i][7]) || 0 });
+  return out;
+}
+function waccFind_(id) { var k = norm_(id), all = waccAll_(); for (var i = 0; i < all.length; i++) if (norm_(all[i].id) === k) return all[i]; return null; }
+function waccWrite_(a) {
+  var sh = waccSheet_();
+  var row = [a.id, a.code || '', a.hash || '', a.salt || '', a.created || '', a.last || '', a.fails || 0, a.lockUntil ? new Date(a.lockUntil) : ''];
+  if (a.row) sh.getRange(a.row, 1, 1, row.length).setValues([row]);
+  else { sh.appendRow(row); a.row = sh.getLastRow(); }
+}
+function workerOf_(id) {
+  var d = readData_(); if (!d || !d.workers) return null;
+  var k = norm_(id);
+  for (var i = 0; i < d.workers.length; i++) if (norm_(d.workers[i].id) === k) return d.workers[i];
+  return null;
+}
+function locked_(a) { return a.lockUntil && a.lockUntil > Date.now(); }
+function failed_(a) {
+  a.fails = (a.fails || 0) + 1;
+  if (a.fails >= 5) { a.lockUntil = Date.now() + 15 * 60000; a.fails = 0; }
+  waccWrite_(a);
+}
+function workerRegister_(d) {
+  var w = workerOf_(d.id);
+  if (!w) return { ok: false, error: 'Mã NV "' + d.id + '" không có trong danh sách công nhân. Báo quản lý.' };
+  var a = waccFind_(w.id);
+  if (!a || !a.code) return { ok: false, error: 'Bạn chưa được cấp mã xác minh. Báo quản lý để được cấp.' };
+  if (locked_(a)) return { ok: false, error: 'Nhập sai quá nhiều lần. Thử lại sau 15 phút.' };
+  if (a.hash) return { ok: false, error: 'Mã NV này đã có tài khoản. Hãy đăng nhập; quên mật khẩu thì báo quản lý đặt lại.' };
+  if (norm_(a.code) !== norm_(d.code)) { failed_(a); Utilities.sleep(600); return { ok: false, error: 'Mã xác minh không đúng.' }; }
+  if (!d.pass || String(d.pass).length < 6) return { ok: false, error: 'Mật khẩu cần ít nhất 6 ký tự.' };
+  a.salt = Utilities.getUuid().slice(0, 12); a.hash = hash_(String(d.pass), a.salt); a.created = new Date(); a.last = new Date(); a.fails = 0; a.lockUntil = 0;
+  waccWrite_(a);
+  return { ok: true, token: makeToken_(w.id, a.hash), id: w.id };
+}
+function workerLogin_(d) {
+  var a = waccFind_(d.id);
+  if (a && locked_(a)) return { ok: false, error: 'Nhập sai quá nhiều lần. Thử lại sau 15 phút.' };
+  if (!a || !a.hash) { Utilities.sleep(600); return { ok: false, error: 'Mã NV chưa có tài khoản. Bấm "Tạo tài khoản lần đầu".' }; }
+  if (hash_(String(d.pass || ''), a.salt) !== a.hash) { failed_(a); Utilities.sleep(600); return { ok: false, error: 'Sai mật khẩu.' }; }
+  if (!workerOf_(a.id)) return { ok: false, error: 'Mã NV không còn trong danh sách công nhân. Báo quản lý.' };
+  a.fails = 0; a.last = new Date(); waccWrite_(a);
+  return { ok: true, token: makeToken_(a.id, a.hash), id: a.id };
+}
+function workerMe_(a) {
+  var d = readData_() || {};
+  var w = workerOf_(a.id);
+  if (!w) return { ok: false, error: 'Mã NV không còn trong danh sách công nhân. Báo quản lý.', auth: false };
+  return { ok: true, data: { schema: d.schema || 3, version: d.version, updatedBy: d.updatedBy, shifts: d.shifts || {}, stops: d.stops || [], workers: [w] } };
+}
+function workerChangePass_(a, d) {
+  if (hash_(String(d.old || ''), a.salt) !== a.hash) return { ok: false, error: 'Mật khẩu cũ không đúng.' };
+  if (!d.pass || String(d.pass).length < 6) return { ok: false, error: 'Mật khẩu mới cần ít nhất 6 ký tự.' };
+  a.salt = Utilities.getUuid().slice(0, 12); a.hash = hash_(String(d.pass), a.salt); waccWrite_(a);
+  return { ok: true, token: makeToken_(a.id, a.hash) };
+}
+/** Danh sách tài khoản công nhân cho admin/quản lý. */
+function workerAccounts_() {
+  var d = readData_() || { workers: [] }, byId = {};
+  waccAll_().forEach(function (a) { byId[norm_(a.id)] = a; });
+  return (d.workers || []).map(function (w) {
+    var a = byId[norm_(w.id)] || {};
+    return { id: w.id, name: w.name, team: w.team || '', code: a.code || '', active: !!a.hash, last: a.last instanceof Date ? a.last.toISOString() : '', locked: !!(a.lockUntil && a.lockUntil > Date.now()) };
+  });
+}
+function saveWorkerAccounts_(changes) {
+  if (!Array.isArray(changes)) return { ok: false, error: 'Dữ liệu không hợp lệ' };
+  var all = waccAll_(), byId = {};
+  all.forEach(function (a) { byId[norm_(a.id)] = a; });
+  var n = 0;
+  changes.forEach(function (c) {
+    if (!c || !c.id) return;
+    var a = byId[norm_(c.id)] || { id: String(c.id).trim() };
+    if (c.code !== undefined) a.code = str_(c.code, 40).trim();
+    if (c.reset) { a.hash = ''; a.salt = ''; a.fails = 0; a.lockUntil = 0; }
+    if (c.unlock) { a.fails = 0; a.lockUntil = 0; }
+    waccWrite_(a); byId[norm_(a.id)] = a; n++;
+  });
+  return { ok: true, saved: n };
 }
 
 /* ---------- tài khoản ---------- */
@@ -105,7 +232,12 @@ function writeData_(obj) {
 
 /* ---------- điểm danh ---------- */
 function checkin_(d) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || '') || !d.workerId) return { ok: false, error: 'Thiếu ngày hoặc mã NV' };
+  var acc = checkToken_(d.token);
+  if (!acc) return { ok: false, error: 'Phiên đăng nhập hết hạn. Đăng nhập lại để gửi điểm danh.', auth: false };
+  var w = workerOf_(acc.id);
+  if (!w) return { ok: false, error: 'Mã NV không còn trong danh sách công nhân.', auth: false };
+  d.workerId = w.id; d.name = w.name; d.team = w.team || '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || '')) return { ok: false, error: 'Thiếu ngày ca' };
   var sh = ss_().getSheetByName(SHEET_LOG);
   if (!sh) { caiDat(); sh = ss_().getSheetByName(SHEET_LOG); }
   var row = [new Date(), "'" + d.date, str_(d.workerId, 30), str_(d.name), str_(d.team), str_(d.shift, 20), str_(d.stop),
@@ -170,7 +302,6 @@ function saveAccounts_(m, list) {
 function doGet(e) {
   var p = e.parameter || {};
   if (p.action === 'ping') return json_({ ok: true });
-  if (p.action === 'data') return json_({ ok: true, data: readData_() });
   return json_({ ok: false, error: 'Không rõ yêu cầu' });
 }
 
@@ -181,6 +312,13 @@ function doPost(e) {
   lock.waitLock(15000);
   try {
     if (d.action === 'checkin') return json_(checkin_(d));
+    if (d.action === 'workerLogin') return json_(workerLogin_(d));
+    if (d.action === 'workerRegister') return json_(workerRegister_(d));
+    if (d.action === 'me' || d.action === 'workerChangePass') {
+      var acc = checkToken_(d.token);
+      if (!acc) return json_({ ok: false, error: 'Phiên đăng nhập hết hạn. Đăng nhập lại.', auth: false });
+      return json_(d.action === 'me' ? workerMe_(acc) : workerChangePass_(acc, d));
+    }
 
     var m = auth_(d.user, d.pass);
     if (!m) { Utilities.sleep(800); return json_({ ok: false, error: 'Sai tài khoản hoặc mật khẩu', auth: false }); }
@@ -188,6 +326,22 @@ function doPost(e) {
 
     if (d.action === 'login') return json_({ ok: true, manager: m });
     if (d.action === 'report') return json_(report_(m, d.from || d.date, d.to || d.date));
+    if (d.action === 'data') {
+      var x0 = readData_();
+      if (x0 && m.role === 'totruong') {
+        var sc = m.teams.map(norm_);
+        x0.workers = (x0.workers || []).filter(function (w) { return sc.indexOf(norm_(w.team)) >= 0; });
+      }
+      return json_({ ok: true, data: x0 });
+    }
+    if (d.action === 'workerAccounts') {
+      if (!full) return json_({ ok: false, error: 'Chỉ admin và quản lý xem được tài khoản công nhân' });
+      return json_({ ok: true, accounts: workerAccounts_() });
+    }
+    if (d.action === 'saveWorkerAccounts') {
+      if (!full) return json_({ ok: false, error: 'Chỉ admin và quản lý sửa được tài khoản công nhân' });
+      return json_(saveWorkerAccounts_(d.changes));
+    }
     if (d.action === 'saveData') {
       if (!full) return json_({ ok: false, error: 'Tài khoản tổ trưởng không được sửa phân ca' });
       var x = d.data;

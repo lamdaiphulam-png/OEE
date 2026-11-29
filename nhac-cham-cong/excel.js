@@ -180,5 +180,25 @@ function diff(a,b){
   return out;
 }
 
-window.XeDonExcel={exportWorkbook,importFile,diff};
+/* Bảng đơn giản: xuất một trang, đọc dòng từ trang đầu tiên có đủ các cột cần. */
+async function exportSimple(sheetName,aoa,widths){
+  const X=await loadLib(),wb=X.utils.book_new(),ws=X.utils.aoa_to_sheet(aoa);
+  Object.keys(ws).forEach(k=>{if(k[0]!=="!"&&ws[k].t==="s")ws[k].z="@"});
+  if(widths)ws["!cols"]=widths.map(w=>({wch:w}));
+  X.utils.book_append_sheet(wb,ws,sheetName);
+  return new Blob([X.write(wb,{bookType:"xlsx",type:"array"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+async function readRows(file,need){
+  const X=await loadLib(),buf=await file.arrayBuffer();
+  const wb=/\.csv$/i.test(file.name)?X.read(new TextDecoder("utf-8").decode(buf),{type:"string",raw:true}):X.read(buf,{type:"array"});
+  for(const n of wb.SheetNames){
+    const rows=X.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:""});
+    const hi=rows.findIndex(r=>need.every(h=>r.map(norm).includes(h)));
+    if(hi<0)continue;
+    const head=rows[hi].map(norm);
+    return {sheet:n,rows:rows.slice(hi+1).filter(r=>r.some(c=>String(c).trim()!=="")).map((r,i)=>({line:hi+2+i,get:h=>String(r[head.indexOf(h)]??"").trim()}))};
+  }
+  return null;
+}
+window.XeDonExcel={exportWorkbook,importFile,diff,exportSimple,readRows};
 })();

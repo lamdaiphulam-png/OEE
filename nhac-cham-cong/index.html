@@ -57,11 +57,28 @@
 
 <main class="wrap">
   <div class="banner" id="updBanner" hidden><span id="updText"></span><button class="sbtn" id="updBtn" hidden>Tải lại</button></div>
-  <section class="panel pick" id="pickPanel" aria-labelledby="h-pick" hidden>
-    <div class="panel-head"><h2 id="h-pick">Bạn là ai?</h2><span class="label">Danh sách công nhân của xưởng</span></div>
-    <div class="field"><label class="label" for="pickSearch">Tìm theo mã nhân viên hoặc tên</label><input id="pickSearch" type="search" placeholder="Ví dụ: NV012 hoặc Lan" autocomplete="off"></div>
-    <ul class="picklist" id="pickList"></ul>
-    <p class="note">Không thấy tên mình? Báo tổ trưởng để được thêm vào danh sách. Ứng dụng chỉ dùng cho công nhân có trong danh sách.</p>
+  <section class="panel auth" id="authPanel" aria-labelledby="h-auth" hidden>
+    <div class="authtabs" role="tablist">
+      <button role="tab" id="tabLogin" aria-selected="true">Đăng nhập</button>
+      <button role="tab" id="tabReg" aria-selected="false">Tạo tài khoản lần đầu</button>
+    </div>
+    <h2 id="h-auth" class="sr-only">Đăng nhập</h2>
+    <form id="formLogin" class="authform">
+      <div class="field"><label class="label" for="lId">Mã nhân viên</label><input id="lId" autocomplete="username" autocapitalize="characters" required placeholder="Ví dụ: NV012"></div>
+      <div class="field"><label class="label" for="lPass">Mật khẩu</label><input id="lPass" type="password" autocomplete="current-password" required></div>
+      <button class="btn btn-in" type="submit" id="btnLogin">Đăng nhập</button>
+      <p class="note">Quên mật khẩu? Báo quản lý để được đặt lại, rồi tạo tài khoản lại bằng mã xác minh.</p>
+    </form>
+    <form id="formReg" class="authform" hidden>
+      <p class="note" style="margin:0">Dùng <b>mã nhân viên</b> và <b>mã xác minh</b> do quản lý cấp (ví dụ ngày sinh hoặc mã in trên phiếu). Mã nhân viên gắn với ca làm và điểm đón của bạn.</p>
+      <div class="field"><label class="label" for="rId">Mã nhân viên</label><input id="rId" autocomplete="username" autocapitalize="characters" required></div>
+      <div class="field"><label class="label" for="rCode">Mã xác minh</label><input id="rCode" autocomplete="one-time-code" required></div>
+      <div class="field"><label class="label" for="rPass">Mật khẩu mới (ít nhất 6 ký tự)</label><input id="rPass" type="password" autocomplete="new-password" minlength="6" required></div>
+      <div class="field"><label class="label" for="rPass2">Nhập lại mật khẩu</label><input id="rPass2" type="password" autocomplete="new-password" minlength="6" required></div>
+      <button class="btn btn-in" type="submit" id="btnReg">Tạo tài khoản</button>
+    </form>
+    <p class="authmsg" id="authMsg" aria-live="polite"></p>
+    <p class="note">Admin, quản lý, tổ trưởng: <a href="quanly.html">đăng nhập trang quản lý</a>.</p>
   </section>
   <div class="grid2">
     <section class="panel" aria-labelledby="h-roster">
@@ -140,6 +157,13 @@
         <div class="field"><label class="label" for="vol">Âm lượng</label><input type="range" id="vol" min="10" max="100" step="10"></div>
         <div class="field"><label class="label" for="vibrate">Rung</label><select id="vibrate"><option value="1">Có rung</option><option value="0">Không rung</option></select></div>
     </div>
+    <form id="formPass" class="filters" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+      <span class="label" style="align-self:center">Đổi mật khẩu</span>
+      <div class="field"><label class="label" for="cpOld">Mật khẩu hiện tại</label><input id="cpOld" type="password" autocomplete="current-password" required></div>
+      <div class="field"><label class="label" for="cpNew">Mật khẩu mới</label><input id="cpNew" type="password" autocomplete="new-password" minlength="6" required></div>
+      <button class="sbtn" type="submit">Đổi mật khẩu</button>
+      <span class="note" id="cpMsg" aria-live="polite"></span>
+    </form>
     <p class="note">Công nhân chỉ chỉnh được phần nhắc nhở trên máy mình. Ca làm và điểm đón do quản lý xếp.</p>
   </section>
 </main>
