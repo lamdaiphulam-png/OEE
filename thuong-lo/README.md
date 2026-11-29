@@ -16,7 +16,7 @@ Thế giới, tên thành, quái vật và vật phẩm trong game đều là s�
 - **Buôn bán**: mua đặc sản ở thành sản xuất, chở tới thành *đang cần* ở xa để bán giá cao. Mỗi đồng lãi cũng cho thêm KN. Mua nhiều làm giá tăng, bán nhiều làm giá giảm, và giá tự trôi về mức gốc theo thời gian.
 - **Hành trình**: thành càng xa càng cần cấp cao (6 → 12 → 20 → 28 → 38). Khi chở hàng có thể gặp cướp. Thuê tiêu sư hoặc tiêu cục để giảm nguy cơ.
 - **Cửa hàng**: vũ khí, giáp, phương tiện chở hàng (lừa, lạc đà, xe ngựa…) và bình máu.
-- **Hệ phái**: Kiếm khách (máu trâu), Cung thủ (chí mạng cao), Đạo sĩ (hút máu, hồi máu nhanh).
+- **Hệ phái**: Kiếm khách (cận chiến, máu trâu, giáp dày), Cung thủ (bắn xa, sát thương cao, chí mạng lớn, được bắn trước 2 lượt khi quái chưa áp sát), Pháp sư (phép từ xa, sát thương cao nhất, xuyên 50% giáp, hút máu, được đánh trước 1 lượt). Trong 3D, Cung thủ và Pháp sư đứng xa bắn mũi tên, cầu phép; quái lao tới để đánh trả.
 
 ## Chơi ngay trên web (bản một người)
 

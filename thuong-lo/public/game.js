@@ -4,9 +4,10 @@
 'use strict';
 
 const CLASSES = {
-  kiem: { name: 'Kiếm khách', desc: 'Máu trâu, đánh đều tay', hp: 1.15, atk: 1.0, def: 1.05, crit: 0.08, steal: 0, regen: 1 },
-  cung: { name: 'Cung thủ', desc: 'Chí mạng cao, máu mỏng', hp: 0.95, atk: 1.1, def: 0.95, crit: 0.2, steal: 0, regen: 1 },
-  dao:  { name: 'Đạo sĩ', desc: 'Hút máu khi đánh, hồi máu nhanh', hp: 1.0, atk: 1.0, def: 1.1, crit: 0.08, steal: 0.12, regen: 2 },
+  // range: số lượt được đánh trước từ xa khi quái chưa áp sát; pierce: phần giáp quái bị xuyên qua.
+  kiem: { name: 'Kiếm khách', desc: 'Cận chiến, máu trâu, giáp dày', hp: 1.3, atk: 1.0, def: 1.25, crit: 0.08, critMul: 1.8, steal: 0.03, regen: 1.2, range: 0, pierce: 0 },
+  cung: { name: 'Cung thủ', desc: 'Bắn xa, sát thương cao, chí mạng lớn', hp: 0.88, atk: 1.32, def: 0.9, crit: 0.22, critMul: 2.1, steal: 0, regen: 1, range: 2, pierce: 0 },
+  dao:  { name: 'Pháp sư', desc: 'Phép từ xa, xuyên giáp, hút máu', hp: 0.85, atk: 1.38, def: 0.88, crit: 0.1, critMul: 1.9, steal: 0.06, regen: 1.5, range: 1, pierce: 0.5 },
 };
 
 const GOODS = {
@@ -219,7 +220,8 @@ function stats(c) {
     maxHp: Math.round((100 + c.level * 22 + c.vit * 12 + a.hp + gx.hp) * k.hp),
     atk: Math.round((8 + c.level * 3 + c.str * 2.5 + w.atk + gx.atk) * k.atk),
     def: Math.round((2 + c.level * 1.1 + c.vit * 0.8 + a.def + gx.def) * k.def),
-    crit: Math.min(0.75, k.crit + gx.crit), steal: k.steal, regen: k.regen,
+    crit: Math.min(0.75, k.crit + gx.crit), critMul: k.critMul || 1.8, steal: k.steal, regen: k.regen,
+    range: k.range || 0, pierce: k.pierce || 0,
     capacity: CARAVANS[c.caravan].cap + c.level,
   };
 }
@@ -271,22 +273,24 @@ function fight(c, foe, bonusPower = 0) {
   let fhp = foe.hp;
   const lines = [];
   let rounds = 0;
+  const ranged = c.cls === 'cung' ? '🏹 Bắn từ xa, ' : c.cls === 'dao' ? '🔮 Phép từ xa, ' : '';
   while (fhp > 0 && c.hp > 0 && rounds < 40) {
     rounds++;
     const crit = Math.random() < s.crit;
-    let dmg = Math.max(1, atk - foe.def * 0.5) * rand(0.85, 1.15) * (crit ? 1.8 : 1);
+    let dmg = Math.max(1, atk - foe.def * 0.5 * (1 - s.pierce)) * rand(0.85, 1.15) * (crit ? s.critMul : 1);
     dmg = Math.round(dmg);
     fhp -= dmg;
     if (s.steal) c.hp = Math.min(s.maxHp, c.hp + dmg * s.steal);
-    if (rounds <= 3 || crit) lines.push(`${crit ? '💥 Chí mạng! ' : ''}Bạn gây ${dmg} sát thương.`);
-    if (fhp <= 0) break;
+    const far = rounds <= s.range; // quái chưa áp sát: không đánh trả được
+    if (rounds <= 3 || crit) lines.push(`${crit ? '💥 Chí mạng! ' : ''}${far ? ranged : 'Bạn '}gây ${dmg} sát thương.`);
+    if (fhp <= 0 || far) continue;
     const taken = Math.round(Math.max(1, foe.atk - s.def * 0.6) * rand(0.85, 1.15));
     c.hp -= taken;
     if (rounds <= 3) lines.push(`${foe.name} đánh trả ${taken}.`);
   }
   const win = fhp <= 0 && c.hp > 0;
   if (c.hp < 0) c.hp = 0;
-  return { win, rounds, lines: lines.slice(0, 6) };
+  return { win, rounds, lines: lines.slice(0, 6), range: s.range };
 }
 
 function die(c) {

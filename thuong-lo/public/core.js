@@ -219,7 +219,7 @@ actions.hunt = (user, body, key) => {
   c.lastHunt = now;
   const foe = G.monster(ti, mIdx);
   const r = G.fight(c, foe);
-  const out = { win: r.win, lines: r.lines, foe: foe.name };
+  const out = { win: r.win, lines: r.lines, foe: foe.name, range: r.range };
   if (r.win) {
     const lvGap = c.level - foe.lv;
     const penalty = lvGap > 5 ? Math.max(0.1, 1 - (lvGap - 5) * 0.15) : 1;

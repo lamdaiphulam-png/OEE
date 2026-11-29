@@ -603,6 +603,52 @@ function nearestAliveOfType(typeId) {
 W.debugView = (y, p, d) => { yaw = y; pitch = p; dist = d; };
 W.attackType = (typeId) => { const m = nearestAliveOfType(typeId); if (m) { attackTarget = m; moveTarget = null; } };
 
+// ---------- Đánh từ xa: mũi tên (Cung thủ), cầu phép (Pháp sư) ----------
+const RANGE = { cung: 8, dao: 7 };
+const shots = [];
+function makeArrow() {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.95, 5).rotateX(Math.PI / 2), mat(0x8a5a2b), 0, 0, 0, false));
+  g.add(mesh(new THREE.ConeGeometry(0.05, 0.16, 6).rotateX(Math.PI / 2), mat(0xd9dde3, { metalness: 0.7, roughness: 0.3 }), 0, 0, 0.53, false));
+  for (const r of [0, Math.PI / 2]) { const f = mesh(new THREE.BoxGeometry(0.12, 0.005, 0.18), mat(0xf4ead8), 0, 0, -0.42, false); f.rotation.z = r; g.add(f); }
+  g.add(FX.glowSprite(0xfff0c8, 0.35, 0.5));
+  return g;
+}
+function makeOrb(crit) {
+  const g = new THREE.Group();
+  const c = crit ? 0xd9b0ff : 0x9b6bff;
+  g.add(mesh(new THREE.IcosahedronGeometry(crit ? 0.22 : 0.16, 1), mat(c, { emissive: c, emissiveIntensity: 3.5 }), 0, 0, 0, false));
+  g.add(FX.glowSprite(0xa07cff, crit ? 1.6 : 1.1, 0.9));
+  return g;
+}
+function shoot(m, crit, onHit) {
+  const kind = S.me.cls;
+  const obj = kind === 'cung' ? makeArrow() : makeOrb(crit);
+  const from = new THREE.Vector3(me.x + Math.sin(me.ry) * 0.5, player.position.y + 1.45, me.z + Math.cos(me.ry) * 0.5);
+  obj.position.copy(from);
+  scene.add(obj);
+  const dist = from.distanceTo(m.obj.position);
+  shots.push({ obj, from, m, kind, crit, t: 0, dur: Math.max(0.12, dist / (kind === 'cung' ? 38 : 22)), arc: kind === 'cung' ? Math.min(1.2, dist * 0.07) : 0.25, onHit });
+  return Math.max(0.12, dist / (kind === 'cung' ? 38 : 22)) * 1000;
+}
+const _to = new THREE.Vector3(), _prev = new THREE.Vector3();
+function updateShots(dt, t) {
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const sh = shots[i]; sh.t += dt;
+    const u = Math.min(1, sh.t / sh.dur);
+    _to.copy(sh.m.obj.position); _to.y += sh.m.height * 0.55;
+    _prev.copy(sh.obj.position);
+    sh.obj.position.lerpVectors(sh.from, _to, u);
+    sh.obj.position.y += Math.sin(Math.PI * u) * sh.arc;
+    if (sh.kind === 'cung') { if (u < 1) sh.obj.lookAt(_prev.lerp(sh.obj.position, 2)); }
+    else {
+      sh.obj.rotation.x += dt * 9; sh.obj.rotation.y += dt * 7;
+      if (Math.random() < 0.9) sparks.emit(2, { x: sh.obj.position.x, y: sh.obj.position.y, z: sh.obj.position.z, color: 0xa07cff, speed: 0.4, life: 0.35, size: 0.18, gravity: 0, spread: 0.1 });
+    }
+    if (u >= 1) { scene.remove(sh.obj); sh.obj.traverse((o) => o.geometry?.dispose()); shots.splice(i, 1); sh.onHit(); }
+  }
+}
+
 async function doFight(m) {
   fighting = true;
   lastHuntAt = performance.now();
@@ -612,19 +658,27 @@ async function doFight(m) {
   const x = await window.tlHunt(m.typeId);
   if (!x) { fighting = false; return; }
   const top = (o, h) => o.position.clone().add(new THREE.Vector3(0, h, 0));
+  const ranged = !!RANGE[S.me.cls];
+  if (ranged) m.chargeAt = performance.now() + (x.range || 0) * 260 + 120;
   let t = 0;
   for (const line of x.lines) {
     const dealt = line.match(/gây (\d+)/), took = line.match(/trả (\d+)/);
     if (dealt) {
       const crit = line.includes('Chí mạng');
-      setTimeout(() => {
-        me.atk = 1; m.obj.userData.hit = 1;
+      const impact = () => {
+        m.obj.userData.hit = 1;
         const p = m.obj.position;
         sparks.emit(crit ? 34 : 16, { x: p.x, y: p.y + m.height * 0.55, z: p.z, color: crit ? 0xffd34a : 0xfff0c8, speed: crit ? 7 : 4.5, life: 0.45, size: crit ? 0.22 : 0.14, gravity: 6, spread: 0.4 });
         if (S.me.cls === 'dao') sparks.emit(12, { x: p.x, y: p.y + m.height * 0.55, z: p.z, color: 0xa07cff, speed: 2.5, life: 0.7, size: 0.25, gravity: -1 });
+        if (S.me.cls === 'cung') sparks.emit(8, { x: p.x, y: p.y + m.height * 0.55, z: p.z, color: 0xc89a5a, speed: 2, life: 0.4, size: 0.1, gravity: 5 });
         if (crit) shake = 0.25;
+        floatText((crit ? '💥' : '') + dealt[1], crit ? 'crit' : 'dmg', top(m.obj, m.height), 0);
+      };
+      setTimeout(() => {
+        me.atk = 1;
+        me.ry = Math.atan2(m.obj.position.x - me.x, m.obj.position.z - me.z);
+        if (ranged) shoot(m, crit, impact); else impact();
       }, t);
-      floatText((crit ? '💥' : '') + dealt[1], crit ? 'crit' : 'dmg', top(m.obj, m.height), t);
     }
     if (took) {
       setTimeout(() => { m.obj.userData.atk = 1; sparks.emit(10, { x: me.x, y: player.position.y + 1.3, z: me.z, color: 0xff5a4a, speed: 3, life: 0.4, size: 0.13, gravity: 6 }); }, t + 150);
@@ -643,14 +697,14 @@ async function doFight(m) {
       if (x.drop) floatText('🎁 ' + x.drop, 'gold', top(player, 2.6), 500);
       if (x.item) lootFx(mp.clone(), x.item);
       if (x.levelUp) { floatText(`🎉 Cấp ${x.levelUp}!`, 'crit', top(player, 3), 700); levelUpFx(); }
-      attackTarget = null;
+      attackTarget = null; m.chargeAt = 0;
     } else {
-      me.dead = 1; attackTarget = null;
+      me.dead = 1; attackTarget = null; m.chargeAt = 0;
       dust.emit(20, { x: me.x, y: player.position.y + 0.3, z: me.z, color: 0x8a7a6a, speed: 1.8, life: 1, size: 0.5, gravity: -0.3, spread: 0.8, opacity: 0.6 });
       setTimeout(() => { me.dead = 0; me.x = rnd(-3.5, 3.5); me.z = rnd(2.2, 4); sendPos(true); }, 1800);
     }
     fighting = false;
-  }, t + 200);
+  }, t + (ranged ? 420 : 200));
 }
 
 let shake = 0;
@@ -880,7 +934,7 @@ function tick() {
     const goal = attackTarget ? attackTarget.obj.position : moveTarget;
     if (goal) {
       const dx = goal.x - me.x, dz = goal.z - me.z, d = Math.hypot(dx, dz);
-      const reach = attackTarget ? 1.6 + attackTarget.obj.scale.x * 0.6 : 0.2;
+      const reach = attackTarget ? (RANGE[S.me.cls] || 1.6 + attackTarget.obj.scale.x * 0.6) : 0.2;
       if (d > reach) { vx = dx / d; vz = dz / d; }
       else if (attackTarget) { if (attackTarget.alive && now - lastHuntAt > 1200) doFight(attackTarget); }
       else moveTarget = null;
@@ -912,11 +966,15 @@ function tick() {
       o.position.y -= dt * 0.4;
       o.visible = m.fade > 0;
       m.label.style.display = 'none';
-      if (now > m.respawn) { const p = m.info.boss ? { x: -30, z: -8 } : spawnPoint(+m.typeId.split('-')[1]); m.home = p; m.goal = { ...p }; o.position.set(p.x, heightAt(p.x, p.z), p.z); o.rotation.z = 0; o.visible = true; m.alive = true; }
+      if (now > m.respawn) { const p = m.info.boss ? { x: -30, z: -8 } : spawnPoint(+m.typeId.split('-')[1]); m.home = p; m.goal = { ...p }; o.position.set(p.x, heightAt(p.x, p.z), p.z); o.rotation.z = 0; o.visible = true; m.alive = true; m.chargeAt = 0; }
       continue;
     }
     let moving = false;
-    if (attackTarget !== m) {
+    if (m.chargeAt && now > m.chargeAt) {
+      const dx = me.x - o.position.x, dz = me.z - o.position.z, d = Math.hypot(dx, dz);
+      o.rotation.y = Math.atan2(dx, dz);
+      if (d > 1.5 + o.scale.x * 0.6) { const sp = Math.min(d, 9 * dt); o.position.x += dx / d * sp; o.position.z += dz / d * sp; moving = true; }
+    } else if (attackTarget !== m) {
       const dx = m.goal.x - o.position.x, dz = m.goal.z - o.position.z, d = Math.hypot(dx, dz);
       if (d < 0.3 || Math.random() < 0.002) { m.goal = { x: m.home.x + rnd(-5, 5), z: Math.min(theme.kind === 'port' ? 16 : 99, m.home.z + rnd(-5, 5)) }; }
       else if (Math.random() < 0.985) { const sp = 1.2 * dt; o.position.x += dx / d * sp; o.position.z += dz / d * sp; o.rotation.y = Math.atan2(dx, dz); moving = true; }
@@ -969,6 +1027,7 @@ function tick() {
     targetRing.scale.setScalar(attackTarget.obj.scale.x * (1 + Math.sin(t * 6) * 0.06));
     targetRing.rotation.z = t;
   }
+  updateShots(dt, t);
   sparks.update(dt); dust.update(dt); updateBeams(dt, t);
   if (ambient) ambient.update(dt, t, me.x, me.z);
   FX.animateWater(dt);
