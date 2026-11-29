@@ -92,7 +92,10 @@ function heightAt(x, z) {
   const t = Math.min(1, Math.max(0, (d - 11) / 14));
   const f = t * t * (3 - 2 * t);
   const n = Math.sin(x * 0.16) * Math.cos(z * 0.13) * 1.1 + Math.sin(x * 0.05 + z * 0.07) * 1.4 + Math.cos(z * 0.21 - x * 0.04) * 0.5;
-  return n * theme.hills * 0.55 * f + (d > 40 ? (d - 40) * 0.9 : 0);
+  const h = n * theme.hills * 0.55 * f + (d > 40 ? (d - 40) * 0.9 : 0);
+  if (theme.kind !== 'port') return h;
+  const k = Math.min(1, Math.max(0, (z - 14) / 6)); // bờ biển phía Nam thoải dần xuống nước
+  return h * (1 - k) - k * 1.2;
 }
 
 // ---------- Nhân vật hình người ----------
@@ -347,7 +350,7 @@ let moveTarget = null, attackTarget = null, fighting = false, lastHuntAt = 0;
 let monsters = [];
 const others = new Map();
 const floats = [];
-let yaw = 0.0, pitch = 0.78, dist = 15;
+let yaw = 0.0, pitch = 0.62, dist = 15;
 const keys = {};
 let ring = null;
 
@@ -357,7 +360,9 @@ function makeLabel(text, cls) { const d = document.createElement('div'); d.class
 function spawnPoint(typeIdx) {
   const base = [0.15, 2.2, 4.1][typeIdx] + rnd(-0.45, 0.45);
   const r = rnd(18, 33) + typeIdx * 2;
-  return { x: Math.cos(base) * r, z: Math.sin(base) * r };
+  const p = { x: Math.cos(base) * r, z: Math.sin(base) * r };
+  if (theme?.kind === 'port' && p.z > 15) p.z = 15 - rnd(0, 4);
+  return p;
 }
 
 function buildMonsters() {
@@ -418,7 +423,8 @@ function enterTown(id) {
   scene.fog = new THREE.Fog(theme.fog, 35, 95);
   sun.color.set(theme.sunC);
   hemi.groundColor.set(theme.g2);
-  me.x = rnd(-3.5, 3.5); me.z = rnd(3, 6); me.ry = Math.PI; moveTarget = attackTarget = null; fighting = false;
+  me.x = rnd(-3.5, 3.5); me.z = rnd(2.2, 4); me.ry = Math.PI; moveTarget = attackTarget = null; fighting = false;
+  yaw = theme.kind === 'port' ? Math.PI : 0; pitch = 0.62;
   buildPlayer();
   buildMonsters();
   loadOthers();
@@ -502,7 +508,7 @@ async function doFight(m) {
       attackTarget = null;
     } else {
       me.dead = 1; attackTarget = null;
-      setTimeout(() => { me.dead = 0; me.x = rnd(-3.5, 3.5); me.z = rnd(3, 6); sendPos(true); }, 1800);
+      setTimeout(() => { me.dead = 0; me.x = rnd(-3.5, 3.5); me.z = rnd(2.2, 4); sendPos(true); }, 1800);
     }
     fighting = false;
   }, t + 200);
@@ -671,7 +677,7 @@ function tick() {
     let moving = false;
     if (attackTarget !== m) {
       const dx = m.goal.x - o.position.x, dz = m.goal.z - o.position.z, d = Math.hypot(dx, dz);
-      if (d < 0.3 || Math.random() < 0.002) { m.goal = { x: m.home.x + rnd(-5, 5), z: m.home.z + rnd(-5, 5) }; }
+      if (d < 0.3 || Math.random() < 0.002) { m.goal = { x: m.home.x + rnd(-5, 5), z: Math.min(theme.kind === 'port' ? 16 : 99, m.home.z + rnd(-5, 5)) }; }
       else if (Math.random() < 0.985) { const sp = 1.2 * dt; o.position.x += dx / d * sp; o.position.z += dz / d * sp; o.rotation.y = Math.atan2(dx, dz); moving = true; }
     }
     o.position.y = heightAt(o.position.x, o.position.z);
