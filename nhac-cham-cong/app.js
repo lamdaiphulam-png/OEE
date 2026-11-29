@@ -374,6 +374,12 @@ function saveFile(name,text,type){
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
 }
+function saveBlob(name,blob){
+  let file=null;try{file=new File([blob],name,{type:blob.type})}catch(e){}
+  if(window.navigator.standalone===true&&file&&navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:name}).catch(()=>{});return}
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+}
 function icsText(){
   const e2=s=>String(s).replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\n/g,"\\n");
   const f=d=>d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+"T"+pad(d.getHours())+pad(d.getMinutes())+"00";
@@ -480,6 +486,45 @@ $("btnTestUrl").onclick=async()=>{
   try{const j=await (await fetch(url+"?action=ping")).json();$("urlMsg").textContent=j.ok?"✓ Kết nối được máy chủ báo cáo.":"Máy chủ trả lỗi: "+j.error}
   catch(e){$("urlMsg").textContent="Không kết nối được. Kiểm tra lại URL và quyền truy cập \"Bất kỳ ai\"."}
 };
+/* ---------- Excel import / export ---------- */
+let pendingImport=null;
+$("btnXlsxOut").onclick=async()=>{
+  $("xlsxMsg").textContent="Đang tạo file Excel…";
+  try{const blob=await window.XeDonExcel.exportWorkbook(T());
+    const name="phan-ca-diem-don-"+ymd(new Date())+".xlsx";
+    saveBlob(name,blob);$("xlsxMsg").textContent="Đã xuất "+name+". Sửa xong thì bấm \"Nhập từ Excel\".";}
+  catch(e){$("xlsxMsg").textContent=e.message||"Không tạo được file Excel."}
+};
+$("fileXlsx").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  $("xlsxMsg").textContent="Đang đọc "+f.name+"…";$("xImport").hidden=true;pendingImport=null;
+  try{
+    const r=await window.XeDonExcel.importFile(f,clone(T()));
+    const ul=$("xList");ul.innerHTML="";
+    if(r.errors.length){
+      $("xImport").className="ximport bad";$("xTitle").textContent="Chưa nhập được: có "+r.errors.length+" lỗi cần sửa trong file";
+      r.errors.slice(0,40).forEach(t=>{const li=document.createElement("li");li.textContent=t;ul.appendChild(li)});
+      if(r.errors.length>40){const li=document.createElement("li");li.textContent="… và "+(r.errors.length-40)+" lỗi khác.";ul.appendChild(li)}
+      $("xApply").hidden=true;
+    }else{
+      pendingImport=r.data;
+      $("xImport").className="ximport ok";$("xTitle").textContent="Đọc được các trang: "+r.sheets.join(", ")+". Kiểm tra thay đổi rồi bấm Áp dụng.";
+      (r.changes.length?r.changes:["Không có gì thay đổi so với dữ liệu hiện tại."]).forEach(t=>{const li=document.createElement("li");li.textContent=t;ul.appendChild(li)});
+      $("xApply").hidden=!r.changes.length;
+    }
+    $("xImport").hidden=false;$("xlsxMsg").textContent="";
+  }catch(err){$("xlsxMsg").textContent=(err&&err.message)||"Không đọc được file. Chọn file .xlsx hoặc .csv."}
+};
+document.querySelector('label[for="fileXlsx"]').onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("fileXlsx").click()}};
+$("xCancel").onclick=()=>{pendingImport=null;$("xImport").hidden=true};
+$("xApply").onclick=()=>{
+  if(!pendingImport)return;
+  const keep=T();pendingImport.reportUrl=keep.reportUrl||pendingImport.reportUrl||"";
+  S.localTT=pendingImport;pendingImport=null;editing=true;save();renderEverything();
+  $("xImport").hidden=true;
+  $("xlsxMsg").textContent="Đã áp dụng trên máy này. Bấm \"Xuất file lịch xe\" rồi tải lich-xe.json lên GitHub để mọi điện thoại nhận được.";
+};
+
 $("btnDropTT").onclick=()=>{S.localTT=null;editing=false;save();renderEverything()};
 $("btnExportTT").onclick=()=>{
   const d=clone(T()),now=new Date();

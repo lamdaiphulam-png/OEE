@@ -141,6 +141,21 @@
         <button class="sbtn primary" id="btnExportTT" hidden>Xuất file lịch xe</button>
         <button class="sbtn" id="btnDropTT" hidden>Bỏ bản sửa, dùng bản công ty</button>
       </div>
+      <div class="xio">
+        <h3 class="adm-h" style="margin-top:14px">Nhập / xuất Excel</h3>
+        <p class="note" style="margin-top:0">Xuất toàn bộ ca, điểm đón, phân ca tổ, đổi ca và danh sách công nhân ra một file Excel. Sửa trong Excel hoặc Google Sheets rồi nhập lại. Ứng dụng kiểm tra lỗi và cho xem trước thay đổi trước khi áp dụng.</p>
+        <div class="inline">
+          <button class="sbtn" id="btnXlsxOut">Xuất Excel</button>
+          <label class="sbtn primary" for="fileXlsx" tabindex="0">Nhập từ Excel</label>
+          <input type="file" id="fileXlsx" class="filein" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv">
+        </div>
+        <p class="note" id="xlsxMsg" aria-live="polite"></p>
+        <div class="ximport" id="xImport" hidden>
+          <h4 id="xTitle"></h4>
+          <ul id="xList"></ul>
+          <div class="inline"><button class="sbtn primary" id="xApply">Áp dụng</button><button class="sbtn" id="xCancel">Huỷ</button></div>
+        </div>
+      </div>
       <div id="adminBody" hidden>
         <h3 class="adm-h">Máy chủ báo cáo cho quản lý</h3>
         <div class="swap" style="margin-top:0;border-top:0;padding-top:0">
@@ -196,6 +211,7 @@
   <div><strong id="tTitle"></strong><p id="tBody"></p></div>
   <button id="tClose">Đã hiểu</button>
 </div>
+<script src="excel.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
