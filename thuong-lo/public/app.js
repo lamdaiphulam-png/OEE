@@ -62,9 +62,9 @@ async function api(path, body) {
 let authMode = 'login';
 let pickedClass = 'kiem';
 const CLASSES = [
-  ['kiem', 'Kiếm khách', 'Máu trâu, đánh đều tay'],
-  ['cung', 'Cung thủ', 'Chí mạng cao, máu mỏng'],
-  ['dao', 'Đạo sĩ', 'Hút máu, hồi máu nhanh'],
+  ['kiem', 'Kiếm khách', 'Cận chiến, máu trâu, giáp dày'],
+  ['cung', 'Cung thủ', 'Bắn xa, sát thương cao, chí mạng lớn'],
+  ['dao', 'Pháp sư', 'Phép từ xa, xuyên giáp, hút máu'],
 ];
 function renderClassPick() {
   const box = $('#classPick'); box.replaceChildren();
