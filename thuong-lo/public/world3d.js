@@ -1,6 +1,7 @@
 // Thế giới 3D của Thương Lộ: mỗi thành là một khung cảnh low-poly dựng bằng code (không dùng mô hình tải ngoài).
 // Nhân vật đi lại, chạy tới đánh quái (kết quả trận do máy chủ quyết định), thấy người chơi khác cùng thành theo thời gian thực.
 import * as THREE from './vendor/three.module.min.js'; // three.js r160 (MIT)
+import * as FX from './world3d-fx.js';
 
 const W = { active: false };
 window.World3D = W;
@@ -15,21 +16,34 @@ function hasWebGL() {
 }
 
 // ---------- Cảnh, máy quay, ánh sáng ----------
+const QUALITY = FX.detectQuality();
+const OFF = new URLSearchParams(location.search).get('fxoff') || ''; // để đo hiệu năng: ?fxoff=env,scatter,shadow,...
+const HIGH = QUALITY === 'high';
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, HIGH ? 2 : 1.25));
+renderer.shadowMap.enabled = !OFF.includes('shadow');
+renderer.shadowMap.type = HIGH ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
 box.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 400);
-const hemi = new THREE.HemisphereLight(0xffffff, 0x80604a, 1.1);
-const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 700);
+const hemi = new THREE.HemisphereLight(0xffffff, 0x80604a, 0.55);
+const sun = new THREE.DirectionalLight(0xffffff, 2.8);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
-Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 120 });
-sun.shadow.bias = -0.0005;
+sun.shadow.mapSize.set(HIGH ? 2048 : 1024, HIGH ? 2048 : 1024);
+Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 140 });
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.03;
+let sunDir = new THREE.Vector3(0.5, 0.8, 0.3);
+let skyMesh = null, envTex = null, clouds = null, ambient = null;
+const sparks = new FX.Particles(HIGH ? 700 : 350, true);   // tia lửa, ánh sáng
+const dust = new FX.Particles(HIGH ? 500 : 250, false);    // bụi, khói
+scene.add(sparks.points, dust.points);
+const fxComposer = HIGH ? FX.makeComposer(renderer, scene, camera) : null;
+let targetRing = null;
 scene.add(hemi, sun, sun.target);
 
 const clock = new THREE.Clock();
@@ -73,7 +87,7 @@ const CLASS_COLORS = { kiem: [0x2f5d9a, 0xc0c6cf], cung: [0x2f7d3e, 0x8a5a2b], d
 const matCache = new Map();
 function mat(color, opts = {}) {
   const key = color + JSON.stringify(opts);
-  if (!matCache.has(key)) matCache.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0.05, flatShading: true, ...opts }));
+  if (!matCache.has(key)) matCache.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.82, metalness: 0.04, flatShading: true, envMapIntensity: 0.55, ...opts }));
   return matCache.get(key);
 }
 function mesh(geo, m, x = 0, y = 0, z = 0, shadow = true) {
@@ -83,6 +97,7 @@ function mesh(geo, m, x = 0, y = 0, z = 0, shadow = true) {
   return o;
 }
 const rnd = (a, b) => a + Math.random() * (b - a);
+const soft = (color, opts = {}) => mat(color, { flatShading: false, roughness: 0.7, ...opts });
 function seeded(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
 // Độ cao mặt đất: phẳng quanh quảng trường, gợn đồi ra phía ngoài.
@@ -92,42 +107,88 @@ function heightAt(x, z) {
   const t = Math.min(1, Math.max(0, (d - 11) / 14));
   const f = t * t * (3 - 2 * t);
   const n = Math.sin(x * 0.16) * Math.cos(z * 0.13) * 1.1 + Math.sin(x * 0.05 + z * 0.07) * 1.4 + Math.cos(z * 0.21 - x * 0.04) * 0.5;
-  const h = n * theme.hills * 0.55 * f + (d > 40 ? (d - 40) * 0.9 : 0);
+  const h = n * theme.hills * 0.55 * f + (d > 40 ? Math.min((d - 40) * 0.9, 12) + Math.sin(x * 0.11 + z * 0.09) * 2 * Math.min(1, (d - 40) / 10) : 0);
   if (theme.kind !== 'port') return h;
   const k = Math.min(1, Math.max(0, (z - 14) / 6)); // bờ biển phía Nam thoải dần xuống nước
   return h * (1 - k) - k * 1.2;
 }
 
+// Chi tiết nhỏ (mắt, thắt lưng, hàng hoá…) không đổ bóng: bóng của chúng không thấy được mà tốn công vẽ.
+function noSmallShadows(root, limit = 0.22) {
+  root.traverse((o) => {
+    if (!o.isMesh || !o.castShadow) return;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    if (o.geometry.boundingSphere.radius < limit) o.castShadow = false;
+  });
+}
+
 // ---------- Nhân vật hình người ----------
-function makeFigure({ body, accent, skin = 0xe8c39e, hat = null, scale = 1, weapon = 'sword', glow = null, mage = false }) {
+function makeFigure({ body, accent, skin = 0xe8c39e, hat = null, scale = 1, weapon = 'sword', glow = null, mage = false, cape = null, trim = 0xc8901e, hair = 0x2a1a12 }) {
   const g = new THREE.Group();
   const rig = new THREE.Group(); g.add(rig);
-  const legGeo = new THREE.BoxGeometry(0.22, 0.7, 0.24);
-  const legL = mesh(legGeo, mat(accent), -0.14, 0.35, 0), legR = mesh(legGeo, mat(accent), 0.14, 0.35, 0);
-  legL.geometry = legGeo.clone().translate(0, -0.35, 0); legR.geometry = legL.geometry;
-  legL.position.y = 0.7; legR.position.y = 0.7;
-  const torso = mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.8, 7), mat(body), 0, 1.1, 0);
-  const head = mesh(new THREE.SphereGeometry(0.24, 10, 8), mat(skin), 0, 1.72, 0);
-  const armGeo = new THREE.BoxGeometry(0.16, 0.62, 0.18).translate(0, -0.28, 0);
-  const armL = mesh(armGeo, mat(body), -0.42, 1.45, 0), armR = mesh(armGeo, mat(body), 0.42, 1.45, 0);
-  rig.add(legL, legR, torso, head, armL, armR);
+  const dark = new THREE.Color(body).multiplyScalar(0.62).getHex();
+  // Chân có ủng.
+  const legGeo = new THREE.CapsuleGeometry(0.11, 0.42, 4, 8).translate(0, -0.32, 0);
+  const bootGeo = new THREE.BoxGeometry(0.2, 0.16, 0.3).translate(0, -0.66, 0.04);
+  const legL = mesh(legGeo, soft(accent), -0.14, 0.72, 0), legR = mesh(legGeo, soft(accent), 0.14, 0.72, 0);
+  legL.add(mesh(bootGeo, soft(0x3a2418))); legR.add(mesh(bootGeo, soft(0x3a2418)));
+  // Thân áo dài kiểu giao lĩnh, thắt lưng, vạt áo.
+  const torso = mesh(new THREE.CylinderGeometry(0.27, 0.33, 0.78, 12), soft(body), 0, 1.12, 0);
+  const skirt = mesh(new THREE.CylinderGeometry(0.33, 0.46, 0.46, 12, 1, true), soft(dark, { side: THREE.DoubleSide }), 0, 0.68, 0);
+  const belt = mesh(new THREE.TorusGeometry(0.31, 0.045, 6, 16).rotateX(Math.PI / 2), soft(trim, { metalness: 0.5, roughness: 0.4 }), 0, 0.86, 0);
+  const collar = mesh(new THREE.BoxGeometry(0.06, 0.5, 0.02).rotateZ(0.5), soft(trim), 0.02, 1.25, 0.29, false);
+  // Vai, tay, bàn tay.
+  const shoulderGeo = new THREE.SphereGeometry(0.15, 10, 8);
+  const shL = mesh(shoulderGeo, soft(dark), -0.33, 1.44, 0), shR = mesh(shoulderGeo, soft(dark), 0.33, 1.44, 0);
+  const armGeo = new THREE.CapsuleGeometry(0.075, 0.42, 4, 8).translate(0, -0.29, 0);
+  const handGeo = new THREE.SphereGeometry(0.075, 8, 6).translate(0, -0.6, 0);
+  const armL = mesh(armGeo, soft(body), -0.38, 1.45, 0), armR = mesh(armGeo, soft(body), 0.38, 1.45, 0);
+  armL.add(mesh(handGeo, soft(skin))); armR.add(mesh(handGeo, soft(skin)));
+  // Đầu: mặt, mắt, tóc.
+  const head = new THREE.Group(); head.position.set(0, 1.75, 0);
+  head.add(mesh(new THREE.SphereGeometry(0.24, 16, 12), soft(skin)));
+  head.add(mesh(new THREE.SphereGeometry(0.255, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5).rotateX(-0.35), soft(hair), 0, 0.02, -0.02));
+  const eyeGeo = new THREE.SphereGeometry(0.032, 8, 6);
+  const eyeMat = glow ? mat(glow, { emissive: glow, emissiveIntensity: 4 }) : soft(0x1a1210);
+  head.add(mesh(eyeGeo, eyeMat, -0.08, 0.02, 0.21, false), mesh(eyeGeo, eyeMat, 0.08, 0.02, 0.21, false));
+  rig.add(legL, legR, skirt, torso, belt, collar, shL, shR, armL, armR, head);
   if (hat !== null) {
-    const h = mage ? mesh(new THREE.ConeGeometry(0.3, 0.7, 7), mat(hat), 0, 2.15, 0)
-      : mesh(new THREE.ConeGeometry(0.42, 0.22, 10), mat(hat), 0, 1.93, 0);
-    rig.add(h);
-  }
-  if (glow) {
-    const eyes = mesh(new THREE.BoxGeometry(0.3, 0.05, 0.05), mat(glow, { emissive: glow, emissiveIntensity: 2 }), 0, 1.75, 0.22, false);
-    rig.add(eyes);
+    if (mage) {
+      head.add(mesh(new THREE.ConeGeometry(0.3, 0.75, 12), soft(hat), 0, 0.42, 0));
+      head.add(mesh(new THREE.TorusGeometry(0.29, 0.035, 6, 16).rotateX(Math.PI / 2), soft(trim), 0, 0.08, 0));
+    } else {
+      // Nón lá.
+      head.add(mesh(new THREE.ConeGeometry(0.58, 0.32, 18, 1, true), soft(hat, { side: THREE.DoubleSide }), 0, 0.26, 0));
+    }
   }
   let w;
-  if (weapon === 'bow') w = mesh(new THREE.TorusGeometry(0.45, 0.03, 4, 12, Math.PI), mat(0x6b4423), 0, -0.55, 0.1);
-  else if (weapon === 'staff') w = mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.4, 5), mat(0x7a5434), 0, -0.55, 0.12);
-  else w = mesh(new THREE.BoxGeometry(0.07, 0.9, 0.04), mat(0xd9dde3, { metalness: 0.6, roughness: 0.3 }), 0, -0.85, 0.12);
-  if (weapon === 'bow') w.rotation.y = Math.PI / 2;
+  if (weapon === 'bow') {
+    w = new THREE.Group();
+    w.add(mesh(new THREE.TorusGeometry(0.5, 0.03, 5, 16, Math.PI).rotateZ(-Math.PI / 2), soft(0x6b4423)));
+    w.add(mesh(new THREE.CylinderGeometry(0.006, 0.006, 1.0, 3), soft(0xf4ead8), 0, 0, 0, false));
+    w.position.set(0, -0.6, 0.08); w.rotation.y = Math.PI / 2;
+  } else if (weapon === 'staff') {
+    w = new THREE.Group();
+    w.add(mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.6, 6), soft(0x7a5434)));
+    w.add(mesh(new THREE.IcosahedronGeometry(0.11, 1), mat(0x9b7bff, { emissive: 0x8a5cff, emissiveIntensity: 3 }), 0, 0.85, 0, false));
+    const halo = FX.glowSprite(0xa07cff, 0.9, 0.7); halo.position.y = 0.85; w.add(halo);
+    w.position.set(0, -0.6, 0.1);
+  } else {
+    w = new THREE.Group();
+    w.add(mesh(new THREE.BoxGeometry(0.06, 0.95, 0.02).translate(0, -0.55, 0), mat(0xe8edf2, { metalness: 0.85, roughness: 0.22, flatShading: false })));
+    w.add(mesh(new THREE.BoxGeometry(0.24, 0.05, 0.08), soft(trim, { metalness: 0.6, roughness: 0.35 }), 0, -0.05, 0));
+    w.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.2, 6), soft(0x3a2418), 0, 0.07, 0));
+    w.position.set(0, -0.62, 0.1);
+  }
   armR.add(w);
+  let capeMesh = null;
+  if (cape) {
+    capeMesh = mesh(new THREE.BoxGeometry(0.62, 1.0, 0.03).translate(0, -0.5, 0), soft(cape, { side: THREE.DoubleSide }), 0, 1.5, -0.27);
+    rig.add(capeMesh);
+  }
   g.scale.setScalar(scale);
-  g.userData.parts = { legL, legR, armL, armR, rig };
+  noSmallShadows(g);
+  g.userData.parts = { legL, legR, armL, armR, rig, head, cape: capeMesh, torso };
   return g;
 }
 
@@ -136,8 +197,12 @@ function animateFigure(g, t, moving, attacking) {
   const sw = moving ? Math.sin(t * 11) * 0.7 : 0;
   p.legL.rotation.x = sw; p.legR.rotation.x = -sw;
   p.armL.rotation.x = -sw * 0.8;
-  p.armR.rotation.x = attacking > 0 ? -2.2 + (1 - attacking) * 2.6 : sw * 0.8;
-  p.rig.position.y = moving ? Math.abs(Math.sin(t * 11)) * 0.06 : Math.sin(t * 2) * 0.015;
+  p.armL.rotation.z = moving ? 0 : 0.08;
+  p.armR.rotation.x = attacking > 0 ? -2.4 + (1 - attacking) * 2.8 : sw * 0.8;
+  p.rig.position.y = moving ? Math.abs(Math.sin(t * 11)) * 0.07 : Math.sin(t * 2) * 0.012;
+  p.torso.scale.x = p.torso.scale.z = 1 + (moving ? 0 : Math.sin(t * 2) * 0.015);
+  p.head.rotation.y = moving ? 0 : Math.sin(t * 0.7) * 0.25;
+  if (p.cape) p.cape.rotation.x = moving ? 0.45 + Math.sin(t * 9) * 0.08 : 0.08 + Math.sin(t * 1.6) * 0.04;
 }
 
 // ---------- Quái vật ----------
@@ -152,6 +217,8 @@ function makeMonster(look) {
     rig.add(mesh(new THREE.BoxGeometry(0.7, 0.55, 1.3), m, 0, h + 0.2, 0));
     rig.add(mesh(new THREE.BoxGeometry(0.45, 0.45, 0.5), m, 0, h + 0.45, 0.8));
     rig.add(mesh(new THREE.BoxGeometry(0.3, 0.2, 0.3), dark, 0, h + 0.35, 1.1));
+    const eyeM = look.glow ? mat(look.glow, { emissive: look.glow, emissiveIntensity: 4 }) : mat(0x140c08, { flatShading: false, roughness: 0.3 });
+    for (const sx of [-0.13, 0.13]) rig.add(mesh(new THREE.SphereGeometry(0.05, 8, 6), eyeM, sx, h + 0.55, 1.05, false));
     rig.add(mesh(new THREE.BoxGeometry(0.1, 0.1, 0.6).translate(0, 0, -0.3), dark, 0, h + 0.4, -0.65));
     if (look.ears) { rig.add(mesh(new THREE.BoxGeometry(0.08, 0.45, 0.12), m, -0.12, h + 0.85, 0.75), mesh(new THREE.BoxGeometry(0.08, 0.45, 0.12), m, 0.12, h + 0.85, 0.75)); }
     if (look.hump) rig.add(mesh(new THREE.SphereGeometry(0.35, 7, 5), m, 0, h + 0.6, -0.1));
@@ -165,6 +232,7 @@ function makeMonster(look) {
       seg.userData.i = i; legs.push(seg); rig.add(seg);
     }
     rig.add(mesh(new THREE.ConeGeometry(0.18, 0.3, 6).rotateX(Math.PI / 2), dark, 0, 0.3, 1.25));
+    for (const sx of [-0.1, 0.1]) rig.add(mesh(new THREE.SphereGeometry(0.045, 8, 6), mat(0xffd34a, { emissive: 0xffb000, emissiveIntensity: 2 }), sx, 0.42, 0.95, false));
   } else if (look.k === 'scorp') {
     rig.add(mesh(new THREE.SphereGeometry(0.45, 8, 6).scale(1, 0.5, 1.4), m, 0, 0.35, 0));
     for (let i = 0; i < 4; i++) rig.add(mesh(new THREE.SphereGeometry(0.16, 6, 5), m, 0, 0.5 + i * 0.28, -0.6 - Math.sin(i * 0.6) * 0.3));
@@ -194,10 +262,11 @@ function makeMonster(look) {
     }
     rig.add(mesh(new THREE.BoxGeometry(0.5, 0.06, 0.05), mat(look.glow, { emissive: look.glow, emissiveIntensity: 2 }), 0, 1.85, 1.76, false));
   } else {
-    const f = makeFigure({ body: look.c, accent: new THREE.Color(look.c).multiplyScalar(0.55).getHex(), hat: look.hat ?? null, glow: look.glow, mage: look.mage, weapon: look.mage ? 'staff' : 'sword' });
+    const f = makeFigure({ body: look.c, accent: new THREE.Color(look.c).multiplyScalar(0.55).getHex(), hat: look.hat ?? null, glow: look.glow, mage: look.mage, weapon: look.mage ? 'staff' : 'sword', trim: 0x8a6a3a, skin: 0xc9a07a, cape: look.s >= 1.2 ? new THREE.Color(look.c).multiplyScalar(0.5).getHex() : null });
     rig.add(f); g.userData.figure = f;
   }
   g.scale.setScalar(look.s);
+  noSmallShadows(g);
   g.userData.legs = legs; g.userData.rig = rig; g.userData.kind = look.k;
   return g;
 }
@@ -224,7 +293,14 @@ function building(x, z, w, d, h, wall, roof, type = 'pyramid', rot = 0) {
     for (let i = 0; i < 2; i++) { const r = mesh(new THREE.ConeGeometry(Math.max(w, d) * (0.85 - i * 0.2), 0.7, 4), mat(roof), 0, h + 0.35 + i * 0.9, 0); r.rotation.y = Math.PI / 4; g.add(r); if (!i) g.add(mesh(new THREE.BoxGeometry(w * 0.6, 0.6, d * 0.6), mat(wall), 0, h + 0.9, 0)); }
   } else if (type === 'dome') g.add(mesh(new THREE.SphereGeometry(Math.min(w, d) * 0.48, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(roof), 0, h, 0));
   else g.add(mesh(new THREE.BoxGeometry(w + 0.3, 0.25, d + 0.3), mat(roof), 0, h + 0.12, 0));
-  g.add(mesh(new THREE.BoxGeometry(0.7, 1.2, 0.05), mat(0x3a2418), 0, 0.6, d / 2 + 0.03, false));
+  g.add(mesh(new THREE.BoxGeometry(0.8, 1.3, 0.06), mat(0x5a3a22), 0, 0.65, d / 2 + 0.02, false));
+  g.add(mesh(new THREE.BoxGeometry(0.62, 1.15, 0.07), mat(0x2a1a10), 0, 0.6, d / 2 + 0.03, false));
+  const win = mat(0x3a2a1c, { emissive: 0xffb45a, emissiveIntensity: 0.35 });
+  for (const sx of [-w * 0.3, w * 0.3]) if (h > 2.4) {
+    g.add(mesh(new THREE.BoxGeometry(0.5, 0.55, 0.06), win, sx, h * 0.68, d / 2 + 0.02, false));
+    g.add(mesh(new THREE.BoxGeometry(0.62, 0.08, 0.12), mat(0x5a3a22), sx, h * 0.68 - 0.32, d / 2 + 0.05, false));
+  }
+  g.add(mesh(new THREE.BoxGeometry(w + 0.12, 0.25, d + 0.12), mat(new THREE.Color(wall).multiplyScalar(0.7).getHex()), 0, 0.12, 0));
   g.position.set(x, heightAt(x, z), z); g.rotation.y = rot;
   return g;
 }
@@ -262,16 +338,21 @@ function stall(x, z, c, rot = 0) {
 function lantern(x, z) {
   const g = new THREE.Group();
   g.add(mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.2, 4), mat(0x3a2418), 0, 1.1, 0));
-  g.add(mesh(new THREE.SphereGeometry(0.22, 8, 6), mat(0xe5484d, { emissive: 0xff5a3a, emissiveIntensity: 0.8 }), 0, 2.2, 0, false));
+  g.add(mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.34, 10), mat(0xe5484d, { emissive: 0xff5a2a, emissiveIntensity: 2.2, flatShading: false }), 0, 2.2, 0, false));
+  g.add(mesh(new THREE.CylinderGeometry(0.12, 0.22, 0.08, 10), mat(0x3a2418), 0, 2.41, 0, false));
+  g.add(mesh(new THREE.CylinderGeometry(0.22, 0.12, 0.08, 10), mat(0x3a2418), 0, 1.99, 0, false));
+  const halo = FX.glowSprite(0xff8a4a, 1.6, 0.55); halo.position.y = 2.2; halo.userData.flicker = Math.random() * 6; g.add(halo);
   g.position.set(x, heightAt(x, z), z); return g;
 }
 function water(x, z, r, c = 0x3f8fb0) {
-  const w = new THREE.Mesh(new THREE.CircleGeometry(r, 32), new THREE.MeshStandardMaterial({ color: c, roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.85 }));
+  const w = new THREE.Mesh(new THREE.CircleGeometry(r, 40), FX.waterMaterial(c, Math.max(1, r / 3)));
   w.rotation.x = -Math.PI / 2; w.position.set(x, 0.06, z); w.receiveShadow = true; w.userData.water = true; return w;
 }
 function boat(x, z) {
   const g = new THREE.Group();
   g.add(mesh(new THREE.BoxGeometry(1.6, 0.6, 4.2), mat(0x6b4423), 0, 0.3, 0));
+  g.add(mesh(new THREE.ConeGeometry(0.8, 1.2, 4).rotateX(Math.PI / 2).rotateZ(Math.PI / 4).scale(1, 0.55, 1), mat(0x6b4423), 0, 0.33, 2.6));
+  g.add(mesh(new THREE.BoxGeometry(1.7, 0.1, 4.3), mat(0xc8901e), 0, 0.62, 0));
   g.add(mesh(new THREE.CylinderGeometry(0.07, 0.07, 4, 5), mat(0x3a2418), 0, 2.4, 0));
   g.add(mesh(new THREE.BoxGeometry(0.05, 2.4, 2), mat(0xf4ead8, { side: THREE.DoubleSide }), 0.05, 2.8, 0));
   g.position.set(x, 0.05, z); g.userData.bob = true; return g;
@@ -286,25 +367,41 @@ function buildTown(id) {
   const R = (a, b) => a + rand() * (b - a);
 
   // Mặt đất có màu loang theo độ cao.
-  const geo = new THREE.PlaneGeometry(110, 110, 90, 90).rotateX(-Math.PI / 2);
+  const geo = new THREE.PlaneGeometry(180, 180, HIGH ? 140 : 72, HIGH ? 140 : 72).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, cols = [];
   const c1 = new THREE.Color(T.g1), c2 = new THREE.Color(T.g2), tmp = new THREE.Color();
+  const road = new THREE.Color(T.kind === 'snow' ? 0xa9b4bf : T.kind === 'city' ? 0xb59a6a : new THREE.Color(T.g2).multiplyScalar(0.82).getHex());
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), y = heightAt(x, z);
     pos.setY(i, y);
-    tmp.copy(c1).lerp(c2, Math.min(1, Math.max(0, 0.5 + y * 0.25 + Math.sin(x * 0.7 + z * 0.5) * 0.12)));
+    const n = Math.sin(x * 0.7 + z * 0.5) * 0.12 + Math.sin(x * 0.23 - z * 0.31) * 0.18 + (Math.random() - 0.5) * 0.08;
+    tmp.copy(c1).lerp(c2, Math.min(1, Math.max(0, 0.5 + y * 0.22 + n)));
+    // Đường đất từ quảng trường ra ba bãi săn.
+    const d = Math.hypot(x, z);
+    if (d > 8) {
+      for (const a of [0.15, 2.2, 4.1]) {
+        const px = Math.cos(a), pz = Math.sin(a), along = x * px + z * pz;
+        const off = Math.abs(-x * pz + z * px) + Math.sin(along * 0.3) * 0.8;
+        if (along > 0 && off < 1.6) tmp.lerp(road, Math.min(1, (1.6 - off) / 0.8) * 0.75);
+      }
+    }
+    if (T.kind === 'snow' && y > 1.2) tmp.lerp(new THREE.Color(0xffffff), 0.6);
     cols.push(tmp.r, tmp.g, tmp.b);
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
   geo.computeVertexNormals();
-  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }));
+  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true, envMapIntensity: 0.4 }));
   ground.receiveShadow = true; ground.userData.ground = true;
   g.add(ground);
 
   // Quảng trường lát đá ở giữa.
-  const plaza = new THREE.Mesh(new THREE.CircleGeometry(9, 8), mat(T.kind === 'snow' ? 0xbfc7cf : 0xc9b48e));
+  const plazaBase = { city: 0xa89272, fort: 0xb39470, oasis: 0xc2a57a, canyon: 0x9a6a50, snow: 0xa8b2bc, port: 0xb09878 }[T.kind];
+  const plaza = new THREE.Mesh(new THREE.CircleGeometry(9, 48), new THREE.MeshStandardMaterial({ map: FX.plazaTexture(plazaBase, new THREE.Color(plazaBase).multiplyScalar(0.62).getHex(), rand), roughness: 0.9, envMapIntensity: 0.4 }));
   plaza.rotation.x = -Math.PI / 2; plaza.position.y = 0.03; plaza.receiveShadow = true; plaza.userData.ground = true;
   g.add(plaza);
+  const rim = new THREE.Mesh(new THREE.RingGeometry(8.7, 9.25, 8, 1), mat(T.kind === 'snow' ? 0x8e99a4 : 0x8a7454));
+  rim.rotation.x = -Math.PI / 2; rim.position.y = 0.05; rim.receiveShadow = true; g.add(rim);
+
   const well = new THREE.Group();
   well.add(mesh(new THREE.CylinderGeometry(1.1, 1.2, 0.8, 10), mat(0x9a8a74), 0, 0.4, 0));
   well.add(water(0, 0, 0.9, 0x3f8fb0)); well.children[1].position.y = 0.82;
@@ -333,13 +430,17 @@ function buildTown(id) {
   if (T.kind === 'canyon') { place((x, z) => rock(x, z, R(1, 3.2), [0x9b3f2a, 0xb5583c, 0x7a2f1f][Math.floor(rand() * 3)]), 45, 17, 52); }
   if (T.kind === 'snow') { place((x, z) => pine(x, z), 45, 17, 52); place((x, z) => rock(x, z, R(0.5, 1.4), 0xdfe6ec), 12, 16, 45); }
   if (T.kind === 'port') {
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(110, 40), new THREE.MeshStandardMaterial({ color: 0x2f7fa0, roughness: 0.2, metalness: 0.2, transparent: true, opacity: 0.9 }));
-    sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0.25, 42); sea.userData.water = true; g.add(sea);
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(600, 300), FX.waterMaterial(0x245f86, 40));
+    sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0.25, 168); sea.userData.water = true; g.add(sea);
     for (let i = 0; i < 3; i++) g.add(boat(-14 + i * 12, 30 + (i % 2) * 4));
     g.add(mesh(new THREE.BoxGeometry(4, 0.4, 12), mat(0x7a5434), 0, 0.2, 22));
     place((x, z) => (z < 18 ? palm(x, z) : rock(x, z, 0.5)), 20, 17, 40);
   }
   if (T.kind !== 'city' && T.kind !== 'snow') place((x, z) => camelStatue(x, z), 3, 10, 18);
+  if (!OFF.includes('scatter')) g.add(FX.scatterGround(T.kind, heightAt, rand, HIGH ? 1 : 0.45));
+  noSmallShadows(g, 0.3);
+  clouds = FX.makeClouds(T.kind, rand);
+  if (!OFF.includes('clouds')) g.add(clouds);
   return g;
 }
 
@@ -350,7 +451,7 @@ let moveTarget = null, attackTarget = null, fighting = false, lastHuntAt = 0;
 let monsters = [];
 const others = new Map();
 const floats = [];
-let yaw = 0.0, pitch = 0.62, dist = 15;
+let yaw = 0.0, pitch = 0.5, dist = 14;
 const keys = {};
 let ring = null;
 
@@ -398,7 +499,8 @@ function refreshMonsterLabels() {
 function buildPlayer() {
   if (player) player.removeFromParent();
   const [body, accent] = CLASS_COLORS[S.me.cls] || CLASS_COLORS.kiem;
-  player = makeFigure({ body, accent, hat: S.me.cls === 'dao' ? 0x6b3fa0 : 0xc8901e, weapon: S.me.cls === 'cung' ? 'bow' : S.me.cls === 'dao' ? 'staff' : 'sword', mage: S.me.cls === 'dao' });
+  player = makeFigure({ body, accent, hat: S.me.cls === 'dao' ? 0x6b3fa0 : 0xd9b46a, weapon: S.me.cls === 'cung' ? 'bow' : S.me.cls === 'dao' ? 'staff' : 'sword', mage: S.me.cls === 'dao',
+    cape: { kiem: 0xb3262e, cung: 0x2a5a32, dao: 0x3b2a6a }[S.me.cls] || 0xb3262e });
   scene.add(player);
   player.userData.label?.remove();
   player.userData.label = makeLabel('', 'me');
@@ -415,16 +517,32 @@ function updatePlayerLabel() {
 function enterTown(id) {
   townId = id;
   if (townGroup) { scene.remove(townGroup); townGroup.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
+  FX.clearWater(); sparks.clear(); dust.clear();
   clearLabels();
   others.clear();
   townGroup = buildTown(id);
   scene.add(townGroup);
-  scene.background = new THREE.Color(theme.sky);
-  scene.fog = new THREE.Fog(theme.fog, 35, 95);
-  sun.color.set(theme.sunC);
-  hemi.groundColor.set(theme.g2);
+  const sky = FX.SKIES[theme.kind];
+  if (skyMesh) { scene.remove(skyMesh); skyMesh.geometry.dispose(); skyMesh.material.dispose(); }
+  skyMesh = FX.makeSky(sky); if (!OFF.includes('sky')) scene.add(skyMesh);
+  if (envTex) envTex.dispose();
+  envTex = FX.skyEnvironment(renderer, sky);
+  // Máy yếu: bỏ phản chiếu bầu trời (tốn nhất), bù bằng ánh sáng môi trường.
+  scene.environment = HIGH && !OFF.includes('env') ? envTex : null;
+  scene.background = new THREE.Color(sky.hor);
+  scene.fog = new THREE.FogExp2(sky.hor, theme.kind === 'port' ? 0.0075 : 0.011);
+  sunDir = FX.sunDirection(sky);
+  sun.color.set(sky.sun);
+  sun.intensity = theme.kind === 'port' ? 2.6 : 2.8;
+  hemi.intensity = (theme.kind === 'port' ? 0.9 : 0.55) + (HIGH ? 0 : 0.6);
+  hemi.color.set(sky.top); hemi.groundColor.set(theme.g2);
+  renderer.toneMappingExposure = sky.exposure;
+  if (ambient) scene.remove(ambient.p.points);
+  ambient = new FX.Ambient(theme.kind, HIGH ? 260 : 120);
+  ambient.p.uniforms.scale.value = sparks.uniforms.scale.value;
+  if (!OFF.includes('ambient')) scene.add(ambient.p.points);
   me.x = rnd(-3.5, 3.5); me.z = rnd(2.2, 4); me.ry = Math.PI; moveTarget = attackTarget = null; fighting = false;
-  yaw = theme.kind === 'port' ? Math.PI : 0; pitch = 0.62;
+  yaw = theme.kind === 'port' ? Math.PI : 0; pitch = 0.5;
   buildPlayer();
   buildMonsters();
   loadOthers();
@@ -443,7 +561,8 @@ function upsertOther(p) {
   let o = others.get(p.pid);
   if (!o) {
     const [body, accent] = CLASS_COLORS[p.cls] || CLASS_COLORS.kiem;
-    const fig = makeFigure({ body, accent, hat: p.cls === 'dao' ? 0x6b3fa0 : 0x8a6a3f, weapon: p.cls === 'cung' ? 'bow' : p.cls === 'dao' ? 'staff' : 'sword', mage: p.cls === 'dao' });
+    const fig = makeFigure({ body, accent, hat: p.cls === 'dao' ? 0x6b3fa0 : 0xcfa860, weapon: p.cls === 'cung' ? 'bow' : p.cls === 'dao' ? 'staff' : 'sword', mage: p.cls === 'dao',
+      cape: { kiem: 0x7a2a5a, cung: 0x2a5a52, dao: 0x2b3a6a }[p.cls] });
     fig.position.set(p.x, heightAt(p.x, p.z), p.z);
     townGroup.add(fig);
     o = { fig, label: makeLabel('', 'other'), tx: p.x, tz: p.z, ry: p.ry, name: p.name, bubble: null, bubbleUntil: 0 };
@@ -480,6 +599,7 @@ function nearestAliveOfType(typeId) {
   }
   return best;
 }
+W.debugView = (y, p, d) => { yaw = y; pitch = p; dist = d; };
 W.attackType = (typeId) => { const m = nearestAliveOfType(typeId); if (m) { attackTarget = m; moveTarget = null; } };
 
 async function doFight(m) {
@@ -494,24 +614,48 @@ async function doFight(m) {
   let t = 0;
   for (const line of x.lines) {
     const dealt = line.match(/gây (\d+)/), took = line.match(/trả (\d+)/);
-    if (dealt) { const crit = line.includes('Chí mạng'); setTimeout(() => { me.atk = 1; m.obj.userData.hit = 1; }, t); floatText((crit ? '💥' : '') + dealt[1], crit ? 'crit' : 'dmg', top(m.obj, m.height), t); }
-    if (took) { setTimeout(() => { m.obj.userData.atk = 1; }, t + 150); floatText('-' + took[1], 'hurt', top(player, 2.3), t + 150); }
+    if (dealt) {
+      const crit = line.includes('Chí mạng');
+      setTimeout(() => {
+        me.atk = 1; m.obj.userData.hit = 1;
+        const p = m.obj.position;
+        sparks.emit(crit ? 34 : 16, { x: p.x, y: p.y + m.height * 0.55, z: p.z, color: crit ? 0xffd34a : 0xfff0c8, speed: crit ? 7 : 4.5, life: 0.45, size: crit ? 0.22 : 0.14, gravity: 6, spread: 0.4 });
+        if (S.me.cls === 'dao') sparks.emit(12, { x: p.x, y: p.y + m.height * 0.55, z: p.z, color: 0xa07cff, speed: 2.5, life: 0.7, size: 0.25, gravity: -1 });
+        if (crit) shake = 0.25;
+      }, t);
+      floatText((crit ? '💥' : '') + dealt[1], crit ? 'crit' : 'dmg', top(m.obj, m.height), t);
+    }
+    if (took) {
+      setTimeout(() => { m.obj.userData.atk = 1; sparks.emit(10, { x: me.x, y: player.position.y + 1.3, z: me.z, color: 0xff5a4a, speed: 3, life: 0.4, size: 0.13, gravity: 6 }); }, t + 150);
+      floatText('-' + took[1], 'hurt', top(player, 2.3), t + 150);
+    }
     t += 260;
   }
   setTimeout(() => {
     if (x.win) {
       m.alive = false; m.fade = 1; m.respawn = performance.now() + (m.info.boss ? 20000 : 6000);
+      const mp = m.obj.position;
+      dust.emit(26, { x: mp.x, y: mp.y + 0.4, z: mp.z, color: 0xd9cbb0, speed: 2.2, life: 1.1, size: 0.55, gravity: -0.4, drag: 2.5, spread: 1, opacity: 0.6 });
+      sparks.emit(18, { x: mp.x, y: mp.y + 0.6, z: mp.z, color: 0xffd572, speed: 1.6, life: 1.2, size: 0.16, gravity: -1.5, spread: 0.8 });
       floatText(`+${x.xp} KN`, 'xp', top(player, 2.6));
       floatText(`+${x.gold} vàng`, 'gold', top(player, 2.6), 250);
       if (x.drop) floatText('🎁 ' + x.drop, 'gold', top(player, 2.6), 500);
-      if (x.levelUp) floatText(`🎉 Cấp ${x.levelUp}!`, 'crit', top(player, 3), 700);
+      if (x.levelUp) { floatText(`🎉 Cấp ${x.levelUp}!`, 'crit', top(player, 3), 700); levelUpFx(); }
       attackTarget = null;
     } else {
       me.dead = 1; attackTarget = null;
+      dust.emit(20, { x: me.x, y: player.position.y + 0.3, z: me.z, color: 0x8a7a6a, speed: 1.8, life: 1, size: 0.5, gravity: -0.3, spread: 0.8, opacity: 0.6 });
       setTimeout(() => { me.dead = 0; me.x = rnd(-3.5, 3.5); me.z = rnd(2.2, 4); sendPos(true); }, 1800);
     }
     fighting = false;
   }, t + 200);
+}
+
+let shake = 0;
+function levelUpFx() {
+  const y = player.position.y;
+  for (let i = 0; i < 4; i++) setTimeout(() => sparks.emit(40, { x: me.x, y: y + 0.2, z: me.z, color: i % 2 ? 0xffe27a : 0xfff6d0, speed: 1.2, up: 0.3, vy: 5, life: 1.3, size: 0.2, gravity: -1, spread: 1.1, drag: 0.6 }), i * 160);
+  sparks.emit(60, { x: me.x, y: y + 0.15, z: me.z, color: 0xffc94a, speed: 7, up: 0.05, life: 0.7, size: 0.16, gravity: 0, drag: 2.5, flat: true, spread: 0.3 });
 }
 
 // ---------- Điều khiển ----------
@@ -605,6 +749,10 @@ function resize() {
   if (!w || !h) return;
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (fxComposer) { fxComposer.composer.setPixelRatio(renderer.getPixelRatio()); fxComposer.composer.setSize(w, h); }
+  const scale = (h * renderer.getPixelRatio()) / (2 * Math.tan((camera.fov * Math.PI) / 360));
+  for (const P of [sparks, dust]) P.uniforms.scale.value = scale;
+  if (ambient) ambient.p.uniforms.scale.value = scale;
 }
 new ResizeObserver(resize).observe(box);
 
@@ -621,7 +769,7 @@ function tick() {
   requestAnimationFrame(tick);
   const visible = !!box.offsetParent && document.visibilityState === 'visible' && S && !S.me.travel && townGroup;
   W.active = !!visible;
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const dt = Math.min(clock.getDelta(), 0.1); // máy chậm vẫn đi đúng tốc độ
   if (!visible) return;
   const t = clock.elapsedTime;
   const now = performance.now();
@@ -712,6 +860,28 @@ function tick() {
     if (fl.t > 1.3) { fl.d.remove(); floats.splice(i, 1); }
   }
 
+  // Bụi dưới chân khi chạy trên cát/tuyết.
+  if (me.moving && theme.kind !== 'city' && Math.random() < dt * 14) {
+    dust.emit(1, { x: me.x, y: player.position.y + 0.08, z: me.z, color: theme.kind === 'snow' ? 0xffffff : theme.g1, speed: 0.6, life: 0.7, size: 0.35, gravity: -0.2, spread: 0.3, opacity: 0.55 });
+  }
+  // Vòng sáng dưới con quái đang nhắm.
+  if (!targetRing) {
+    targetRing = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 32), new THREE.MeshBasicMaterial({ color: 0xff5a4a, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
+    targetRing.rotation.x = -Math.PI / 2; scene.add(targetRing);
+  }
+  targetRing.visible = !!(attackTarget && attackTarget.alive);
+  if (targetRing.visible) {
+    const tp = attackTarget.obj.position;
+    targetRing.position.set(tp.x, heightAt(tp.x, tp.z) + 0.07, tp.z);
+    targetRing.scale.setScalar(attackTarget.obj.scale.x * (1 + Math.sin(t * 6) * 0.06));
+    targetRing.rotation.z = t;
+  }
+  sparks.update(dt); dust.update(dt);
+  if (ambient) ambient.update(dt, t, me.x, me.z);
+  FX.animateWater(dt);
+  if (clouds) FX.animateClouds(clouds, dt);
+  for (const c of townGroup.children) for (const k of c.children) if (k.userData.flicker !== undefined) k.material.opacity = 0.45 + Math.sin(t * 9 + k.userData.flicker) * 0.06 + Math.sin(t * 23 + k.userData.flicker) * 0.04;
+
   if (ring?.visible) { ring.material.opacity -= dt * 1.2; ring.scale.setScalar(1 + (1 - ring.material.opacity) * 0.6); if (ring.material.opacity <= 0) ring.visible = false; }
   townGroup.children.forEach((c) => { if (c.userData.bob) { c.position.y = 0.05 + Math.sin(t * 1.3 + c.position.x) * 0.08; c.rotation.z = Math.sin(t + c.position.x) * 0.04; } });
 
@@ -721,10 +891,12 @@ function tick() {
   cp.y = Math.max(cp.y, heightAt(cp.x, cp.z) + 1.5);
   camera.position.lerp(cp, Math.min(1, dt * 6));
   camera.lookAt(target);
-  sun.position.set(me.x + 18, 30, me.z + 12);
+  if (shake > 0) { shake = Math.max(0, shake - dt); camera.position.x += (Math.random() - 0.5) * shake * 0.5; camera.position.y += (Math.random() - 0.5) * shake * 0.5; }
+  if (skyMesh) skyMesh.position.copy(camera.position);
+  sun.position.set(me.x + sunDir.x * 50, sunDir.y * 50 + 2, me.z + sunDir.z * 50);
   sun.target.position.set(me.x, 0, me.z);
 
-  renderer.render(scene, camera);
+  if (fxComposer) fxComposer.composer.render(); else renderer.render(scene, camera);
 }
 resize();
 tick();
