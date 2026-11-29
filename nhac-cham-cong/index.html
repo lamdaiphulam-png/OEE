@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nhắc Giờ Xe Đón</title>
+<meta name="description" content="Nhắc công nhân ra điểm đón xe đúng giờ theo ca.">
+<meta name="theme-color" content="#1d2a38">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Xe đón">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <div class="topline">
+      <div class="brand"><div class="punch-icon" aria-hidden="true">XE</div><h1>Nhắc giờ xe đón</h1></div>
+      <div class="who">
+        <label class="label" for="worker">Công nhân</label>
+        <input id="worker" placeholder="Họ tên – Mã NV">
+        <label class="label" for="myStop">Điểm đón</label>
+        <select id="myStop"></select>
+        <span class="clock num" id="clock">--:--:--</span>
+      </div>
+    </div>
+    <div class="status">
+      <div>
+        <span class="state-chip chip-idle" id="chip">Đang tải</span>
+        <div class="headline" id="headline">Đang kiểm tra lịch xe</div>
+        <div class="sub" id="sub"></div>
+        <div class="actions">
+          <button class="btn btn-in" id="btnArrive">Tôi đã có mặt ở điểm đón</button>
+          <button class="btn btn-ghost" id="btnSkip">Hôm nay không đi xe</button>
+          <button class="btn btn-ghost" id="btnSound">Bật âm thanh nhắc</button>
+        </div>
+        <p class="note" style="color:var(--band-muted)">Xe không chờ người đến muộn. Lỡ xe là muộn ca. Bấm "có mặt" ngay khi tới điểm đón để tự theo dõi.</p>
+      </div>
+      <div class="shiftcard">
+        <div class="label" id="cdLabel">Xe đến sau</div>
+        <div class="countdown num" id="countdown">--:--</div>
+        <div style="margin-top:12px">
+          <div class="row"><span>Ca</span><b id="sName">–</b></div>
+          <div class="row"><span>Xe đón lúc</span><b id="sPick">–</b></div>
+          <div class="row"><span>Nên có mặt trước</span><b id="sBy">–</b></div>
+          <div class="row"><span>Vào ca</span><b id="sTime">–</b></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="banner" id="updBanner" hidden><span id="updText"></span><button class="sbtn" id="updBtn" hidden>Tải lại</button></div>
+  <div class="grid2">
+    <section class="panel" aria-labelledby="h-roster">
+      <div class="panel-head"><h2 id="h-roster">Phân ca tuần</h2><span class="label">Lặp lại hằng tuần</span></div>
+      <div class="week" id="week"></div>
+      <div class="legend" id="legend"></div>
+      <div class="swap">
+        <div class="field"><label class="label" for="ovDate">Đổi ca ngày</label><input type="date" id="ovDate"></div>
+        <div class="field"><label class="label" for="ovShift">Sang ca</label><select id="ovShift"></select></div>
+        <button class="sbtn primary" id="ovAdd">Lưu đổi ca</button>
+      </div>
+      <p class="note">Đổi ca là đổi luôn giờ xe đón. Ghi lại ở đây để công cụ nhắc đúng chuyến xe của ca mới.</p>
+      <ul class="overrides" id="ovList"></ul>
+    </section>
+
+    <section class="panel" aria-labelledby="h-log">
+      <div class="panel-head"><h2 id="h-log">Lịch sử 14 ngày</h2>
+        <div class="inline" style="margin:0"><button class="sbtn" id="copyCsv">Sao chép CSV</button><button class="sbtn" id="clearSample">Xoá dữ liệu mẫu</button></div>
+      </div>
+      <div class="stats" id="stats"></div>
+      <div class="tablebox"><table>
+        <thead><tr><th>Ngày</th><th>Ca</th><th>Xe đón</th><th>Có mặt</th><th>Kết quả</th></tr></thead>
+        <tbody id="logBody"></tbody>
+      </table></div>
+      <p class="note" id="copyMsg" aria-live="polite"></p>
+    </section>
+  </div>
+
+  <section aria-labelledby="h-tools">
+    <div class="panel-head"><h2 id="h-tools">Nhắc trên điện thoại</h2><span class="label">Làm một lần</span></div>
+    <div class="tools">
+      <div class="tool">
+        <h3>1. Cài ứng dụng</h3>
+        <p id="installHint">Android: bấm nút bên dưới hoặc menu ⋮ → "Thêm vào màn hình chính". iPhone: mở bằng Safari, bấm nút Chia sẻ → "Thêm vào MH chính".</p>
+        <div class="inline"><button class="sbtn primary" id="btnInstall" hidden>Cài vào điện thoại</button><span class="tag t-ok" id="installed" hidden>Đã cài</span></div>
+      </div>
+      <div class="tool">
+        <h3>2. Đưa giờ xe vào Lịch</h3>
+        <p>Tạo lịch 4 tuần tới, mỗi chuyến xe có báo thức <span id="alarmTxt">30 và 10 phút trước</span> và nhắc tối hôm trước. Lịch điện thoại vẫn báo khi ứng dụng đang tắt.</p>
+        <div class="inline"><button class="sbtn primary" id="btnIcs">Tải lịch xe (.ics)</button></div>
+        <p class="note">Đổi ca hoặc đổi điểm đón thì tải lại lịch và xoá lịch cũ.</p>
+      </div>
+      <div class="tool">
+        <h3>3. Thông báo và chuông</h3>
+        <p>Khi ứng dụng đang mở, điện thoại báo và đổ chuông trước giờ xe.</p>
+        <div class="inline"><button class="sbtn" id="btnNotify">Cho phép thông báo</button><button class="sbtn" id="btnTest">Thử chuông</button></div>
+      </div>
+      <div class="tool">
+        <h3>Sao lưu dữ liệu</h3>
+        <p>Lưu phân ca, điểm đón và lịch sử ra file để chuyển sang máy mới hoặc khôi phục khi lỡ xoá.</p>
+        <div class="inline"><button class="sbtn" id="btnBackup">Xuất file sao lưu</button><label class="sbtn" for="fileRestore" tabindex="0">Nhập file sao lưu</label><input type="file" id="fileRestore" class="filein" accept=".json,application/json"></div>
+        <p class="note" id="backupMsg" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-rules">
+    <div class="panel-head"><h2 id="h-rules">5 lỗi khi đi xe đưa đón</h2></div>
+    <div class="rules">
+      <div class="rule"><h3>Đến điểm đón muộn</h3><p>Xe chạy đúng giờ, không chờ. Lỡ xe là muộn ca và bị trừ công.</p><div class="fix">Có mặt trước giờ xe 5 phút. Công cụ nhắc lúc 30 và 10 phút trước giờ xe.</div></div>
+      <div class="rule"><h3>Nhớ nhầm ca</h3><p>Đã đổi ca nhưng vẫn ra đón theo giờ của ca cũ.</p><div class="fix">Ghi mọi lần đổi ca. Tối hôm trước công cụ nhắc ca và giờ xe ngày mai.</div></div>
+      <div class="rule"><h3>Đứng sai điểm đón</h3><p>Ra điểm quen thay vì điểm đã đăng ký, xe đi qua mà không đón.</p><div class="fix">Chọn đúng điểm đón ở đầu trang. Tên điểm hiện ngay trên màn hình nhắc.</div></div>
+      <div class="rule"><h3>Nghỉ mà không báo</h3><p>Xe phải chờ người không đến, làm cả xe muộn theo.</p><div class="fix">Báo tổ trưởng hoặc tài xế từ tối hôm trước và bấm "Hôm nay không đi xe".</div></div>
+      <div class="rule"><h3>Lỡ xe mà bỏ ca</h3><p>Lỡ xe rồi ở nhà, không báo ai, bị tính nghỉ không phép.</p><div class="fix">Gọi ngay cho tổ trưởng và tự đến xưởng sớm nhất có thể.</div></div>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-tt">
+    <div class="panel-head"><h2 id="h-tt">Lịch xe theo điểm đón</h2><span class="label" id="ttSource">Lịch công ty</span></div>
+    <p class="ttinfo" id="ttInfo"></p>
+    <div class="tablebox"><table class="tt"><thead id="ttHead"></thead><tbody id="ttBody"></tbody></table></div>
+    <details class="admin" id="admin">
+      <summary>Dành cho tổ trưởng: sửa lịch xe</summary>
+      <p class="note">Sửa giờ trong bảng rồi bấm "Xuất file lịch xe". Tải file lên thư mục <code>nhac-cham-cong/data/</code> trên GitHub, thay file <code>lich-xe.json</code> cũ. Mọi điện thoại nhận lịch mới ở lần mở ứng dụng tiếp theo.</p>
+      <div class="inline">
+        <button class="sbtn" id="btnEdit">Sửa lịch trên máy này</button>
+        <button class="sbtn" id="addStop" hidden>Thêm điểm đón</button>
+        <button class="sbtn primary" id="btnExportTT" hidden>Xuất file lịch xe</button>
+        <button class="sbtn" id="btnDropTT" hidden>Bỏ bản sửa, dùng lịch công ty</button>
+      </div>
+    </details>
+  </section>
+
+  <section class="panel" aria-labelledby="h-set">
+    <div class="panel-head"><h2 id="h-set">Nhắc nhở</h2><span class="label">Cài trên máy này</span></div>
+    <div class="nums" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))">
+        <div class="field"><label class="label" for="early">Có mặt trước giờ xe (phút)</label><input type="number" id="early" min="0" max="30"></div>
+        <div class="field"><label class="label" for="lead1">Nhắc chuẩn bị đi (phút trước)</label><input type="number" id="lead1" min="1" max="180"></div>
+        <div class="field"><label class="label" for="lead2">Nhắc ra điểm đón (phút trước)</label><input type="number" id="lead2" min="1" max="60"></div>
+        <div class="field"><label class="label" for="evening">Giờ nhắc ca ngày mai</label><input type="time" id="evening"></div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" hidden role="alert">
+  <div><strong id="tTitle"></strong><p id="tBody"></p></div>
+  <button id="tClose">Đã hiểu</button>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

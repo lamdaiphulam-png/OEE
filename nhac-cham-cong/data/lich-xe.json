@@ -1,0 +1,15 @@
+{
+  "version": "2026-11-29.1",
+  "updatedNote": "Lịch xe mẫu. Tổ trưởng sửa file này để cập nhật cho mọi người.",
+  "shifts": {
+    "C1": { "name": "Ca 1", "start": "06:00", "end": "14:00" },
+    "C2": { "name": "Ca 2", "start": "14:00", "end": "22:00" },
+    "C3": { "name": "Ca 3", "start": "22:00", "end": "06:00" },
+    "HC": { "name": "Hành chính", "start": "08:00", "end": "17:00" }
+  },
+  "stops": [
+    { "id": "a", "name": "Điểm 1 – Chợ phường (mẫu)", "times": { "C1": "05:10", "C2": "13:10", "C3": "21:10", "HC": "07:10" } },
+    { "id": "b", "name": "Điểm 2 – Ngã ba trạm y tế (mẫu)", "times": { "C1": "05:20", "C2": "13:20", "C3": "21:20", "HC": "07:20" } },
+    { "id": "c", "name": "Điểm 3 – Cổng trường THCS (mẫu)", "times": { "C1": "05:30", "C2": "13:30", "C3": "21:30", "HC": "07:30" } }
+  ]
+}

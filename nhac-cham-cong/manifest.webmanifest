@@ -1,0 +1,17 @@
+{
+  "name": "Nhắc giờ xe đón",
+  "short_name": "Xe đón",
+  "description": "Nhắc công nhân ra điểm đón xe đúng giờ theo ca.",
+  "lang": "vi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1d2a38",
+  "theme_color": "#1d2a38",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
