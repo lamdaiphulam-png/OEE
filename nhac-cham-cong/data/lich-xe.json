@@ -1,7 +1,7 @@
 {
-  "version": "2026-11-29.3",
-  "updatedNote": "Đổi mã ca sang S1, S2, S3 và thêm S6, S7. Giờ S6, S7 là tạm, tổ trưởng cần sửa.",
-  "reportUrl": "",
+  "version": "2026-11-29.4",
+  "updatedNote": "Đã kết nối máy chủ điểm danh. Giờ S6, S7 là tạm, tổ trưởng cần sửa.",
+  "reportUrl": "https://script.google.com/macros/s/AKfycbxsro9UTMMICrF40C1urTuJSxGjgYwWhJ6Wf-PtB1IItuz4Ibgtcb-VxbOYL1BrtRtR/exec",
   "shifts": {
     "S1": {
       "name": "S1",
