@@ -1,6 +1,6 @@
 // Đổi số phiên bản khi sửa index.html / app.js / style.css để máy người dùng nhận bản mới.
-const VERSION = "xe-don-v2";
-const SHELL = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest",
+const VERSION = "xe-don-v3";
+const SHELL = ["./", "index.html", "style.css", "app.js", "quanly.html", "quanly.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png", "data/lich-xe.json"];
 
 self.addEventListener("install", e => {

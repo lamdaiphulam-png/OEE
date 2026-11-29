@@ -164,3 +164,6 @@ details.admin[open] summary::before{content:"▾ "}
 .adm-h{font-size:1.15rem;margin:20px 0 8px}
 .tt select{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:5px 4px;max-width:100%}
 .shiftcode{font-family:var(--f-mono);font-weight:700;margin-top:6px;font-size:.95rem}
+.sendstate{margin:8px 0 0;font-size:.85rem;color:var(--band-fg);background:#ffffff12;border-radius:6px;padding:6px 10px}
+a.sbtn{text-decoration:none;color:inherit;display:inline-block}
+main>*{min-width:0}

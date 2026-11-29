@@ -40,6 +40,17 @@ Cũng có thể sửa trực tiếp file `lich-xe.json` trên GitHub. Mỗi lầ
 
 Khi sửa `index.html`, `app.js` hoặc `style.css`, hãy tăng `VERSION` trong `sw.js`. Ứng dụng trên điện thoại sẽ hiện "Có phiên bản ứng dụng mới".
 
+## Tài khoản quản lý và báo cáo điểm danh
+
+- Khi công nhân bấm **Tôi đã có mặt ở điểm đón** hoặc **Hôm nay không đi xe**, điểm danh được gửi về Google Sheet của xưởng. Mất mạng thì tự gửi lại sau.
+- Quản lý mở `quanly.html` (nút **Đăng nhập quản lý** trong ứng dụng), đăng nhập bằng tài khoản trong trang tính **QuanLy**.
+- Báo cáo theo ngày, lọc theo tổ và ca: đúng giờ, đến muộn, chưa điểm danh, không đi xe, chưa đến giờ. Đánh dấu "chung máy" khi một điện thoại điểm danh cho nhiều người.
+- Cài máy chủ: xem `may-chu/README.md`.
+
+## Ca làm việc
+
+Mã ca: **S1, S2, S3, S6, S7, HC**. Tổ trưởng sửa giờ, thêm hoặc xoá ca trong mục **Ca làm việc**.
+
 ## Các file
 
 | File | Vai trò |
@@ -47,4 +58,6 @@ Khi sửa `index.html`, `app.js` hoặc `style.css`, hãy tăng `VERSION` trong 
 | `index.html`, `style.css`, `app.js` | Giao diện và logic |
 | `data/lich-xe.json` | Lịch xe chung do tổ trưởng cập nhật |
 | `manifest.webmanifest`, `icons/` | Thông tin để cài lên màn hình chính |
+| `quanly.html`, `quanly.js` | Trang quản lý xem báo cáo điểm danh |
+| `may-chu/Code.gs` | Máy chủ Google Apps Script nhận điểm danh |
 | `sw.js` | Lưu ứng dụng để chạy khi mất mạng, tự lấy lịch xe mới |

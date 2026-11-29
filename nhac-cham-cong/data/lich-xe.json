@@ -1,28 +1,177 @@
 {
-  "version": "2026-11-29.2",
-  "updatedNote": "Danh sách và lịch xe mẫu. Tổ trưởng thay bằng danh sách thật.",
+  "version": "2026-11-29.3",
+  "updatedNote": "Đổi mã ca sang S1, S2, S3 và thêm S6, S7. Giờ S6, S7 là tạm, tổ trưởng cần sửa.",
+  "reportUrl": "",
   "shifts": {
-    "C1": { "name": "Ca 1", "start": "06:00", "end": "14:00" },
-    "C2": { "name": "Ca 2", "start": "14:00", "end": "22:00" },
-    "C3": { "name": "Ca 3", "start": "22:00", "end": "06:00" },
-    "HC": { "name": "Hành chính", "start": "08:00", "end": "17:00" }
+    "S1": {
+      "name": "S1",
+      "start": "06:00",
+      "end": "14:00"
+    },
+    "S2": {
+      "name": "S2",
+      "start": "14:00",
+      "end": "22:00"
+    },
+    "S3": {
+      "name": "S3",
+      "start": "22:00",
+      "end": "06:00"
+    },
+    "S6": {
+      "name": "S6 (giờ tạm)",
+      "start": "07:00",
+      "end": "19:00"
+    },
+    "S7": {
+      "name": "S7 (giờ tạm)",
+      "start": "19:00",
+      "end": "07:00"
+    },
+    "HC": {
+      "name": "Hành chính",
+      "start": "08:00",
+      "end": "17:00"
+    }
   },
   "stops": [
-    { "id": "a", "name": "Điểm 1 – Chợ phường (mẫu)", "times": { "C1": "05:10", "C2": "13:10", "C3": "21:10", "HC": "07:10" } },
-    { "id": "b", "name": "Điểm 2 – Ngã ba trạm y tế (mẫu)", "times": { "C1": "05:20", "C2": "13:20", "C3": "21:20", "HC": "07:20" } },
-    { "id": "c", "name": "Điểm 3 – Cổng trường THCS (mẫu)", "times": { "C1": "05:30", "C2": "13:30", "C3": "21:30", "HC": "07:30" } }
+    {
+      "id": "a",
+      "name": "Điểm 1 – Chợ phường (mẫu)",
+      "times": {
+        "S1": "05:10",
+        "S2": "13:10",
+        "S3": "21:10",
+        "HC": "07:10",
+        "S6": "06:10",
+        "S7": "18:10"
+      }
+    },
+    {
+      "id": "b",
+      "name": "Điểm 2 – Ngã ba trạm y tế (mẫu)",
+      "times": {
+        "S1": "05:20",
+        "S2": "13:20",
+        "S3": "21:20",
+        "HC": "07:20",
+        "S6": "06:20",
+        "S7": "18:20"
+      }
+    },
+    {
+      "id": "c",
+      "name": "Điểm 3 – Cổng trường THCS (mẫu)",
+      "times": {
+        "S1": "05:30",
+        "S2": "13:30",
+        "S3": "21:30",
+        "HC": "07:30",
+        "S6": "06:30",
+        "S7": "18:30"
+      }
+    }
   ],
   "teams": [
-    { "id": "A", "name": "Tổ A", "roster": ["OFF", "C1", "C1", "C1", "C1", "C1", "C1"], "overrides": {} },
-    { "id": "B", "name": "Tổ B", "roster": ["OFF", "C2", "C2", "C2", "C2", "C2", "C2"], "overrides": {} },
-    { "id": "VP", "name": "Văn phòng", "roster": ["OFF", "HC", "HC", "HC", "HC", "HC", "OFF"], "overrides": {} }
+    {
+      "id": "A",
+      "name": "Tổ A",
+      "roster": [
+        "OFF",
+        "S1",
+        "S1",
+        "S1",
+        "S1",
+        "S1",
+        "S1"
+      ],
+      "overrides": {}
+    },
+    {
+      "id": "B",
+      "name": "Tổ B",
+      "roster": [
+        "OFF",
+        "S2",
+        "S2",
+        "S2",
+        "S2",
+        "S2",
+        "S2"
+      ],
+      "overrides": {}
+    },
+    {
+      "id": "VP",
+      "name": "Văn phòng",
+      "roster": [
+        "OFF",
+        "HC",
+        "HC",
+        "HC",
+        "HC",
+        "HC",
+        "OFF"
+      ],
+      "overrides": {}
+    },
+    {
+      "id": "C",
+      "name": "Tổ C (12 tiếng)",
+      "roster": [
+        "S6",
+        "S6",
+        "S6",
+        "S7",
+        "S7",
+        "OFF",
+        "OFF"
+      ],
+      "overrides": {}
+    }
   ],
   "workers": [
-    { "id": "NV001", "name": "Công nhân mẫu 1", "team": "A", "stop": "a" },
-    { "id": "NV002", "name": "Công nhân mẫu 2", "team": "A", "stop": "b" },
-    { "id": "NV003", "name": "Công nhân mẫu 3", "team": "A", "stop": "c" },
-    { "id": "NV004", "name": "Công nhân mẫu 4", "team": "B", "stop": "a" },
-    { "id": "NV005", "name": "Công nhân mẫu 5", "team": "B", "stop": "b" },
-    { "id": "NV006", "name": "Nhân viên mẫu 6", "team": "VP", "stop": "c" }
+    {
+      "id": "NV001",
+      "name": "Công nhân mẫu 1",
+      "team": "A",
+      "stop": "a"
+    },
+    {
+      "id": "NV002",
+      "name": "Công nhân mẫu 2",
+      "team": "A",
+      "stop": "b"
+    },
+    {
+      "id": "NV003",
+      "name": "Công nhân mẫu 3",
+      "team": "A",
+      "stop": "c"
+    },
+    {
+      "id": "NV004",
+      "name": "Công nhân mẫu 4",
+      "team": "B",
+      "stop": "a"
+    },
+    {
+      "id": "NV005",
+      "name": "Công nhân mẫu 5",
+      "team": "B",
+      "stop": "b"
+    },
+    {
+      "id": "NV006",
+      "name": "Nhân viên mẫu 6",
+      "team": "VP",
+      "stop": "c"
+    },
+    {
+      "id": "NV007",
+      "name": "Công nhân mẫu 7",
+      "team": "C",
+      "stop": "b"
+    }
   ]
 }
