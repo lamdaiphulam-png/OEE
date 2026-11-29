@@ -22,7 +22,7 @@ try {
   check((await api('/api/health')).ok, 'máy chủ khởi động');
   const { token } = await api('/api/register', { username: 'ci_test', password: 'secret1', name: 'Kiểm Thử', cls: 'kiem' });
   let s = await api('/api/state', null, token);
-  check(s.me.level === 1 && s.town.monsters.length === 3, 'tạo nhân vật');
+  check(s.me.level === 1 && s.town.monsters.length === 4 && s.town.monsters[3].boss, 'tạo nhân vật (mỗi thành 3 quái + 1 boss)');
   const r = await api('/api/hunt', { monster: '0-0', autoPotion: true }, token);
   check(typeof r.result.win === 'boolean', 'đánh quái');
   s = (await api('/api/market', { side: 'buy', good: 'lua', qty: 2 }, token)).state;
@@ -57,6 +57,16 @@ try {
   const g0 = s.me.gold;
   s = (await api('/api/sellitem', { id: it.id }, token)).state;
   check(s.me.bag.length === bag0 && s.me.gold === g0 + it.price, 'bán đồ');
+  // Boss: luôn rơi 2 món từ xanh dương trở lên, đồ theo nghề đúng nghề, hồi sinh sau 60 giây.
+  await api('/api/admin/player', { username: 'ci_test', action: 'level', value: 45 }, adm);
+  await api('/api/admin/player', { username: 'ci_test', action: 'potions', value: 50 }, adm);
+  await sleep(1200);
+  const br = await api('/api/hunt', { monster: '1-3', autoPotion: true }, token);
+  check(br.result.win && br.result.items.length === 2 && br.result.items.every((x) => x.rarity >= 2), 'boss rơi 2 món từ xanh dương trở lên');
+  check(br.result.items.every((x) => !x.cls || x.cls === 'kiem'), 'đồ theo nghề đúng nghề người đánh');
+  await sleep(1200);
+  let again = null; try { await api('/api/hunt', { monster: '1-3' }, token); } catch (e) { again = e.message; }
+  check(again && again.includes('chưa hồi sinh'), 'boss phải chờ hồi sinh');
   await api('/api/admin/settings', { dropRate: 1 }, adm);
   await api('/api/delete-account', { password: 'secret1' }, token);
   check((await api('/api/admin/overview', null, adm)).players === 1, 'xóa tài khoản');
