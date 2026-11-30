@@ -623,6 +623,35 @@ function tintWeapon(fig, item) {
   }
   fig.userData.legend = item.rarity >= 4 ? col.getHex() : 0;
 }
+let auraFx = null;
+function updateAuras(t) {
+  if (!S || !player) return;
+  const now = Date.now() - (Date.now() - (S.now || Date.now())), fx = S.me.fx || {};
+  const sk = (id) => window.TLGame.skillById(S.me.cls, id);
+  const shield = (fx.shield && fx.shield.until > now && fx.shield.hp > 0) || ['aoanh', 'banggiap'].some((id) => fx.buffs?.[id] > now);
+  const buff = ['chieny', 'ungnhan', 'linhkhi'].some((id) => fx.buffs?.[id] > now);
+  if (!auraFx) {
+    const bubble = new THREE.Mesh(new THREE.SphereGeometry(1.25, 24, 16), new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.25, 40), new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2;
+    scene.add(bubble, ring); auraFx = { bubble, ring };
+  }
+  const { bubble, ring } = auraFx;
+  bubble.visible = !!shield; ring.visible = !!buff;
+  if (shield) {
+    bubble.position.set(me.x, player.position.y + 1.1, me.z);
+    const col = fx.buffs?.banggiap > now ? 0x9fe8ff : fx.buffs?.aoanh > now ? 0xffffff : 0xffd27a;
+    bubble.material.color.setHex(col);
+    bubble.material.opacity = 0.12 + Math.sin(t * 4) * 0.05;
+    bubble.scale.setScalar(1 + Math.sin(t * 3) * 0.03);
+  }
+  if (buff) {
+    ring.position.set(me.x, player.position.y + 0.06, me.z);
+    ring.rotation.z = t * 1.5;
+    ring.material.color.setHex(fx.buffs?.linhkhi > now ? 0x7fffa0 : fx.buffs?.ungnhan > now ? 0x9fd0ff : 0xffb02a);
+    if (Math.random() < 0.3) sparks.emit(1, { x: me.x, y: player.position.y + 0.2, z: me.z, color: ring.material.color.getHex(), speed: 0.3, vy: 1.6, life: 1, size: 0.13, gravity: 0, spread: 1.4 });
+  }
+}
 function updatePlayerLabel() {
   if (!player || !S) return;
   const pct = Math.max(0, Math.min(100, (100 * S.me.hp) / S.me.stats.maxHp));
@@ -784,16 +813,56 @@ function updateShots(dt, t) {
   }
 }
 
+// Auto: kỹ năng tấn công khi sẵn sàng; buff khi hết hiệu lực; phòng thủ khi đánh boss hoặc máu dưới 60%.
+async function autoSkills(m) {
+  const G = window.TLGame;
+  for (const sk of G.skillsOf(S.me.cls)) {
+    if (!(S.me.skills?.[sk.id]) || window.tlSkillLeft(sk.id) > 0 || window.tlSkillActive(sk)) continue;
+    if (sk.kind === 'def' && !(m.info.boss || S.me.hp < S.me.stats.maxHp * 0.6)) continue;
+    await window.tlCast?.(sk.id, true);
+  }
+}
+// Hiệu ứng khi dùng kỹ năng.
+W.onCast = (cast) => {
+  if (!cast || !player) return;
+  const p = player.position;
+  const col = { atk: 0xff7a2a, def: 0x7fc8ff, buff: 0xffd24a }[cast.kind] || 0xffffff;
+  sparks.emit(40, { x: p.x, y: p.y + 0.3, z: p.z, color: col, speed: 3, up: 0.2, vy: 3, life: 0.9, size: 0.2, gravity: 0, spread: 1.2, drag: 1 });
+  sparks.emit(40, { x: p.x, y: p.y + 0.15, z: p.z, color: col, speed: 6, up: 0.02, life: 0.5, size: 0.14, gravity: 0, drag: 3, flat: true, spread: 0.2 });
+  floatText(cast.name, 'skill', p.clone().add(new THREE.Vector3(0, 2.7, 0)), 0, '#' + new THREE.Color(col).getHexString());
+};
+// Kỹ năng tấn công trúng quái: lửa, mưa tên hoặc sét.
+function skillHitFx(id, m) {
+  const p = m.obj.position, y = p.y + m.height * 0.5;
+  if (id === 'thienloi') {
+    const pts = [];
+    let x = p.x, z = p.z;
+    for (let i = 0; i <= 8; i++) { pts.push(new THREE.Vector3(x + (Math.random() - 0.5) * 0.8, y + (8 - i) * 1.4, z + (Math.random() - 0.5) * 0.8)); }
+    const bolt = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xcfe6ff, transparent: true, opacity: 1 }));
+    scene.add(bolt); setTimeout(() => { scene.remove(bolt); bolt.geometry.dispose(); }, 220);
+    sparks.emit(70, { x: p.x, y, z: p.z, color: 0xbfe0ff, speed: 8, life: 0.6, size: 0.22, gravity: 4, spread: 0.6 });
+    shake = 0.35;
+  } else if (id === 'lienchau') {
+    for (let i = 0; i < 3; i++) setTimeout(() => sparks.emit(24, { x: p.x, y: y + (i - 1) * 0.3, z: p.z, color: 0xfff0c8, speed: 5, life: 0.45, size: 0.15, gravity: 5, spread: 0.4 }), i * 110);
+  } else {
+    sparks.emit(80, { x: p.x, y, z: p.z, color: 0xff6a1a, speed: 7, up: 1.2, life: 0.8, size: 0.26, gravity: -1, spread: 0.8 });
+    dust.emit(14, { x: p.x, y: p.y + 0.3, z: p.z, color: 0x5a2a1a, speed: 2, life: 1, size: 0.6, gravity: -0.5, spread: 0.6, opacity: 0.5 });
+    shake = 0.3;
+  }
+}
+
 async function doFight(m) {
   fighting = true;
   lastHuntAt = performance.now();
   me.ry = Math.atan2(m.obj.position.x - me.x, m.obj.position.z - me.z);
   m.obj.rotation.y = Math.atan2(me.x - m.obj.position.x, me.z - m.obj.position.z);
   window.tlSelect?.(m.typeId);
+  if (window.tlAutoHunt?.()) await autoSkills(m);
   const x = await window.tlHunt(m.typeId);
   if (!x) { fighting = false; return; }
   const top = (o, h) => o.position.clone().add(new THREE.Vector3(0, h, 0));
   const ranged = !!RANGE[S.me.cls];
+  if (x.skill) setTimeout(() => skillHitFx(x.skill, m), ranged ? 250 : 60);
   if (ranged) m.chargeAt = performance.now() + (x.range || 0) * 260 + 120;
   let t = 0;
   for (const line of x.lines) {
@@ -928,7 +997,15 @@ function buildBar() {
   barEls.pots.lon = mkBtn('wbtn pot', 'Uống đại hoàn đan', () => window.tlPotion?.('lon'));
   barEls.bag = mkBtn('wbtn bag', 'Mở hành trang (phím I)', () => window.tlOpenInv?.());
   const row2 = document.createElement('div'); row2.className = 'wb-acts';
-  row2.append(barEls.auto, barEls.boss, barEls.pots.nho, barEls.pots.lon, barEls.bag);
+  barEls.skills = window.TLGame.skillsOf(S.me.cls).map((sk) => {
+    const b = mkBtn('wbtn skl sk-' + sk.kind, `${sk.name} (${window.TLGame.KIND_NAME[sk.kind]})`, () => window.tlCast?.(sk.id));
+    b.dataset.sk = sk.id; b.innerHTML = '';
+    const ic = document.createElement('span'); ic.textContent = sk.icon;
+    const cd = document.createElement('small'); b._cd = cd;
+    b.append(ic, cd);
+    return b;
+  });
+  row2.append(barEls.auto, barEls.boss, ...barEls.skills, barEls.pots.nho, barEls.pots.lon, barEls.bag);
   const row = document.createElement('div'); row.className = 'wb-row';
   row.append(barEls.toggle, row1, row2);
   bar.replaceChildren(row);
@@ -965,6 +1042,15 @@ function renderBar() {
   barEls.boss.textContent = bossHunt ? '👑 Boss ✓' : '👑 Boss';
   barEls.boss.classList.toggle('on', bossHunt);
   barEls.boss.setAttribute('aria-pressed', String(bossHunt));
+  for (const b of barEls.skills || []) {
+    const sk = window.TLGame.skillById(S.me.cls, b.dataset.sk);
+    const lv = S.me.skills?.[sk.id] || 0, left = lv ? window.tlSkillLeft(sk.id) : 0, on = lv ? window.tlSkillActive(sk) : '';
+    b.disabled = !lv;
+    b._cd.textContent = !lv ? `🔒${sk.unlock}` : left > 0 ? `${left}s` : '';
+    b.classList.toggle('cooling', left > 0);
+    b.classList.toggle('active', !!on);
+    b.title = `${sk.name} · ${window.TLGame.KIND_NAME[sk.kind]}${lv ? ` · cấp ${lv}` : ` · mở ở cấp ${sk.unlock}`}${on ? ` · ${on}` : ''}`;
+  }
   barEls.pots.nho.textContent = `🧪 ${S.me.potions.nho || 0}`; barEls.pots.nho.disabled = !(S.me.potions.nho > 0);
   barEls.pots.lon.textContent = `💊 ${S.me.potions.lon || 0}`; barEls.pots.lon.disabled = !(S.me.potions.lon > 0);
   const n = S.me.bag?.length || 0;
@@ -972,7 +1058,7 @@ function renderBar() {
   barEls.bag.classList.toggle('full', n >= window.TLGame.BAG_SIZE);
 }
 document.getElementById('autoHunt')?.addEventListener('change', renderBar);
-setInterval(() => { if (S && barEls.chips.some((b) => b.dataset.boss)) renderBar(); }, 1000);
+setInterval(() => { if (S && barEls.chips.length) renderBar(); }, 1000);
 function levelUpFx() {
   const y = player.position.y;
   for (let i = 0; i < 4; i++) setTimeout(() => sparks.emit(40, { x: me.x, y: y + 0.2, z: me.z, color: i % 2 ? 0xffe27a : 0xfff6d0, speed: 1.2, up: 0.3, vy: 5, life: 1.3, size: 0.2, gravity: -1, spread: 1.1, drag: 0.6 }), i * 160);
@@ -1135,6 +1221,7 @@ function tick() {
   player.rotation.y = me.ry;
   player.rotation.z = me.dead ? Math.min(1.5, player.rotation.z + dt * 4) : 0;
   animateFigure(player, t, me.moving, me.atk);
+  updateAuras(t);
   if (player.userData.legend && Math.random() < dt * 10) sparks.emit(1, { x: me.x, y: player.position.y + 0.4 + Math.random() * 1.6, z: me.z, color: player.userData.legend, speed: 0.5, vy: 0.6, life: 1.1, size: 0.12, gravity: -0.3, spread: 1.1 });
 
   // Quái đi lang thang quanh chỗ sinh ra, bị đánh thì đứng lại.
