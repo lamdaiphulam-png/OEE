@@ -275,9 +275,17 @@
         <p class="muted small bag-tip">Chạm vào món đồ để mặc hoặc bán.</p>
         <div class="bag-grid" id="bagGrid"></div>
         <div class="bag-actions" id="bagActions">
+          <button class="btn sm" data-tidy="sort">↕️ Sắp xếp</button>
+          <button class="btn sm gold" data-tidy="apply">🧹 Dọn túi theo luật</button>
           <button class="btn sm" data-sellmax="0">Bán hết đồ trắng</button>
-          <button class="btn sm" data-sellmax="1">Bán đồ trắng + xanh lá</button>
         </div>
+        <details class="loot-rules" id="lootRules">
+          <summary>⚙️ Tự động xử lý đồ nhặt được</summary>
+          <p class="muted small">Chọn cách xử lý từng màu khi đồ vừa rơi ra (cả lúc Auto). Túi đầy sẽ tự dọn theo luật này. Đồ đã khóa luôn được giữ.</p>
+          <div class="lr-grid" id="lrGrid"></div>
+          <label class="switch"><input type="checkbox" id="lrRelic"><span></span> Luôn giữ đồ Di vật</label>
+          <label class="switch"><input type="checkbox" id="lrBetter"><span></span> Luôn giữ đồ mạnh hơn đồ đang mặc</label>
+        </details>
         <p class="muted small" id="chestNote" hidden>Rương kho giữ đồ an toàn, mở được ở mọi thành (không mở được khi đang đi đường).</p>
       </section>
     </div>

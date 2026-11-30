@@ -1104,7 +1104,7 @@ function lootFx(pos, item) {
   scene.add(beam, halo, gem);
   beams.push({ beam, halo, gem, t: 0, life: 2.6 + item.rarity * 0.5, y });
   sparks.emit(20 + item.rarity * 15, { x: pos.x, y: y + 0.5, z: pos.z, color: col.getHex(), speed: 2 + item.rarity, up: 1.2, life: 1.1, size: 0.18, gravity: 1.5, spread: 0.5 });
-  floatText(`${window.TLGame.SLOTS[item.slot].icon} ${item.name}`, 'loot', new THREE.Vector3(pos.x, y + 1.6, pos.z), 300, R.color);
+  floatText(`${window.TLGame.SLOTS[item.slot].icon} ${item.name}${item.auto === 'sell' ? ' → bán' : item.auto === 'split' ? ' → tách' : ''}`, 'loot', new THREE.Vector3(pos.x, y + 1.6, pos.z), 300, R.color);
   if (item.rarity >= 3) shake = 0.2;
 }
 function updateBeams(dt, t) {

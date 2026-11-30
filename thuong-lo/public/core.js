@@ -108,6 +108,7 @@ function touch(user) {
   const c = user.char;
   G.ensureGear(c);
   G.ensureSkills(c);
+  c.lootRules ??= G.defaultLootRules();
   resolveTravel(c);
   if (!c.travel) ensureBoss(c);
   G.regen(c);
@@ -243,6 +244,44 @@ actions.skillup = (user, body) => {
   c.skillPoints--; c.skills[sk.id]++;
   save();
   return { state: stateFor(user) };
+};
+
+// ----- Tự động xử lý đồ, dọn dẹp kho -----
+// Áp dụng luật cho các món trong túi; trả số món đã bán / tách.
+function applyRules(c) {
+  c.mats ??= { tinh: 0 }; c.gems ??= {};
+  let gold = 0, tinh = 0, sold = 0, split = 0;
+  c.bag = c.bag.filter((it) => {
+    const dec = G.lootDecision(c, it);
+    if (dec === 'keep') return true;
+    for (const k of it.gems || []) c.gems[k] = (c.gems[k] || 0) + 1;
+    if (dec === 'sell') { gold += it.price; sold++; } else { tinh += G.dismantleGain(it); split++; }
+    return false;
+  });
+  c.gold += gold; c.mats.tinh = (c.mats.tinh || 0) + tinh;
+  if (sold || split) G.addLog(c, `🧹 Dọn túi: bán ${sold} món (+${gold} vàng), tách ${split} món (+${tinh} Tinh thạch).`, 'good');
+  return { count: sold + split, sold, split, gold, tinh };
+}
+actions.lootrules = (user, body) => {
+  const c = user.char; touch(user);
+  const R = c.lootRules || G.defaultLootRules();
+  if (Array.isArray(body.byRarity)) {
+    if (body.byRarity.length !== 7 || body.byRarity.some((x) => !G.LOOT_ACTIONS.includes(x))) fail('Luật không hợp lệ');
+    R.byRarity = body.byRarity.slice();
+  }
+  if (body.keepRelic !== undefined) R.keepRelic = !!body.keepRelic;
+  if (body.keepBetter !== undefined) R.keepBetter = !!body.keepBetter;
+  c.lootRules = R;
+  save();
+  return { state: stateFor(user) };
+};
+actions.tidy = (user, body) => {
+  const c = user.char; touch(user);
+  let res = { count: 0, sold: 0, split: 0, gold: 0, tinh: 0 };
+  if (body.apply) res = applyRules(c);
+  G.sortItems(c.bag); G.sortItems(c.chest);
+  save();
+  return { state: stateFor(user), ...res };
 };
 
 // ----- Giả kim thuật -----
@@ -443,6 +482,14 @@ actions.hunt = (user, body, key) => {
     for (const raw of G.rollDrops(foe, db.settings.dropRate * dm, c.cls, sp ? G.SPECIAL_BOOST : dm > 1 ? 0.6 : 0)) {
       const item = sp ? G.makeRelic(raw) : raw;
       const rn = G.RARITIES[item.rarity].name;
+      const dec = G.lootDecision(c, item);
+      if (dec !== 'keep') {
+        if (dec === 'sell') { c.gold += item.price; out.autoGold = (out.autoGold || 0) + item.price; }
+        else { const gn = G.dismantleGain(item); c.mats.tinh = (c.mats.tinh || 0) + gn; out.autoTinh = (out.autoTinh || 0) + gn; }
+        out.items.push({ ...item, auto: dec });
+        continue;
+      }
+      if (c.bag.length >= G.BAG_SIZE) { const r = applyRules(c); out.tidied = (out.tidied || 0) + r.count; }
       if (c.bag.length < G.BAG_SIZE) {
         c.bag.push(item); out.items.push(item);
         G.addLog(c, `🎁 Nhặt được [${rn}] ${item.name}.`, item.rarity >= 2 ? 'good' : 'info');

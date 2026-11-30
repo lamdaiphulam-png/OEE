@@ -261,6 +261,30 @@ function setBonus(c) {
   return null;
 }
 
+// ---------- Tự động xử lý đồ: luật theo màu (giữ / bán / tách) ----------
+const LOOT_ACTIONS = ['keep', 'sell', 'split'];
+const defaultLootRules = () => ({ byRarity: [0, 1, 2, 3, 4, 5, 6].map(() => 'keep'), keepRelic: true, keepBetter: true });
+// Điểm sức mạnh để so đồ cùng ô (đã tính sao).
+const itemPower = (it) => { const x = itemStats(it); return x.atk * 3 + x.def * 2.5 + x.hp * 0.25 + x.crit * 1500; };
+// Quyết định với một món đồ: 'keep' | 'sell' | 'split'.
+function lootDecision(c, it) {
+  const R = c.lootRules || defaultLootRules();
+  if (it.locked) return 'keep';
+  if (R.keepRelic && it.relic) return 'keep';
+  const act = R.byRarity?.[it.rarity] || 'keep';
+  if (act === 'keep') return 'keep';
+  if (R.keepBetter) {
+    const cur = c.equip?.[it.slot];
+    const usable = (!it.cls || it.cls === c.cls);
+    if (usable && (!cur || itemPower(it) > itemPower(cur))) return 'keep';
+  }
+  return act;
+}
+// Thứ tự sắp xếp kho: bậc cao trước, rồi theo ô trang bị, rồi cấp.
+function sortItems(list) {
+  return list.sort((a, b) => (b.rarity - a.rarity) || (SLOT_IDS.indexOf(a.slot) - SLOT_IDS.indexOf(b.slot)) || ((b.star || 0) - (a.star || 0)) || (b.lv - a.lv));
+}
+
 // ---------- Tăng sao trang bị (+1 đến +10) ----------
 // Mỗi sao +8% chỉ số gốc của món đồ. Thất bại từ +5 trở lên tụt 1 sao (trừ khi dùng bùa bảo hộ).
 const STAR_MAX = 10, STAR_PCT = 0.08, STAR_SAFE = 5;
@@ -673,6 +697,7 @@ function die(c) {
 
 const api = {
   SET_BONUS, SET_FULL, SET_HALF, setBonus,
+  LOOT_ACTIONS, defaultLootRules, itemPower, lootDecision, sortItems,
   SPECIAL_DROP, SPECIAL_BOOST, RELIC_BONUS, isSpecial, legs, travelCost, makeRelic,
   STAR_MAX, STAR_PCT, STAR_SAFE, STAR_RATE, STAR_WARD_MUL, starMul, itemStats, starCost,
   SKILLS, SKILL_MAX, KIND_NAME, skillsOf, skillById, ensureSkills, skillMods, armedList,
