@@ -694,7 +694,7 @@ function updateAuras(t) {
   const now = Date.now() - (Date.now() - (S.now || Date.now())), fx = S.me.fx || {};
   const sk = (id) => window.TLGame.skillById(S.me.cls, id);
   const shield = (fx.shield && fx.shield.until > now && fx.shield.hp > 0) || ['aoanh', 'banggiap'].some((id) => fx.buffs?.[id] > now);
-  const buff = ['chieny', 'ungnhan', 'linhkhi'].some((id) => fx.buffs?.[id] > now);
+  const buff = ['chieny', 'ungnhan', 'linhkhi', 'bavuong', 'cuongphong', 'huyenluc'].some((id) => fx.buffs?.[id] > now);
   if (!auraFx) {
     const bubble = new THREE.Mesh(new THREE.SphereGeometry(1.25, 24, 16), new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }));
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.25, 40), new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
@@ -883,7 +883,8 @@ async function autoSkills(m) {
   const G = window.TLGame;
   for (const sk of G.skillsOf(S.me.cls)) {
     if (!(S.me.skills?.[sk.id]) || window.tlSkillLeft(sk.id) > 0 || window.tlSkillActive(sk)) continue;
-    if (sk.kind === 'def' && !(m.info.boss || S.me.hp < S.me.stats.maxHp * 0.6)) continue;
+    if (sk.heal && S.me.hp > S.me.stats.maxHp * 0.6) continue; // hồi máu: chỉ khi máu dưới 60%
+    if (sk.kind === 'def' && !sk.heal && !(m.info.boss || S.me.hp < S.me.stats.maxHp * 0.6)) continue;
     await window.tlCast?.(sk.id, true);
   }
 }
@@ -899,7 +900,30 @@ W.onCast = (cast) => {
 // Kỹ năng tấn công trúng quái: lửa, mưa tên hoặc sét.
 function skillHitFx(id, m) {
   const p = m.obj.position, y = p.y + m.height * 0.5;
-  if (id === 'thienloi') {
+  if (id === 'hoalong') {
+    for (let k = 0; k < 2; k++) setTimeout(() => {
+      const rock = mesh(new THREE.IcosahedronGeometry(0.6, 0), mat(0xff6a1a, { emissive: 0xff4a00, emissiveIntensity: 2.5 }), p.x + 3, y + 12, p.z - 2, false);
+      scene.add(rock);
+      const t0 = performance.now();
+      const fall = () => {
+        const u = Math.min(1, (performance.now() - t0) / 380);
+        rock.position.set(p.x + 3 * (1 - u), y + 12 * (1 - u), p.z - 2 * (1 - u));
+        sparks.emit(3, { x: rock.position.x, y: rock.position.y, z: rock.position.z, color: 0xffa040, speed: 0.6, life: 0.4, size: 0.3, gravity: 0, spread: 0.3 });
+        if (u < 1) requestAnimationFrame(fall);
+        else { scene.remove(rock); rock.geometry.dispose(); sparks.emit(90, { x: p.x, y: p.y + 0.4, z: p.z, color: 0xff6a1a, speed: 9, up: 0.8, life: 0.8, size: 0.28, gravity: 3, spread: 0.6 }); shake = 0.4; }
+      };
+      fall();
+    }, k * 300);
+  } else if (id === 'baovu') {
+    for (let i = 0; i < 6; i++) setTimeout(() => sparks.emit(18, { x: p.x + (Math.random() - 0.5) * 1.4, y: y + 0.6, z: p.z + (Math.random() - 0.5) * 1.4, color: 0xdff0ff, speed: 4, vy: -6, life: 0.4, size: 0.14, gravity: 8, spread: 0.3 }), i * 70);
+  } else if (id === 'toanphong') {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.08, 6, 40), new THREE.MeshBasicMaterial({ color: 0xcfe6ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    ring.rotation.x = Math.PI / 2; ring.position.set(me.x, player.position.y + 1, me.z); scene.add(ring);
+    const t0 = performance.now();
+    const spin = () => { const u = (performance.now() - t0) / 500; ring.scale.setScalar(1 + u); ring.material.opacity = 0.9 * (1 - u); if (u < 1) requestAnimationFrame(spin); else { scene.remove(ring); ring.geometry.dispose(); } };
+    spin();
+    sparks.emit(60, { x: p.x, y, z: p.z, color: 0xcfe6ff, speed: 6, up: 0.3, life: 0.5, size: 0.16, gravity: 2, spread: 0.6 });
+  } else if (id === 'thienloi') {
     const pts = [];
     let x = p.x, z = p.z;
     for (let i = 0; i <= 8; i++) { pts.push(new THREE.Vector3(x + (Math.random() - 0.5) * 0.8, y + (8 - i) * 1.4, z + (Math.random() - 0.5) * 0.8)); }
@@ -927,7 +951,7 @@ async function doFight(m) {
   if (!x) { fighting = false; return; }
   const top = (o, h) => o.position.clone().add(new THREE.Vector3(0, h, 0));
   const ranged = !!RANGE[S.me.cls];
-  if (x.skill) setTimeout(() => skillHitFx(x.skill, m), ranged ? 250 : 60);
+  (x.skills?.length ? x.skills : x.skill ? [x.skill] : []).forEach((id, i) => setTimeout(() => skillHitFx(id, m), (ranged ? 250 : 60) + i * 380));
   if (ranged) m.chargeAt = performance.now() + (x.range || 0) * 260 + 120;
   let t = 0;
   for (const line of x.lines) {
@@ -1063,7 +1087,7 @@ function buildBar() {
   barEls.bag = mkBtn('wbtn bag', 'Mở hành trang (phím I)', () => window.tlOpenInv?.());
   const row2 = document.createElement('div'); row2.className = 'wb-acts';
   barEls.skills = window.TLGame.skillsOf(S.me.cls).map((sk) => {
-    const b = mkBtn('wbtn skl sk-' + sk.kind, `${sk.name} (${window.TLGame.KIND_NAME[sk.kind]})`, () => window.tlCast?.(sk.id));
+    const b = mkBtn('wbtn skl sk-' + sk.kind, `${sk.name} (${(sk.heal ? 'Hồi máu' : window.TLGame.KIND_NAME[sk.kind])})`, () => window.tlCast?.(sk.id));
     b.dataset.sk = sk.id; b.innerHTML = '';
     const ic = document.createElement('span'); ic.textContent = sk.icon;
     const cd = document.createElement('small'); b._cd = cd;
@@ -1114,7 +1138,7 @@ function renderBar() {
     b._cd.textContent = !lv ? `🔒${sk.unlock}` : left > 0 ? `${left}s` : '';
     b.classList.toggle('cooling', left > 0);
     b.classList.toggle('active', !!on);
-    b.title = `${sk.name} · ${window.TLGame.KIND_NAME[sk.kind]}${lv ? ` · cấp ${lv}` : ` · mở ở cấp ${sk.unlock}`}${on ? ` · ${on}` : ''}`;
+    b.title = `${sk.name} · ${(sk.heal ? 'Hồi máu' : window.TLGame.KIND_NAME[sk.kind])}${lv ? ` · cấp ${lv}` : ` · mở ở cấp ${sk.unlock}`}${on ? ` · ${on}` : ''}`;
   }
   barEls.pots.nho.textContent = `🧪 ${S.me.potions.nho || 0}`; barEls.pots.nho.disabled = !(S.me.potions.nho > 0);
   barEls.pots.lon.textContent = `💊 ${S.me.potions.lon || 0}`; barEls.pots.lon.disabled = !(S.me.potions.lon > 0);
@@ -1259,7 +1283,7 @@ const hud = (() => {
   const act = el('div', 'gh-act', root);
   const atk = el('button', 'gh-atk', act); atk.type = 'button'; atk.setAttribute('aria-label', 'Đánh con quái gần nhất'); el('span', '', atk, '⚔️');
   atk.onclick = () => attackNearest();
-  const sk = [0, 1, 2].map((i) => { const b = el('button', 'gh-sk gh-sk' + i, act); b.type = 'button'; const ic = el('span', 'ic', b); const cd = el('small', '', b); b._ic = ic; b._cd = cd; return b; });
+  const sk = [0, 1, 2, 3, 4, 5].map((i) => { const b = el('button', 'gh-sk gh-sk' + i, act); b.type = 'button'; const ic = el('span', 'ic', b); const cd = el('small', '', b); b._ic = ic; b._cd = cd; return b; });
   const pot1 = el('button', 'gh-pot gh-p1', act); pot1.type = 'button'; pot1.onclick = () => window.tlPotion?.('nho');
   const pot2 = el('button', 'gh-pot gh-p2', act); pot2.type = 'button'; pot2.onclick = () => window.tlPotion?.('lon');
   const autoB = el('button', 'gh-round gh-auto', act); autoB.type = 'button';
@@ -1341,7 +1365,7 @@ function updateHud(dt) {
       b.disabled = !lv;
       b.style.setProperty('--p', left > 0 ? (left / s.cd) : 0);
       b.classList.toggle('on', !!on); b.classList.toggle('k-' + s.kind, true);
-      b.title = `${s.name} (${G.KIND_NAME[s.kind]})`;
+      b.title = `${s.name} (${(s.heal ? 'Hồi máu' : G.KIND_NAME[s.kind])})`;
       b.onclick = () => window.tlCast?.(s.id);
     });
     hud.pot1.textContent = `🧪${M.potions.nho || 0}`; hud.pot1.disabled = !(M.potions.nho > 0);

@@ -221,7 +221,8 @@ actions.skill = (user, body) => {
   if ((c.skillCd[sk.id] || 0) > now) fail(`${sk.name} đang hồi, còn ${Math.ceil((c.skillCd[sk.id] - now) / 1000)} giây`);
   const p = sk.power(lv);
   c.skillCd[sk.id] = now + sk.cd * 1000;
-  if (sk.kind === 'atk') c.fx.armed = { id: sk.id, until: now + 30_000 };
+  if (sk.kind === 'atk') c.fx.armed = [...G.armedList(c, now).filter((a) => a.id !== sk.id), { id: sk.id, until: now + 30_000 }];
+  else if (sk.heal) { const mx = G.stats(c).maxHp; c.hp = Math.min(mx, c.hp + mx * p); }
   else if (sk.id === 'thietbich') c.fx.shield = { hp: Math.round(G.stats(c).maxHp * p), until: now + sk.dur * 1000 };
   else {
     c.fx.buffs[sk.id] = now + sk.dur * 1000;
@@ -392,7 +393,7 @@ actions.hunt = (user, body, key) => {
   if (bs && bs.hp != null && bs.lastHit && now - bs.lastHit > 10_000) bs.hp = Math.min(bs.maxHp, Math.round(bs.hp + bs.maxHp * 0.01 * ((now - bs.lastHit - 10_000) / 1000)));
   const r = bs ? G.bossBout(c, foe, bs) : G.fight(c, foe);
   if (bs) bs.lastHit = now;
-  const out = { win: r.win, lines: r.lines, foe: foe.name, range: r.range, skill: r.skill };
+  const out = { win: r.win, lines: r.lines, foe: foe.name, range: r.range, skill: r.skill, skills: r.skills };
   if (bs) { out.bossHp = bs.hp; out.bossMax = bs.maxHp; out.bossTier = bs.tier; }
   if (r.win) {
     const lvGap = c.level - foe.lv;
