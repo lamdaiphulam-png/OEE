@@ -25,6 +25,11 @@ export const SKIES = {
   canyon: { top: 0x6c7fc8, hor: 0xf5b48a, low: 0xa04a30, sun: 0xffc896, elev: 0.38, az: 2.4, exposure: 1.05 },
   snow:   { top: 0x7aa4d4, hor: 0xe8f0f7, low: 0xd6e0ea, sun: 0xffffff, elev: 0.55, az: 0.9, exposure: 0.95 },
   port:   { top: 0x3a4f8f, hor: 0xffb07a, low: 0x8a5a4a, sun: 0xffb070, elev: 0.3, az: 2.7, exposure: 1.3 },
+  island: { top: 0x1f8fe0, hor: 0xbff0ff, low: 0x2f9fc0, sun: 0xffffff, elev: 0.95, az: 0.6, exposure: 1.05 },
+  cloud:  { top: 0x8a9ff0, hor: 0xffe6f4, low: 0xffffff, sun: 0xfff0e0, elev: 0.5, az: 1.4, exposure: 1.05 },
+  volcano:{ top: 0x2a1020, hor: 0xff5a2a, low: 0x2a0a08, sun: 0xff7a30, elev: 0.5, az: 2.2, exposure: 1.35 },
+  relic:  { top: 0x3a5fd0, hor: 0xffd890, low: 0xc89a40, sun: 0xffe2a0, elev: 0.6, az: 0.9, exposure: 1.1 },
+  tomb:   { top: 0x120a2a, hor: 0x6a3aa0, low: 0x1a0a2a, sun: 0xb08aff, elev: 0.85, az: 2.6, exposure: 1.45 },
 };
 
 export function sunDirection(sky) {
@@ -205,10 +210,15 @@ export class Ambient {
       canyon: { color: 0xf0b48a, size: 0.08, fall: 0.05, drift: 1.8, op: 0.5 },
       snow: { color: 0xffffff, size: 0.16, fall: 1.4, drift: 0.6, op: 0.95 },
       port: { color: 0xffe2c4, size: 0.07, fall: -0.02, drift: 0.8, op: 0.55 },
+      island: { color: 0xffffff, size: 0.06, fall: -0.03, drift: 0.9, op: 0.5 },
+      cloud: { color: 0xffe6f8, size: 0.12, fall: -0.15, drift: 0.5, op: 0.8 },
+      volcano: { color: 0xff7a2a, size: 0.1, fall: -0.6, drift: 0.7, op: 0.9 },
+      relic: { color: 0xffe27a, size: 0.09, fall: -0.1, drift: 0.4, op: 0.85 },
+      tomb: { color: 0xb08aff, size: 0.11, fall: -0.2, drift: 0.4, op: 0.85 },
     }[kind] || {};
     this.look = look;
     this.n = count;
-    this.p = new Particles(count, kind === 'city');
+    this.p = new Particles(count, ['city', 'volcano', 'relic', 'tomb', 'cloud'].includes(kind));
     this.p.list = [];
     this.data = [];
     for (let i = 0; i < count; i++) this.data.push({ x: (Math.random() - 0.5) * 40, y: Math.random() * 14, z: (Math.random() - 0.5) * 40, ph: Math.random() * 6.28 });
@@ -227,7 +237,7 @@ export class Ambient {
       P.pos[n * 3] = d.x; P.pos[n * 3 + 1] = d.y; P.pos[n * 3 + 2] = d.z;
       P.col[n * 3] = c.r; P.col[n * 3 + 1] = c.g; P.col[n * 3 + 2] = c.b;
       P.size[n] = L.size;
-      P.alpha[n] = L.op * (this.kind === 'city' ? 0.5 + 0.5 * Math.sin(t * 3 + d.ph) : 1);
+      P.alpha[n] = L.op * (['city', 'relic', 'tomb', 'volcano'].includes(this.kind) ? 0.5 + 0.5 * Math.sin(t * 3 + d.ph) : 1);
       n++;
     }
     P.geo.setDrawRange(0, n);
@@ -238,7 +248,7 @@ export class Ambient {
 // ---------- Mây low-poly trôi chậm ----------
 export function makeClouds(kind, rand) {
   const g = new THREE.Group();
-  const tint = kind === 'port' ? 0xffd2b0 : kind === 'canyon' ? 0xffe6d2 : 0xffffff;
+  const tint = kind === 'port' ? 0xffd2b0 : kind === 'canyon' ? 0xffe6d2 : kind === 'volcano' ? 0x5a3a3a : kind === 'tomb' ? 0x6a4a9a : kind === 'cloud' ? 0xfff0fa : 0xffffff;
   const m = new THREE.MeshStandardMaterial({ color: tint, roughness: 1, flatShading: true, emissive: tint, emissiveIntensity: 0.25, transparent: true, opacity: 0.95, fog: false });
   const n = kind === 'oasis' ? 5 : 11;
   for (let i = 0; i < n; i++) {
@@ -308,6 +318,22 @@ export function scatterGround(kind, heightAt, rand, density = 1) {
   } else if (kind === 'snow') {
     inst(shrub, 0xdfe8ef, spots(N(160), 11, 50, plaza), 0.5, 1.2, 0.05);
     inst(pebble, 0x9aa7b3, spots(N(200), 10, 50, plaza), 0.6, 1.6);
+  } else if (kind === 'island') {
+    inst(blades, 0x5fbf4a, spots(N(900), 10, 45, (x, z) => plaza(x, z) || z > 13), 0.7, 1.3);
+    inst(flower, 0xff6aa0, spots(N(160), 10, 40, (x, z) => plaza(x, z) || z > 13), 0.8, 1.3, 0.2);
+  } else if (kind === 'cloud') {
+    inst(blades, 0x8fd08a, spots(N(700), 10, 50, plaza), 0.6, 1.2);
+    inst(flower, 0xffc8f0, spots(N(260), 10, 45, plaza), 0.8, 1.3, 0.2);
+    inst(flower, 0xffffff, spots(N(200), 10, 45, plaza), 0.8, 1.2, 0.1);
+  } else if (kind === 'volcano') {
+    inst(pebble, 0x2a1a18, spots(N(400), 10, 55, plaza), 0.8, 2.2);
+    inst(shrub, 0x3a2a24, spots(N(90), 12, 55, plaza), 0.4, 0.9, 0.1);
+  } else if (kind === 'relic') {
+    inst(pebble, 0xd9b45a, spots(N(260), 10, 50, plaza), 0.6, 1.6);
+    inst(flower, 0xffd24a, spots(N(160), 10, 45, plaza), 0.8, 1.3, 0.15);
+  } else if (kind === 'tomb') {
+    inst(pebble, 0x3a3048, spots(N(320), 10, 55, plaza), 0.7, 1.8);
+    inst(blades, 0x4a3a6a, spots(N(300), 10, 55, plaza), 0.6, 1.2);
   } else if (kind === 'port') {
     inst(blades, 0xa9a35a, spots(N(500), 10, 45, (x, z) => plaza(x, z) || z > 13), 0.6, 1.2);
     inst(pebble, 0xbfa77a, spots(N(250), 10, 45, (x, z) => plaza(x, z) || z > 16), 0.6, 1.4);

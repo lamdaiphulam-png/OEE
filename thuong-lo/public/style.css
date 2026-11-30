@@ -592,3 +592,12 @@ tr:last-child td{border-bottom:0}
 .cell.st7{box-shadow:0 0 0 1px #ffd24a,0 0 12px rgba(255,210,74,.75),inset 0 0 10px rgba(255,210,74,.35)}
 .star-row{display:flex;gap:2px;font-size:1.35rem;line-height:1;color:var(--line)}
 .star-row .on{color:#ffc72a;text-shadow:0 0 6px rgba(255,199,42,.7)}
+
+/* Bí cảnh, Di vật */
+.town-row.special{border-color:#e7b04a;background:linear-gradient(90deg,color-mix(in srgb,#e7b04a 14%,var(--surface)),var(--surface))}
+.sp-head{margin-top:10px;color:var(--warn)}
+.cell.relic{position:relative}
+.cell.relic::after{content:'';position:absolute;inset:-2px;border-radius:10px;pointer-events:none;
+  background:linear-gradient(120deg,transparent 30%,rgba(255,240,180,.75) 50%,transparent 70%);background-size:250% 100%;
+  mix-blend-mode:screen;animation:relic 2.6s linear infinite}
+@keyframes relic{from{background-position:120% 0}to{background-position:-120% 0}}

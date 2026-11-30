@@ -25,6 +25,7 @@ function nearestSellerDist(good, ti) {
 }
 function prices(townId) {
   const ti = G.townIndex(townId), t = G.TOWNS[ti];
+  if (t.special) return []; // bí cảnh không có chợ
   return Object.entries(G.GOODS).map(([id, g]) => {
     const m = db.market[townId][id];
     const d = nearestSellerDist(id, ti);
@@ -52,10 +53,11 @@ function resolveTravel(c) {
   c.travel = null;
   c.town = tr.to;
   const to = G.TOWNS[G.townIndex(tr.to)], from = G.TOWNS[G.townIndex(tr.from)];
-  const dist = Math.abs(G.townIndex(tr.to) - G.townIndex(tr.from));
+  const dist = G.legs(G.townIndex(tr.to), G.townIndex(tr.from));
   const guard = G.GUARDS[tr.guard] || G.GUARDS[0];
   const hasCargo = G.cargoCount(c) > 0;
-  const chance = hasCargo ? Math.min(0.7, (0.08 + 0.04 * dist) * (1 - guard.cut) * db.settings.banditRate) : 0;
+  const safe = G.isSpecial(G.townIndex(tr.to)) || G.isSpecial(G.townIndex(tr.from)); // đường vào bí cảnh không có cướp
+  const chance = hasCargo && !safe ? Math.min(0.7, (0.08 + 0.04 * dist) * (1 - guard.cut) * db.settings.banditRate) : 0;
   if (Math.random() < chance) {
     const lv = Math.max(to.minLv, from.minLv) + 3;
     const foe = { name: 'Toán cướp đường', lv, hp: Math.round(40 + lv * 24 + lv * lv * 1.6), atk: Math.round(5 + lv * 4 + lv * lv * 0.05), def: Math.round(lv * 1.5) };
@@ -148,7 +150,7 @@ function stateFor(user) {
       monsters: t.monsters.map((_, i) => G.monster(ti, i)),
       market: prices(c.town),
     },
-    towns: G.TOWNS.map((x, i) => ({ id: x.id, name: x.name, minLv: x.minLv, index: i, desc: x.desc })),
+    towns: G.TOWNS.map((x, i) => ({ id: x.id, name: x.name, minLv: x.minLv, index: i, desc: x.desc, special: !!x.special, fee: x.fee || 0 })),
     guards: G.GUARDS, shop: shopView(c), settings: publicSettings(),
     online: online(), now: Date.now(), maxLevel: G.MAX_LEVEL,
     announcements: db.announcements.slice(0, 3),
@@ -433,11 +435,13 @@ actions.hunt = (user, body, key) => {
     if (Math.random() < 0.1 * db.settings.dropRate) { c.potions.nho++; out.drop = G.POTIONS.nho.name; }
     if (foe.boss && Math.random() < 0.25 * db.settings.dropRate) { c.potions.lon++; out.drop = G.POTIONS.lon.name; }
     out.items = [];
-    const dm = G.dropMul(db.settings);
+    const sp = G.isSpecial(ti);
+    const dm = G.dropMul(db.settings) * (sp ? G.SPECIAL_DROP : 1);
     c.gems ??= {}; c.mats ??= { tinh: 0 };
     out.gems = G.rollGems(foe, dm);
     for (const k of out.gems) c.gems[k] = (c.gems[k] || 0) + 1;
-    for (const item of G.rollDrops(foe, db.settings.dropRate * dm, c.cls, dm > 1 ? 0.6 : 0)) {
+    for (const raw of G.rollDrops(foe, db.settings.dropRate * dm, c.cls, sp ? G.SPECIAL_BOOST : dm > 1 ? 0.6 : 0)) {
+      const item = sp ? G.makeRelic(raw) : raw;
       const rn = G.RARITIES[item.rarity].name;
       if (c.bag.length < G.BAG_SIZE) {
         c.bag.push(item); out.items.push(item);
@@ -534,6 +538,7 @@ actions.market = (user, body, key) => {
   const c = user.char; touch(user); notTraveling(c);
   const g = body.good; if (!G.GOODS[g]) fail('Không có mặt hàng này');
   const qty = int(body.qty, 1, 10000);
+  if (G.TOWNS[G.townIndex(c.town)].special) fail('Bí cảnh không có chợ');
   const p = prices(c.town).find((x) => x.id === g);
   const m = db.market[c.town];
   if (body.side === 'buy') {
@@ -578,14 +583,14 @@ actions.travel = (user, body, key) => {
   const t = G.TOWNS[to];
   if (c.level < t.minLv) fail(`Cần cấp ${t.minLv} để tới ${t.name}`);
   const guardIdx = int(body.guard ?? 0, 0, G.GUARDS.length - 1);
-  const dist = Math.abs(to - from);
-  const cost = dist * 10 + G.GUARDS[guardIdx].costPerLeg * dist;
+  const dist = G.legs(to, from);
+  const cost = G.travelCost(from, to, G.GUARDS[guardIdx]);
   if (c.gold < cost) fail(`Cần ${cost} vàng cho lộ phí`);
   c.gold -= cost;
   const now = Date.now();
   onTravel(key);
   c.travel = { from: c.town, to: t.id, departAt: now, arriveAt: now + dist * db.settings.travelSecondsPerLeg * 1000, guard: guardIdx };
-  G.addLog(c, `🐪 Khởi hành tới ${t.name} (${dist} chặng, lộ phí ${cost} vàng, ${G.GUARDS[guardIdx].name.toLowerCase()}).`);
+  G.addLog(c, t.special ? `✨ Mở cửa ${t.name} (phí vào ${t.fee} vàng).` : `🐪 Khởi hành tới ${t.name} (${dist} chặng, lộ phí ${cost} vàng, ${G.GUARDS[guardIdx].name.toLowerCase()}).`);
   save();
   return { state: stateFor(user) };
 };
