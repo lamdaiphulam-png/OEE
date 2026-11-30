@@ -253,19 +253,22 @@ async function hunt(monId = selMonster) {
   if (!r) { if (!window.World3D?.active) $('#autoHunt').checked = false; return null; }
   const x = r.result;
   b.hidden = false;
-  b.className = 'card battle ' + (x.win ? 'win' : 'lose');
-  b.replaceChildren(
-    h('h3', {}, x.win ? `Hạ gục ${x.foe}!` : `Thua ${x.foe}…`),
+  b.className = 'card battle ' + (x.win ? 'win' : x.partial ? 'partial' : 'lose');
+  const bossBar = x.bossMax ? h('div', { class: 'boss-hp' }, h('i', { style: `width:${(100 * x.bossHp / x.bossMax).toFixed(1)}%` }), h('span', { class: 'num' }, `${fmt(x.bossHp)} / ${fmt(x.bossMax)}`)) : null;
+  b.replaceChildren(...[
+    h('h3', {}, x.win ? `Hạ gục ${x.foe}!` : x.partial ? `Đang đánh ${x.foe.replace(' (Boss)', '')}…` : `Thua ${x.foe}…`),
+    x.partial ? bossBar : null,
     x.win ? h('div', { class: 'reward num' }, h('span', { class: 'x' }, `+${fmt(x.xp)} KN`), h('span', { class: 'g' }, `+${fmt(x.gold)} vàng`),
       x.drop ? h('span', {}, `🎁 ${x.drop}`) : null, (x.items || (x.item ? [x.item] : [])).map(itemTag), x.levelUp ? h('span', {}, `🎉 Lên cấp ${x.levelUp}!`) : null)
+      : x.partial ? h('p', { class: 'muted small' }, 'Boss chưa gục, máu boss giữ nguyên giữa các lần đánh. Đánh tiếp, uống bình khi máu thấp; bỏ đi quá 10 giây boss sẽ hồi máu.')
       : h('p', {}, 'Bạn được đưa về quán trọ. Hãy nâng trang bị hoặc chọn quái dễ hơn.'),
-    h('ul', {}, x.lines.map((l) => h('li', {}, l))));
+    h('ul', {}, x.lines.map((l) => h('li', {}, l)))].filter(Boolean));
   if (x.levelUp) toast(`🎉 Chúc mừng! Bạn đã lên cấp ${x.levelUp}`);
   else {
     const best = (x.items || (x.item ? [x.item] : [])).reduce((a, b) => (!a || b.rarity > a.rarity ? b : a), null);
     if (best && best.rarity >= 2) toast(`✨ Nhặt được [${RAR[best.rarity].name}] ${best.name}`);
   }
-  if (!x.win) $('#autoHunt').checked = false;
+  if (x.death) $('#autoHunt').checked = false;
   return x;
 }
 window.tlHunt = hunt;
