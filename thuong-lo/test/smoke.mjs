@@ -107,6 +107,18 @@ try {
     check(st.me.stats.atk > atk1, 'buff Chiến Ý tăng tấn công');
     st = (await api('/api/skill', { id: 'thietbich' }, token)).state;
     check(st.me.fx.shield && st.me.fx.shield.hp > 0, 'Thiết Bích tạo khiên');
+    check(Object.keys(st.me.skills).length === 6, 'đủ 6 kỹ năng ở cấp cao');
+    await api('/api/admin/player', { username: 'ci_test', action: 'heal' }, adm);
+    const hpFull = (await api('/api/state', null, token)).me.stats.maxHp;
+    // Hồi Xuân Quyết: hồi máu ngay
+    await api('/api/skill', { id: 'toanphong' }, token);
+    let tgt = null; try { await api('/api/skill', { id: 'hoixuan' }, token); tgt = 'ok'; } catch (e) { tgt = e.message; }
+    check(tgt === 'ok', 'kỹ năng hồi máu dùng được');
+    st = (await api('/api/skill', { id: 'bavuong' }, token)).state;
+    check(st.me.fx.buffs.bavuong > Date.now(), 'buff Bá Vương Giáp');
+    await sleep(1200);
+    const hr3 = await api('/api/hunt', { monster: '1-0', autoPotion: true }, token);
+    check(hr3.result.skills?.includes('toanphong'), 'Toàn Phong Trảm tung ở đầu trận');
   }
   // Sự kiện do admin mở: Săn báu vật x2 hiện trong danh sách sự kiện.
   await api('/api/admin/event', { type: 'drop', mult: 2, minutes: 5 }, adm);

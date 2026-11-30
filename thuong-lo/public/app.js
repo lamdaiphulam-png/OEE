@@ -402,7 +402,8 @@ const skew = () => Date.now() - (S?.now || Date.now());
 function skillLeft(id) { return Math.max(0, Math.ceil(((S.me.skillCd?.[id] || 0) + skew() - Date.now()) / 1000)); }
 function skillActive(sk) {
   const now = Date.now() - skew(), fx = S.me.fx || {};
-  if (sk.kind === 'atk') return fx.armed && fx.armed.id === sk.id && fx.armed.until > now ? 'Sẵn sàng tung' : '';
+  if (sk.kind === 'atk') return window.TLGame.armedList(S.me, now).some((a) => a.id === sk.id) ? 'Sẵn sàng tung' : '';
+  if (sk.heal) return '';
   if (sk.id === 'thietbich') return fx.shield && fx.shield.until > now && fx.shield.hp > 0 ? `Khiên ${fmt(fx.shield.hp)} · ${Math.ceil((fx.shield.until - now) / 1000)}s` : '';
   const u = fx.buffs?.[sk.id]; return u > now ? `Còn ${Math.ceil((u - now) / 1000)}s` : '';
 }
@@ -419,10 +420,10 @@ function renderSkills() {
   $('#skPts').textContent = me.skillPoints ?? 0;
   $('#skList').replaceChildren(...G.skillsOf(me.cls).map((sk) => {
     const lv = me.skills?.[sk.id] || 0, locked = !lv, left = locked ? 0 : skillLeft(sk.id), on = locked ? '' : skillActive(sk);
-    return h('div', { class: 'sk-row sk-' + sk.kind + (locked ? ' locked' : '') + (on ? ' active' : '') },
+    return h('div', { class: 'sk-row sk-' + sk.kind + (sk.heal ? ' heal' : '') + (locked ? ' locked' : '') + (on ? ' active' : '') },
       h('span', { class: 'sk-ic' }, sk.icon),
       h('div', { class: 'sk-tx' },
-        h('div', {}, h('b', {}, sk.name), h('span', { class: 'sk-kind' }, G.KIND_NAME[sk.kind]), h('span', { class: 'sk-lv num' }, locked ? `🔒 Cấp ${sk.unlock}` : `Cấp ${lv}/${G.SKILL_MAX}`)),
+        h('div', {}, h('b', {}, sk.name), h('span', { class: 'sk-kind' }, (sk.heal ? 'Hồi máu' : G.KIND_NAME[sk.kind])), h('span', { class: 'sk-lv num' }, locked ? `🔒 Cấp ${sk.unlock}` : `Cấp ${lv}/${G.SKILL_MAX}`)),
         h('div', { class: 'small' }, sk.desc(sk.power(Math.max(1, lv))), ` · hồi ${sk.cd}s`),
         !locked && lv < G.SKILL_MAX ? h('div', { class: 'small muted' }, `Cấp ${lv + 1}: ${sk.desc(sk.power(lv + 1))}`) : null,
         on ? h('div', { class: 'small sk-on' }, `✦ ${on}`) : null),
