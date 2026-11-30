@@ -105,6 +105,7 @@ function ensureBoss(c) {
 function touch(user) {
   const c = user.char;
   G.ensureGear(c);
+  G.ensureSkills(c);
   resolveTravel(c);
   if (!c.travel) ensureBoss(c);
   G.regen(c);
@@ -209,6 +210,38 @@ actions.lockitem = (user, body) => {
   save();
   return { state: stateFor(user) };
 };
+// ----- Kỹ năng -----
+actions.skill = (user, body) => {
+  const c = user.char; touch(user); notTraveling(c);
+  const sk = G.skillById(c.cls, String(body.id));
+  if (!sk) fail('Kỹ năng không thuộc nghề của bạn');
+  const lv = c.skills[sk.id] || 0;
+  if (!lv) fail(`Cần cấp ${sk.unlock} để mở ${sk.name}`);
+  const now = Date.now();
+  if ((c.skillCd[sk.id] || 0) > now) fail(`${sk.name} đang hồi, còn ${Math.ceil((c.skillCd[sk.id] - now) / 1000)} giây`);
+  const p = sk.power(lv);
+  c.skillCd[sk.id] = now + sk.cd * 1000;
+  if (sk.kind === 'atk') c.fx.armed = { id: sk.id, until: now + 30_000 };
+  else if (sk.id === 'thietbich') c.fx.shield = { hp: Math.round(G.stats(c).maxHp * p), until: now + sk.dur * 1000 };
+  else {
+    c.fx.buffs[sk.id] = now + sk.dur * 1000;
+    if (sk.id === 'linhkhi') { const mx = G.stats(c).maxHp; c.hp = Math.min(mx, c.hp + mx * p); }
+  }
+  save();
+  return { state: stateFor(user), cast: { id: sk.id, kind: sk.kind, name: sk.name } };
+};
+actions.skillup = (user, body) => {
+  const c = user.char; touch(user);
+  const sk = G.skillById(c.cls, String(body.id));
+  if (!sk) fail('Kỹ năng không thuộc nghề của bạn');
+  if (!c.skills[sk.id]) fail(`Cần cấp ${sk.unlock} để mở ${sk.name}`);
+  if (c.skills[sk.id] >= G.SKILL_MAX) fail('Kỹ năng đã đạt cấp tối đa');
+  if (!(c.skillPoints > 0)) fail('Không còn điểm kỹ năng (mỗi lần lên cấp được 1 điểm)');
+  c.skillPoints--; c.skills[sk.id]++;
+  save();
+  return { state: stateFor(user) };
+};
+
 // ----- Giả kim thuật -----
 const anyItem = (c, id) => {
   for (const [where, list] of [['bag', c.bag], ['chest', c.chest]]) { const i = list.findIndex((x) => x.id === id); if (i >= 0) return { it: list[i], where, list, i }; }
@@ -359,7 +392,7 @@ actions.hunt = (user, body, key) => {
   if (bs && bs.hp != null && bs.lastHit && now - bs.lastHit > 10_000) bs.hp = Math.min(bs.maxHp, Math.round(bs.hp + bs.maxHp * 0.01 * ((now - bs.lastHit - 10_000) / 1000)));
   const r = bs ? G.bossBout(c, foe, bs) : G.fight(c, foe);
   if (bs) bs.lastHit = now;
-  const out = { win: r.win, lines: r.lines, foe: foe.name, range: r.range };
+  const out = { win: r.win, lines: r.lines, foe: foe.name, range: r.range, skill: r.skill };
   if (bs) { out.bossHp = bs.hp; out.bossMax = bs.maxHp; out.bossTier = bs.tier; }
   if (r.win) {
     const lvGap = c.level - foe.lv;

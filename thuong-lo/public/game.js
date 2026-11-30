@@ -259,6 +259,78 @@ const MON_ICONS = [
 ];
 const BOSS_RESPAWN_MS = 60_000;
 
+// ---------- Kỹ năng: mỗi nghề 1 tấn công, 1 phòng thủ, 1 buff ----------
+// power(lv): sức mạnh theo cấp kỹ năng (1–10). cd: hồi chiêu (giây). dur: thời gian hiệu lực (giây).
+const SKILL_MAX = 10;
+const pctTxt = (x) => `${Math.round(x * 100)}%`;
+const SKILLS = {
+  kiem: [
+    { id: 'liethoa', kind: 'atk', name: 'Liệt Hỏa Trảm', icon: '🔥', unlock: 3, cd: 8, power: (lv) => 2.5 + 0.3 * (lv - 1), desc: (p) => `Đòn chém lửa mở màn gây ${pctTxt(p)} sát thương` },
+    { id: 'thietbich', kind: 'def', name: 'Thiết Bích', icon: '🛡️', unlock: 8, cd: 30, dur: 15, power: (lv) => 0.2 + 0.04 * (lv - 1), desc: (p) => `Khiên hấp thụ sát thương bằng ${pctTxt(p)} máu tối đa trong 15 giây` },
+    { id: 'chieny', kind: 'buff', name: 'Chiến Ý', icon: '⚡', unlock: 15, cd: 90, dur: 60, power: (lv) => 0.15 + 0.02 * (lv - 1), desc: (p) => `Tăng ${pctTxt(p)} tấn công trong 60 giây` },
+  ],
+  cung: [
+    { id: 'lienchau', kind: 'atk', name: 'Liên Châu Tiễn', icon: '🏹', unlock: 3, cd: 8, hits: 3, power: (lv) => 0.9 + 0.1 * (lv - 1), desc: (p) => `Bắn liền 3 mũi tên, mỗi mũi ${pctTxt(p)} sát thương` },
+    { id: 'aoanh', kind: 'def', name: 'Ảo Ảnh Bộ', icon: '💨', unlock: 8, cd: 30, dur: 15, power: (lv) => 0.3 + 0.03 * (lv - 1), desc: (p) => `Né ${pctTxt(p)} đòn đánh trong 15 giây` },
+    { id: 'ungnhan', kind: 'buff', name: 'Ưng Nhãn', icon: '🦅', unlock: 15, cd: 90, dur: 60, power: (lv) => 0.15 + 0.015 * (lv - 1), desc: (p) => `Tăng ${pctTxt(p)} tỉ lệ chí mạng trong 60 giây` },
+  ],
+  dao: [
+    { id: 'thienloi', kind: 'atk', name: 'Thiên Lôi', icon: '🌩️', unlock: 3, cd: 10, pierceAll: true, power: (lv) => 3 + 0.35 * (lv - 1), desc: (p) => `Gọi sét gây ${pctTxt(p)} sát thương, bỏ qua toàn bộ giáp` },
+    { id: 'banggiap', kind: 'def', name: 'Băng Giáp', icon: '❄️', unlock: 8, cd: 30, dur: 15, power: (lv) => 0.35 + 0.03 * (lv - 1), desc: (p) => `Giảm ${pctTxt(p)} sát thương nhận vào trong 15 giây` },
+    { id: 'linhkhi', kind: 'buff', name: 'Linh Khí Hộ Thể', icon: '🌿', unlock: 15, cd: 90, dur: 60, power: (lv) => 0.2 + 0.02 * (lv - 1), desc: (p) => `Tăng ${pctTxt(p)} máu tối đa trong 60 giây và hồi ngay ${pctTxt(p)} máu` },
+  ],
+};
+const KIND_NAME = { atk: 'Tấn công', def: 'Phòng thủ', buff: 'Buff' };
+const skillsOf = (cls) => SKILLS[cls] || SKILLS.kiem;
+const skillById = (cls, id) => skillsOf(cls).find((s) => s.id === id);
+// Nhân vật cũ: cấp điểm kỹ năng bù (1 điểm mỗi cấp), tự học kỹ năng đã đủ cấp mở khóa.
+function ensureSkills(c) {
+  c.skills ??= {}; c.skillCd ??= {}; c.fx ??= {};
+  c.fx.buffs ??= {};
+  if (c.skillPoints == null) c.skillPoints = Math.max(0, c.level - 1);
+  for (const sk of skillsOf(c.cls)) if (c.level >= sk.unlock && !c.skills[sk.id]) c.skills[sk.id] = 1;
+}
+// Hiệu ứng đang có lên chỉ số (buff, né, giảm sát thương).
+function skillMods(c, now = Date.now()) {
+  const m = { atk: 0, crit: 0, hp: 0, dodge: 0, red: 0 };
+  const b = c.fx?.buffs || {};
+  for (const sk of skillsOf(c.cls)) {
+    if (!(b[sk.id] > now)) continue;
+    const p = sk.power(c.skills?.[sk.id] || 1);
+    if (sk.id === 'chieny') m.atk += p;
+    else if (sk.id === 'ungnhan') m.crit += p;
+    else if (sk.id === 'linhkhi') m.hp += p;
+    else if (sk.id === 'aoanh') m.dodge += p;
+    else if (sk.id === 'banggiap') m.red += p;
+  }
+  return m;
+}
+// Nhận một đòn: né, giảm sát thương, khiên hấp thụ.
+function takeHit(c, s, raw, now = Date.now()) {
+  if (s.dodge && Math.random() < s.dodge) return { taken: 0, dodged: true, absorbed: 0 };
+  let dmg = Math.round(raw * (1 - (s.red || 0)));
+  let absorbed = 0;
+  const sh = c.fx?.shield;
+  if (sh && sh.hp > 0 && sh.until > now) { absorbed = Math.min(sh.hp, dmg); sh.hp -= absorbed; dmg -= absorbed; }
+  c.hp -= dmg;
+  return { taken: dmg, dodged: false, absorbed };
+}
+// Kỹ năng tấn công đã sẵn sàng: tung ở đầu trận / đợt đánh.
+function useArmed(c, s, foe, now = Date.now()) {
+  const a = c.fx?.armed;
+  if (!a || !(a.until > now)) return null;
+  c.fx.armed = null;
+  const sk = skillById(c.cls, a.id); if (!sk) return null;
+  const p = sk.power(c.skills?.[sk.id] || 1);
+  const hits = [];
+  for (let i = 0; i < (sk.hits || 1); i++) {
+    const crit = Math.random() < s.crit;
+    const base = s.atk * p - (sk.pierceAll ? 0 : foe.def * 0.5 * (1 - s.pierce));
+    hits.push(Math.round(Math.max(1, base) * rand(0.9, 1.1) * (crit ? s.critMul : 1)));
+  }
+  return { id: sk.id, name: sk.name, icon: sk.icon, hits };
+}
+
 const MAX_LEVEL = 60;
 const HUNT_COOLDOWN_MS = 1100;
 
@@ -305,11 +377,13 @@ function stats(c) {
   const w = WEAPONS[c.weapon] || WEAPONS[0], a = ARMORS[c.armor] || ARMORS[0];
   const gx = gearTotals(c);
   const sb = setBonus(c), sm = 1 + (sb ? sb.pct : 0);
+  const fx = skillMods(c);
   return {
-    maxHp: Math.round((100 + c.level * 22 + c.vit * 12 + a.hp + gx.hp) * k.hp * sm),
-    atk: Math.round((8 + c.level * 3 + c.str * 2.5 + w.atk + gx.atk) * k.atk * sm),
+    maxHp: Math.round((100 + c.level * 22 + c.vit * 12 + a.hp + gx.hp) * k.hp * sm * (1 + fx.hp)),
+    atk: Math.round((8 + c.level * 3 + c.str * 2.5 + w.atk + gx.atk) * k.atk * sm * (1 + fx.atk)),
     def: Math.round((2 + c.level * 1.1 + c.vit * 0.8 + a.def + gx.def) * k.def * sm),
-    crit: Math.min(0.75, k.crit + gx.crit + (sb ? sb.crit : 0)), critMul: k.critMul || 1.8, steal: k.steal, regen: k.regen,
+    crit: Math.min(0.85, k.crit + gx.crit + (sb ? sb.crit : 0) + fx.crit), critMul: k.critMul || 1.8, steal: k.steal, regen: k.regen,
+    dodge: Math.min(0.75, fx.dodge), red: Math.min(0.8, fx.red),
     set: sb,
     range: k.range || 0, pierce: k.pierce || 0,
     capacity: CARAVANS[c.caravan].cap + c.level,
@@ -412,6 +486,7 @@ function gainXp(c, amount) {
     c.xp -= xpToNext(c.level);
     c.level += 1;
     c.statPoints += 3;
+    if (c.skillPoints != null) c.skillPoints += 1;
     ups.push(c.level);
   }
   if (c.level >= MAX_LEVEL) c.xp = 0;
@@ -432,6 +507,8 @@ function bossBout(c, foe, bs, rounds = BOSS_BOUT_ROUNDS) {
   const lines = [];
   const opening = bs.hp >= bs.maxHp; // đánh trước từ xa chỉ được ở lần mở màn
   const ranged = c.cls === 'cung' ? '🏹 Bắn từ xa, ' : c.cls === 'dao' ? '🔮 Phép từ xa, ' : '';
+  const used = useArmed(c, s, foe);
+  if (used) for (const d of used.hits) { bs.hp = Math.max(0, bs.hp - d); lines.push(`${used.icon} ${used.name} gây ${d} sát thương.`); }
   let r = 0;
   while (r < rounds && bs.hp > 0 && c.hp > 0) {
     r++;
@@ -444,13 +521,14 @@ function bossBout(c, foe, bs, rounds = BOSS_BOUT_ROUNDS) {
     if (bs.hp <= 0 || far) continue;
     bs.turn = (bs.turn || 0) + 1;
     const skill = bs.turn % 4 === 0, enraged = bs.hp < bs.maxHp * 0.3;
-    const taken = Math.round(Math.max(1, foe.atk * (enraged ? 1.3 : 1) * (skill ? 2.2 : 1) - s.def * 0.6) * rand(0.85, 1.15));
-    c.hp -= taken;
-    if (skill && lines.length < 8) lines.push(`💢 ${foe.name.replace(' (Boss)', '')} tung tuyệt chiêu${enraged ? ' (nổi giận)' : ''}, đánh trả ${taken}.`);
-    else if (lines.length < 8 && r <= 3) lines.push(`${foe.name.replace(' (Boss)', '')}${enraged ? ' nổi giận' : ''} đánh trả ${taken}.`);
+    const hit = takeHit(c, s, Math.max(1, foe.atk * (enraged ? 1.3 : 1) * (skill ? 2.2 : 1) - s.def * 0.6) * rand(0.85, 1.15));
+    const taken = hit.taken;
+    if (hit.dodged) { if (lines.length < 8) lines.push(`💨 Né được đòn của ${foe.name.replace(' (Boss)', '')}.`); }
+    else if (skill && lines.length < 8) lines.push(`💢 ${foe.name.replace(' (Boss)', '')} tung tuyệt chiêu${enraged ? ' (nổi giận)' : ''}, đánh trả ${taken}${hit.absorbed ? ` (khiên đỡ ${hit.absorbed})` : ''}.`);
+    else if (lines.length < 8 && r <= 3) lines.push(`${foe.name.replace(' (Boss)', '')}${enraged ? ' nổi giận' : ''} đánh trả ${taken}${hit.absorbed ? ` (khiên đỡ ${hit.absorbed})` : ''}.`);
   }
   if (c.hp < 0) c.hp = 0;
-  return { win: bs.hp <= 0 && c.hp > 0, dead: c.hp <= 0, rounds: r, lines, range: opening ? s.range : Math.min(1, s.range) };
+  return { win: bs.hp <= 0 && c.hp > 0, dead: c.hp <= 0, rounds: r, lines, range: opening ? s.range : Math.min(1, s.range), skill: used ? used.id : null };
 }
 
 // Ước tính tỉ lệ hạ được boss (có uống bình máu giữa các đợt như chế độ tự săn), dùng để hiện trên nút boss.
@@ -480,6 +558,8 @@ function fight(c, foe, bonusPower = 0) {
   let rounds = 0;
   const ranged = c.cls === 'cung' ? '🏹 Bắn từ xa, ' : c.cls === 'dao' ? '🔮 Phép từ xa, ' : '';
   const maxRounds = foe.boss ? 150 : 40; // boss nhiều máu: cho đánh đủ lâu thay vì xử thua khi hết lượt
+  const used = useArmed(c, s, foe);
+  if (used) for (const d of used.hits) { fhp -= d; lines.push(`${used.icon} ${used.name} gây ${d} sát thương.`); }
   while (fhp > 0 && c.hp > 0 && rounds < maxRounds) {
     rounds++;
     const crit = Math.random() < s.crit;
@@ -490,13 +570,12 @@ function fight(c, foe, bonusPower = 0) {
     const far = rounds <= s.range; // quái chưa áp sát: không đánh trả được
     if (rounds <= 3 || crit) lines.push(`${crit ? '💥 Chí mạng! ' : ''}${far ? ranged : 'Bạn '}gây ${dmg} sát thương.`);
     if (fhp <= 0 || far) continue;
-    const taken = Math.round(Math.max(1, foe.atk - s.def * 0.6) * rand(0.85, 1.15));
-    c.hp -= taken;
-    if (rounds <= 3) lines.push(`${foe.name} đánh trả ${taken}.`);
+    const hit = takeHit(c, s, Math.max(1, foe.atk - s.def * 0.6) * rand(0.85, 1.15));
+    if (rounds <= 3) lines.push(hit.dodged ? `💨 Né được đòn của ${foe.name}.` : `${foe.name} đánh trả ${hit.taken}${hit.absorbed ? ` (khiên đỡ ${hit.absorbed})` : ''}.`);
   }
   const win = fhp <= 0 && c.hp > 0;
   if (c.hp < 0) c.hp = 0;
-  return { win, rounds, lines: lines.slice(0, 6), range: s.range };
+  return { win, rounds, lines: lines.slice(0, used ? 6 + used.hits.length : 6), range: s.range, skill: used ? used.id : null };
 }
 
 function die(c) {
@@ -512,6 +591,7 @@ function die(c) {
 
 const api = {
   SET_BONUS, SET_FULL, SET_HALF, setBonus,
+  SKILLS, SKILL_MAX, KIND_NAME, skillsOf, skillById, ensureSkills, skillMods,
   EVENT_TYPES, EVENT_SCHEDULE, scheduledEvents, activeEvents, upcomingEvents, eventMul, goldMul, dropMul,
   GEM_TYPES, GEM_IDS, GEM_MAX, SOCKETS, gemValue, gemKey, parseGem, rollGems, FUSE_RATE, fuseCost, reforgeCost, dismantleGain, gemFuseCost, unsocketCost,
   RARITIES, SLOTS, SLOT_IDS, BAG_SIZE, CHEST_SIZE, makeItem, rollDrop, rollDrops, rollRarity, ensureGear, gearTotals,

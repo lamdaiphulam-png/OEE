@@ -90,6 +90,24 @@ try {
   await sleep(1200);
   let again = null; try { await api('/api/hunt', { monster: '1-3' }, token); } catch (e) { again = e.message; }
   check(again && again.includes('chưa hồi sinh'), 'boss phải chờ hồi sinh');
+  // Kỹ năng: nâng cấp, dùng kỹ năng tấn công ở trận kế tiếp, hồi chiêu, buff.
+  {
+    let st = await api('/api/state', null, token);
+    const pts = st.me.skillPoints;
+    st = (await api('/api/skillup', { id: 'liethoa' }, token)).state;
+    check(st.me.skills.liethoa === 2 && st.me.skillPoints === pts - 1, 'nâng cấp kỹ năng bằng điểm kỹ năng');
+    await api('/api/skill', { id: 'liethoa' }, token);
+    let cd = null; try { await api('/api/skill', { id: 'liethoa' }, token); } catch (e) { cd = e.message; }
+    check(cd && cd.includes('đang hồi'), 'kỹ năng có thời gian hồi chiêu');
+    await sleep(1200);
+    const hr2 = await api('/api/hunt', { monster: '1-0', autoPotion: true }, token);
+    check(hr2.result.skill === 'liethoa' && hr2.result.lines[0].includes('Liệt Hỏa Trảm gây'), 'kỹ năng tấn công tung ở đầu trận');
+    const atk1 = (await api('/api/state', null, token)).me.stats.atk;
+    st = (await api('/api/skill', { id: 'chieny' }, token)).state;
+    check(st.me.stats.atk > atk1, 'buff Chiến Ý tăng tấn công');
+    st = (await api('/api/skill', { id: 'thietbich' }, token)).state;
+    check(st.me.fx.shield && st.me.fx.shield.hp > 0, 'Thiết Bích tạo khiên');
+  }
   // Sự kiện do admin mở: Săn báu vật x2 hiện trong danh sách sự kiện.
   await api('/api/admin/event', { type: 'drop', mult: 2, minutes: 5 }, adm);
   s = await api('/api/state', null, token);
