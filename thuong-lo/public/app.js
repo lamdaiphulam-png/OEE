@@ -248,9 +248,9 @@ function renderHunt() {
   });
 }
 
-async function hunt(monId = selMonster) {
+async function hunt(monId = selMonster, eliteId = null) {
   if (!monId || !S) return null;
-  const r = await act('/api/hunt', { monster: monId, autoPotion: $('#autoPotion').checked });
+  const r = await act('/api/hunt', { monster: monId, autoPotion: $('#autoPotion').checked, ...(eliteId ? { elite: eliteId } : {}) });
   const b = $('#battle');
   if (!r) { if (!window.World3D?.active) $('#autoHunt').checked = false; return null; }
   const x = r.result;
@@ -521,6 +521,12 @@ function renderLootRules() {
       } }, LR_LABEL[a]))))));
   $('#lrRelic').checked = R.keepRelic !== false;
   $('#lrBetter').checked = R.keepBetter !== false;
+  // Dự kiến khi bấm Dọn túi theo luật.
+  const plan = window.TLGame.planLoot(S.me, S.me.bag);
+  const cnt = { sell: 0, split: 0, keep: 0, better: 0, relic: 0, locked: 0 };
+  for (const d of plan.values()) { cnt[d.act]++; if (d.act === 'keep' && d.why !== 'rule') cnt[d.why]++; }
+  const extra = [cnt.better && `${cnt.better} món mạnh hơn đồ đang mặc`, cnt.relic && `${cnt.relic} Di vật`, cnt.locked && `${cnt.locked} món đã khóa`].filter(Boolean).join(', ');
+  $('#lrPlan').textContent = `Dọn túi bây giờ: bán ${cnt.sell} món, tách ${cnt.split} món, giữ ${cnt.keep} món${extra ? ` (gồm ${extra} được giữ theo ngoại lệ)` : ''}.`;
 }
 $('#lrRelic').addEventListener('change', (e) => act('/api/lootrules', { keepRelic: e.target.checked }));
 $('#lrBetter').addEventListener('change', (e) => act('/api/lootrules', { keepBetter: e.target.checked }));
@@ -530,8 +536,12 @@ $$('[data-tidy]').forEach((b) => b.addEventListener('click', async () => {
   const apply = b.dataset.tidy === 'apply';
   if (apply) {
     const G = window.TLGame;
-    const n = S.me.bag.filter((it) => G.lootDecision(S.me, it) !== 'keep').length;
-    if (!n) return toast('Không có món nào cần dọn theo luật hiện tại');
+    const plan = G.planLoot(S.me, S.me.bag);
+    const n = [...plan.values()].filter((d) => d.act !== 'keep').length;
+    if (!n) {
+      const R = S.me.lootRules || G.defaultLootRules();
+      return toast(R.byRarity.every((a) => a === 'keep') ? 'Tất cả màu đang để "Giữ". Chọn Bán hoặc Tách cho màu muốn dọn.' : 'Không có món nào cần dọn: các món còn lại đều thuộc màu "Giữ" hoặc được giữ theo ngoại lệ.', true);
+    }
     if (!confirm(`Dọn ${n} món trong túi theo luật (bán / tách)?`)) return;
   }
   const r = await act('/api/tidy', { apply });

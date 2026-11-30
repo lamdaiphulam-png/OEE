@@ -643,8 +643,45 @@ function buildMonsters() {
       monsters.push(m);
     }
   });
+  for (const e of eliteList()) if (S.town.monsters[e.mi]) monsters.push(makeEliteMon(e));
   refreshMonsterLabels();
 }
+// Quái Tinh anh / Thủ lĩnh: to hơn, vòng sáng màu, vị trí do máy chủ chọn.
+const eliteList = () => S?.me?.elites?.[S.me.town] || [];
+const eliteKey = (e) => `${e.rank}|${e.mi}|${e.x}|${e.z}`;
+function makeEliteMon(e) {
+  const ti = S.town.index, info = S.town.monsters[e.mi], look = lookFor(ti, e.mi);
+  const R = window.TLGame.ELITE_RANKS[e.rank];
+  const obj = makeMonster({ ...look, s: look.s * R.scale, glow: look.glow || (e.rank === 'leader' ? 0xffa040 : 0x7fd0ff) });
+  const col = new THREE.Color(R.color), s = obj.scale.x;
+  const aura = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.6, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
+  aura.rotation.x = -Math.PI / 2; aura.position.y = 0.06 / s; aura.scale.setScalar(1.1 / s);
+  obj.add(aura);
+  if (e.rank === 'leader') { const halo = FX.glowSprite(col.getHex(), 3, 0.3); halo.position.y = 1; obj.add(halo); }
+  obj.position.set(e.x, heightAt(e.x, e.z), e.z); obj.rotation.y = rnd(0, 6);
+  townGroup.add(obj);
+  const p = { x: e.x, z: e.z };
+  const m = { obj, info, typeId: info.id, eliteId: e.id, rank: e.rank, home: p, goal: { ...p }, alive: true, respawn: 0, fade: 0, label: makeLabel('', ''), look, key: eliteKey(e), aura, auraCol: col, tier: 0,
+    height: (look.k === 'golem' ? 2.6 : look.k === 'dragon' ? 2.4 : look.k === 'human' ? 2.2 : 1.4) * obj.scale.x };
+  obj.traverse((o) => { o.userData.monster = m; });
+  const left = (e.deadUntil || 0) - (S.now || Date.now());
+  if (left > 0) { m.alive = false; m.fade = 0; obj.visible = false; m.respawn = performance.now() + left; }
+  return m;
+}
+function syncElites() {
+  const list = eliteList();
+  monsters.forEach((m, i) => {
+    if (!m.eliteId) return;
+    const e = list.find((x) => x.id === m.eliteId);
+    if (!e || eliteKey(e) === m.key || (e.deadUntil || 0) > (S.now || Date.now())) return;
+    if (attackTarget === m) attackTarget = null;
+    m.obj.removeFromParent(); m.label.remove();
+    monsters[i] = makeEliteMon(e);
+    const p = monsters[i].obj.position;
+    sparks.emit(30, { x: p.x, y: p.y + 1, z: p.z, color: monsters[i].auraCol.getHex(), speed: 4, up: 1, life: 1, size: 0.22, gravity: 2, spread: 1.2 });
+  });
+}
+
 // Boss: hình theo cấp bậc (Khổng lồ to hơn, Hoàng kim mạ vàng, Thần thú hào quang hồng), đứng ở vị trí máy chủ chọn ngẫu nhiên.
 const bossState = (id) => S?.me?.bosses?.[id] || null;
 const bossKey = (b) => (b ? `${b.tier}|${b.x}|${b.z}` : '');
@@ -731,6 +768,11 @@ function refreshMonsterLabels() {
       const num = document.createElement('small'); num.className = 'bhpn'; num.textContent = st && st.hp != null ? `${Math.round(st.hp).toLocaleString('vi-VN')} / ${st.maxHp.toLocaleString('vi-VN')}` : 'Máu đầy';
       m.label.append(bar, num);
       m.label.classList.toggle('enraged', frac < 0.3);
+    } else if (m.rank) {
+      const R = window.TLGame.ELITE_RANKS[m.rank];
+      m.label.textContent = `${m.rank === 'leader' ? '⚜️' : '◆'} [${R.name}] ${m.info.name} · Cấp ${m.info.lv}`;
+      m.label.style.color = R.color; m.label.style.borderColor = R.color;
+      m.label.classList.add('rank');
     } else m.label.textContent = `${m.info.name} · Cấp ${m.info.lv}`;
   }
 }
@@ -1027,7 +1069,7 @@ async function doFight(m) {
   m.obj.rotation.y = Math.atan2(me.x - m.obj.position.x, me.z - m.obj.position.z);
   window.tlSelect?.(m.typeId);
   if (window.tlAutoHunt?.()) await autoSkills(m);
-  const x = await window.tlHunt(m.typeId);
+  const x = await window.tlHunt(m.typeId, m.eliteId || null);
   if (!x) { fighting = false; return; }
   const top = (o, h) => o.position.clone().add(new THREE.Vector3(0, h, 0));
   const ranged = !!RANGE[S.me.cls];
@@ -1066,7 +1108,7 @@ async function doFight(m) {
   }
   setTimeout(() => {
     if (x.win) {
-      m.alive = false; m.fade = 1; m.respawn = performance.now() + (m.info.boss ? window.TLGame.BOSS_RESPAWN_MS : 6000);
+      m.alive = false; m.fade = 1; m.respawn = performance.now() + (m.info.boss ? window.TLGame.BOSS_RESPAWN_MS : m.rank ? window.TLGame.ELITE_RANKS[m.rank].respawn : 6000);
       const mp = m.obj.position;
       dust.emit(26, { x: mp.x, y: mp.y + 0.4, z: mp.z, color: 0xd9cbb0, speed: 2.2, life: 1.1, size: 0.55, gravity: -0.4, drag: 2.5, spread: 1, opacity: 0.6 });
       sparks.emit(18, { x: mp.x, y: mp.y + 0.6, z: mp.z, color: 0xffd572, speed: 1.6, life: 1.2, size: 0.16, gravity: -1.5, spread: 0.8 });
@@ -1306,7 +1348,7 @@ W.update = (state) => {
   if (S.me.travel) return;
   if (S.me.town !== townId) enterTown(S.me.town);
   else {
-    syncBosses(); updatePlayerLabel();
+    syncBosses(); syncElites(); refreshMonsterLabels(); updatePlayerLabel();
     if (gearSig() !== playerSig) { const pos = player.position.clone(); buildPlayer(); player.position.copy(pos); }
   }
 };
@@ -1576,7 +1618,7 @@ function tick() {
       o.position.y -= dt * 0.4;
       o.visible = m.fade > 0;
       m.label.style.display = 'none';
-      if (m.info.boss) { if (now > m.respawn && now - (W.lastBossAsk || 0) > 2500) { W.lastBossAsk = now; window.tlRefresh?.(); } continue; }
+      if (m.info.boss || m.rank) { if (now > m.respawn && now - (W.lastBossAsk || 0) > 2500) { W.lastBossAsk = now; window.tlRefresh?.(); } continue; }
       if (now > m.respawn) { const p = spawnPoint(+m.typeId.split('-')[1]); m.home = p; m.goal = { ...p }; o.position.set(p.x, heightAt(p.x, p.z), p.z); o.rotation.z = 0; o.visible = true; m.alive = true; m.chargeAt = 0; }
       continue;
     }

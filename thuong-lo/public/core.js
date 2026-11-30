@@ -88,6 +88,17 @@ function resolveTravel(c) {
   }
 }
 
+// Quái Tinh anh / Thủ lĩnh của thành đang đứng: con nào hết thời gian chờ thì sinh lại chỗ khác.
+function ensureElites(c) {
+  const ti = G.townIndex(c.town);
+  c.elites ??= {};
+  let list = c.elites[c.town];
+  const now = Date.now();
+  if (!list || list.length !== Object.values(G.ELITE_COUNT).reduce((a, b) => a + b, 0)) list = c.elites[c.town] = G.rollElites(ti);
+  list.forEach((e, i) => { if (e.deadUntil && e.deadUntil <= now) list[i] = { ...G.rollElites(ti).find((x) => x.rank === e.rank), id: e.id }; });
+  return list;
+}
+
 function ensureBoss(c) {
   const ti = G.townIndex(c.town);
   const mi = G.TOWNS[ti].monsters.findIndex(([n]) => n.includes('Boss'));
@@ -110,7 +121,7 @@ function touch(user) {
   G.ensureSkills(c);
   c.lootRules ??= G.defaultLootRules();
   resolveTravel(c);
-  if (!c.travel) ensureBoss(c);
+  if (!c.travel) { ensureBoss(c); ensureElites(c); }
   G.regen(c);
   user.lastSeen = Date.now();
 }
@@ -251,8 +262,9 @@ actions.skillup = (user, body) => {
 function applyRules(c) {
   c.mats ??= { tinh: 0 }; c.gems ??= {};
   let gold = 0, tinh = 0, sold = 0, split = 0;
+  const plan = G.planLoot(c, c.bag);
   c.bag = c.bag.filter((it) => {
-    const dec = G.lootDecision(c, it);
+    const dec = plan.get(it.id).act;
     if (dec === 'keep') return true;
     for (const k of it.gems || []) c.gems[k] = (c.gems[k] || 0) + 1;
     if (dec === 'sell') { gold += it.price; sold++; } else { tinh += G.dismantleGain(it); split++; }
@@ -457,7 +469,13 @@ actions.hunt = (user, body, key) => {
   const isBoss = G.TOWNS[ti].monsters[mIdx][0].includes('Boss');
   const bs = isBoss ? ensureBoss(c) : null;
   if (bs && bs.deadUntil > now) fail(`${G.TOWNS[ti].monsters[mIdx][0].replace(' (Boss)', '')} chưa hồi sinh, còn ${Math.ceil((bs.deadUntil - now) / 1000)} giây`);
-  const foe = G.monster(ti, mIdx, bs ? bs.tier : 0);
+  let el = null;
+  if (body.elite && !isBoss) {
+    el = ensureElites(c).find((e) => e.id === String(body.elite));
+    if (!el || el.mi !== mIdx) fail('Không tìm thấy quái này');
+    if (el.deadUntil > now) fail('Quái này chưa hồi sinh');
+  }
+  const foe = el ? G.rankMonster(G.monster(ti, mIdx), el.rank) : G.monster(ti, mIdx, bs ? bs.tier : 0);
   c.lastHunt = now;
   if (bs && bs.hp != null && bs.lastHit && now - bs.lastHit > 10_000) bs.hp = Math.min(bs.maxHp, Math.round(bs.hp + bs.maxHp * 0.01 * ((now - bs.lastHit - 10_000) / 1000)));
   const r = bs ? G.bossBout(c, foe, bs) : G.fight(c, foe);
@@ -501,6 +519,7 @@ actions.hunt = (user, body, key) => {
     }
     out.item = out.items[0];
     if (bs) { bs.deadUntil = now + G.BOSS_RESPAWN_MS; out.bossTier = bs.tier; }
+    if (el) { el.deadUntil = now + G.ELITE_RANKS[el.rank].respawn; out.rank = el.rank; }
     const ups = G.gainXp(c, xp);
     out.levelUp = ups.length ? c.level : 0;
     if (foe.boss) { c.bossKills++; chatPost('Hệ thống', `🐉 ${c.name} đã hạ gục Boss [${foe.tierName}] ${foe.name.replace(' (Boss)', '')}!`, 'system'); }

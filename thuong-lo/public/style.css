@@ -615,3 +615,6 @@ tr:last-child td{border-bottom:0}
 .lr-b.on.lr-sell{background:#c8901e;border-color:#c8901e;color:#241500}
 .lr-b.on.lr-split{background:#4a6ad0;border-color:#4a6ad0;color:#fff}
 .itag.auto{opacity:.65;text-decoration:line-through}
+
+.lr-plan{margin:8px 0 2px;font-size:.8rem;font-weight:700;color:var(--fg);background:var(--surface);border-radius:8px;padding:6px 8px;border:1px dashed var(--line)}
+.wl.rank{border:1px solid;font-size:11.5px}

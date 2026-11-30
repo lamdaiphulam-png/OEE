@@ -226,12 +226,14 @@ function makeItem(slot, lv, rarity, base = null, cls = null) {
 // Đồ theo nghề (vũ khí, áo giáp, mũ) rơi đúng nghề của người đánh.
 function rollDrops(foe, dropRate = 1, cls = null, rarityBoost = 0) {
   const out = [];
-  const n = foe.boss ? BOSS_TIERS[foe.tier || 0].items : 1;
+  const RK = foe.rank ? ELITE_RANKS[foe.rank] : null;
+  const n = foe.boss ? BOSS_TIERS[foe.tier || 0].items : foe.rank === 'leader' ? 1 + (Math.random() < 0.4 ? 1 : 0) : 1;
   for (let i = 0; i < n; i++) {
-    if (!foe.boss && Math.random() >= 0.16 * dropRate) continue;
+    if (!foe.boss && Math.random() >= (RK ? RK.drop : 0.16) * dropRate) continue;
     const slot = SLOT_IDS[Math.floor(Math.random() * SLOT_IDS.length)];
     const W = foe.boss ? BOSS_TIERS[foe.tier || 0].weights : null;
-    let rarity = foe.boss ? rollRarity(0, W) : rollRarity(rarityBoost);
+    let rarity = foe.boss ? rollRarity(0, W) : rollRarity(rarityBoost + (RK ? RK.boost : 0));
+    if (foe.rank === 'leader') rarity = Math.max(2, rarity);
     if (foe.boss && rarityBoost > 0) rarity = Math.max(rarity, rollRarity(0, W));
     out.push(makeItem(slot, foe.lv + Math.floor(Math.random() * 3) - 1 + (foe.boss ? 2 : 0), rarity, null, cls));
   }
@@ -261,24 +263,66 @@ function setBonus(c) {
   return null;
 }
 
+// ---------- Quái Tinh anh và Thủ lĩnh ----------
+const ELITE_RANKS = {
+  elite: { name: 'Tinh anh', hp: 3, atk: 1.3, def: 1.2, reward: 3, drop: 0.45, boost: 0.5, scale: 1.3, respawn: 30_000, color: '#5fb8ff' },
+  leader: { name: 'Thủ lĩnh', hp: 6, atk: 1.5, def: 1.35, reward: 6, drop: 1, boost: 1.0, scale: 1.6, respawn: 45_000, color: '#ff9a2e' },
+};
+const ELITE_COUNT = { elite: 3, leader: 2 };
+function rankMonster(foe, rank) {
+  const R = ELITE_RANKS[rank]; if (!R) return foe;
+  return { ...foe, rank, rankName: R.name, hp: Math.round(foe.hp * R.hp), atk: Math.round(foe.atk * R.atk), def: Math.round(foe.def * R.def),
+    xp: Math.round(foe.xp * R.reward), gold: Math.round(foe.gold * R.reward) };
+}
+// Sinh quái Tinh anh / Thủ lĩnh cho một thành: loại quái, vị trí ngẫu nhiên (tránh biển).
+function rollElite(townIdx, rank, id) {
+  const n = TOWNS[townIdx].monsters.filter(([nm]) => !nm.includes('Boss')).length;
+  const a = Math.random() * Math.PI * 2, r = 19 + Math.random() * 16;
+  let x = Math.cos(a) * r, z = Math.sin(a) * r;
+  if (['hoanghon', 'thienthanh'].includes(TOWNS[townIdx].id) && z > 13) { z = 13 - Math.random() * 8; x = Math.sign(x || 1) * Math.max(Math.abs(x), 19 + Math.random() * 10); }
+  return { id, rank, mi: Math.floor(Math.random() * n), x: +x.toFixed(1), z: +z.toFixed(1), deadUntil: 0 };
+}
+function rollElites(townIdx) {
+  const out = [];
+  for (const [rank, n] of Object.entries(ELITE_COUNT)) for (let i = 0; i < n; i++) out.push(rollElite(townIdx, rank, `${rank}${i}`));
+  return out;
+}
+
 // ---------- Tự động xử lý đồ: luật theo màu (giữ / bán / tách) ----------
 const LOOT_ACTIONS = ['keep', 'sell', 'split'];
 const defaultLootRules = () => ({ byRarity: [0, 1, 2, 3, 4, 5, 6].map(() => 'keep'), keepRelic: true, keepBetter: true });
 // Điểm sức mạnh để so đồ cùng ô (đã tính sao).
 const itemPower = (it) => { const x = itemStats(it); return x.atk * 3 + x.def * 2.5 + x.hp * 0.25 + x.crit * 1500; };
-// Quyết định với một món đồ: 'keep' | 'sell' | 'split'.
-function lootDecision(c, it) {
-  const R = c.lootRules || defaultLootRules();
-  if (it.locked) return 'keep';
-  if (R.keepRelic && it.relic) return 'keep';
-  const act = R.byRarity?.[it.rarity] || 'keep';
-  if (act === 'keep') return 'keep';
-  if (R.keepBetter) {
+// Món mạnh nhất (dùng được) cho mỗi ô trong danh sách, chỉ khi mạnh hơn đồ đang mặc.
+function bestUpgrades(c, list) {
+  const best = {};
+  for (const it of list) {
+    if (it.cls && it.cls !== c.cls) continue;
     const cur = c.equip?.[it.slot];
-    const usable = (!it.cls || it.cls === c.cls);
-    if (usable && (!cur || itemPower(it) > itemPower(cur))) return 'keep';
+    if (cur && itemPower(it) <= itemPower(cur)) continue;
+    if (!best[it.slot] || itemPower(it) > itemPower(best[it.slot])) best[it.slot] = it;
   }
-  return act;
+  return new Set(Object.values(best).map((x) => x.id));
+}
+// Quyết định cho cả danh sách: Map id → { act: 'keep'|'sell'|'split', why }.
+// Ngoại lệ "giữ đồ mạnh hơn" chỉ giữ đúng 1 món mạnh nhất cho mỗi ô.
+function planLoot(c, list) {
+  const R = c.lootRules || defaultLootRules();
+  const up = R.keepBetter ? bestUpgrades(c, list) : new Set();
+  const out = new Map();
+  for (const it of list) {
+    const act = R.byRarity?.[it.rarity] || 'keep';
+    if (act === 'keep') out.set(it.id, { act: 'keep', why: 'rule' });
+    else if (it.locked) out.set(it.id, { act: 'keep', why: 'locked' });
+    else if (R.keepRelic && it.relic) out.set(it.id, { act: 'keep', why: 'relic' });
+    else if (up.has(it.id)) out.set(it.id, { act: 'keep', why: 'better' });
+    else out.set(it.id, { act, why: 'rule' });
+  }
+  return out;
+}
+// Quyết định cho một món vừa rơi ra, so với đồ đang có trong túi.
+function lootDecision(c, it) {
+  return planLoot(c, [...(c.bag || []).filter((x) => x.slot === it.slot), it]).get(it.id).act;
 }
 // Thứ tự sắp xếp kho: bậc cao trước, rồi theo ô trang bị, rồi cấp.
 function sortItems(list) {
@@ -573,7 +617,8 @@ function rollGems(foe, mul = 1) {
   if (foe.boss) {
     const n = 2 + (foe.tier || 0);
     for (let i = 0; i < n * (mul > 1 ? 2 : 1); i++) out.push(gemKey(pick(), 1 + Math.floor(Math.random() * (1 + Math.ceil((foe.tier || 0) / 2)))));
-  } else if (Math.random() < 0.06 * mul) out.push(gemKey(pick(), 1));
+  } else if (foe.rank === 'leader') { for (let i = 0; i < 1 + Math.floor(Math.random() * 2); i++) out.push(gemKey(pick(), 1 + Math.floor(Math.random() * 2))); }
+  else if (Math.random() < (foe.rank === 'elite' ? 0.25 : 0.06) * mul) out.push(gemKey(pick(), 1));
   return out;
 }
 const FUSE_RATE = [1, 0.9, 0.8, 0.65, 0.5, 0.35]; // tỉ lệ ghép 3 món bậc r thành bậc r+1
@@ -697,7 +742,8 @@ function die(c) {
 
 const api = {
   SET_BONUS, SET_FULL, SET_HALF, setBonus,
-  LOOT_ACTIONS, defaultLootRules, itemPower, lootDecision, sortItems,
+  LOOT_ACTIONS, defaultLootRules, itemPower, lootDecision, planLoot, sortItems,
+  ELITE_RANKS, ELITE_COUNT, rankMonster, rollElites,
   SPECIAL_DROP, SPECIAL_BOOST, RELIC_BONUS, isSpecial, legs, travelCost, makeRelic,
   STAR_MAX, STAR_PCT, STAR_SAFE, STAR_RATE, STAR_WARD_MUL, starMul, itemStats, starCost,
   SKILLS, SKILL_MAX, KIND_NAME, skillsOf, skillById, ensureSkills, skillMods, armedList,

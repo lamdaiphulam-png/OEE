@@ -215,6 +215,27 @@ try {
     check(rs.every((v, i) => i === 0 || rs[i - 1] >= v), 'sắp xếp túi theo bậc');
     await api('/api/lootrules', { byRarity: ['keep', 'keep', 'keep', 'keep', 'keep', 'keep', 'keep'], keepRelic: true, keepBetter: true }, token);
   }
+  // Tinh anh / Thủ lĩnh: máy chủ giữ danh sách, đánh được, hồi sinh có thời gian chờ.
+  {
+    await api('/api/admin/player', { username: 'ci_test', action: 'level', value: 100 }, adm);
+    await api('/api/admin/player', { username: 'ci_test', action: 'teleport', value: 'donglac' }, adm);
+    await api('/api/admin/player', { username: 'ci_test', action: 'heal' }, adm);
+    let st = await api('/api/state', null, token);
+    const list = st.me.elites[st.me.town];
+    check(list.filter((e) => e.rank === 'elite').length === 3 && list.filter((e) => e.rank === 'leader').length === 2, 'mỗi thành 3 Tinh anh + 2 Thủ lĩnh');
+    const ld = list.find((e) => e.rank === 'leader');
+    await sleep(1200);
+    const r = await api('/api/hunt', { monster: `${st.town.index}-${ld.mi}`, elite: ld.id, autoPotion: true }, token);
+    check(r.result.win && r.result.rank === 'leader' && r.result.items.length >= 1, 'hạ Thủ lĩnh, luôn rơi đồ');
+    await sleep(1200);
+    let again = null; try { await api('/api/hunt', { monster: `${st.town.index}-${ld.mi}`, elite: ld.id }, token); } catch (e) { again = e.message; }
+    check(again && again.includes('chưa hồi sinh'), 'Thủ lĩnh có thời gian hồi sinh');
+    // Dọn túi: ngoại lệ "giữ đồ mạnh hơn" chỉ giữ 1 món mỗi ô.
+    await api('/api/lootrules', { byRarity: ['sell', 'sell', 'sell', 'sell', 'sell', 'sell', 'sell'], keepRelic: false, keepBetter: true }, token);
+    const td = await api('/api/tidy', { apply: true }, token);
+    const slots = td.state.me.bag.filter((x) => !x.locked).map((x) => x.slot);
+    check(slots.length === new Set(slots).size, 'dọn túi chỉ giữ tối đa 1 món mạnh hơn mỗi ô');
+  }
   await api('/api/delete-account', { password: 'secret1' }, token);
   check((await api('/api/admin/overview', null, adm)).players === 1, 'xóa tài khoản');
   for (const p of ['/', '/admin', '/privacy', '/world3d.js', '/vendor/three.module.min.js', '/manifest.webmanifest']) {
