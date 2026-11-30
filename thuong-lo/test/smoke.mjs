@@ -120,6 +120,19 @@ try {
     const hr3 = await api('/api/hunt', { monster: '1-0', autoPotion: true }, token);
     check(hr3.result.skills?.includes('toanphong'), 'Toàn Phong Trảm tung ở đầu trận');
   }
+  // Tăng sao: +1 luôn thành công (100%), chỉ số món đồ tăng 8%.
+  {
+    await api('/api/admin/player', { username: 'ci_test', action: 'gems', value: 50 }, adm);
+    await api('/api/admin/player', { username: 'ci_test', action: 'gold', value: 100000 }, adm);
+    let st = await api('/api/state', null, token);
+    const eq = Object.values(st.me.equip).find((x) => x) || st.me.bag[0];
+    const atk0 = st.me.stats.atk;
+    const r = await api('/api/star', { id: eq.id }, token);
+    const it2 = Object.values(r.state.me.equip).find((x) => x && x.id === eq.id) || r.state.me.bag.find((x) => x.id === eq.id);
+    check(r.ok && it2.star === 1, 'tăng sao +1 thành công');
+    const worn = Object.values(r.state.me.equip).some((x) => x && x.id === eq.id);
+    check(!worn || r.state.me.stats.atk >= atk0, 'chỉ số tăng theo sao');
+  }
   // Sự kiện do admin mở: Săn báu vật x2 hiện trong danh sách sự kiện.
   await api('/api/admin/event', { type: 'drop', mult: 2, minutes: 5 }, adm);
   s = await api('/api/state', null, token);

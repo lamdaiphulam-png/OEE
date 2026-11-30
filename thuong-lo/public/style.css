@@ -586,3 +586,9 @@ tr:last-child td{border-bottom:0}
 @media (max-width:640px){ .wbtn.skl{width:32px} }
 
 .sk-row.sk-def.heal{--skc:#3fcf6a}
+
+/* Tăng sao */
+.cstar{position:absolute;left:2px;bottom:1px;font-size:.6rem;font-weight:900;color:#ffd24a;text-shadow:0 0 2px #000,0 1px 1px #000}
+.cell.st7{box-shadow:0 0 0 1px #ffd24a,0 0 12px rgba(255,210,74,.75),inset 0 0 10px rgba(255,210,74,.35)}
+.star-row{display:flex;gap:2px;font-size:1.35rem;line-height:1;color:var(--line)}
+.star-row .on{color:#ffc72a;text-shadow:0 0 6px rgba(255,199,42,.7)}

@@ -461,8 +461,9 @@ $$('[data-rank]').forEach((b) => b.addEventListener('click', () => {
 const RAR = window.TLGame.RARITIES, SLOTS = window.TLGame.SLOTS;
 let bagView = 'bag', selItem = null;
 const statLine = (it) => [it.atk && `+${it.atk} tấn công`, it.def && `+${it.def} phòng thủ`, it.hp && `+${it.hp} máu`, it.crit && `+${(it.crit * 100).toFixed(1)}% chí mạng`].filter(Boolean);
+const starTxt = (it) => (it.star ? ` +${it.star}` : '');
 function itemTag(it) {
-  return h('span', { class: 'itag', style: `--rc:${RAR[it.rarity].color};--rt:${RAR[it.rarity].text}` }, `${SLOTS[it.slot].icon} ${it.name}${it.autoSold ? ' (đã bán vì túi đầy)' : ''}`);
+  return h('span', { class: 'itag', style: `--rc:${RAR[it.rarity].color};--rt:${RAR[it.rarity].text}` }, `${SLOTS[it.slot].icon} ${it.name}${starTxt(it)}${it.autoSold ? ' (đã bán vì túi đầy)' : ''}`);
 }
 function art(it, size = 40) {
   const sp = document.createElement('span'); sp.className = 'ci';
@@ -477,8 +478,8 @@ function ghostArt(slot) {
 function cell(it, onclick, extra = '') {
   if (!it) return h('button', { class: 'cell empty ' + extra, onclick, 'aria-label': 'Ô trống' });
   const sel = selItem && selItem.id === it.id;
-  return h('button', { class: 'cell ' + extra + (sel ? ' sel' : '') + (it.rarity >= 4 ? ' r' + Math.min(6, it.rarity) : ''), 'data-id': it.id, 'aria-haspopup': 'dialog', style: `--rc:${RAR[it.rarity].color};--rt:${RAR[it.rarity].text}`, onclick, title: `[${RAR[it.rarity].name}] ${it.name}` },
-    art(it), h('span', { class: 'cl num' }, it.lv), it.locked ? h('span', { class: 'lk' }, '🔒') : null);
+  return h('button', { class: 'cell ' + extra + (sel ? ' sel' : '') + (it.rarity >= 4 ? ' r' + Math.min(6, it.rarity) : '') + ((it.star || 0) >= 7 ? ' st7' : ''), 'data-id': it.id, 'aria-haspopup': 'dialog', style: `--rc:${RAR[it.rarity].color};--rt:${RAR[it.rarity].text}`, onclick, title: `[${RAR[it.rarity].name}] ${it.name}${starTxt(it)}` },
+    art(it), h('span', { class: 'cl num' }, it.lv), it.star ? h('span', { class: 'cstar num' }, `+${it.star}`) : null, it.locked ? h('span', { class: 'lk' }, '🔒') : null);
 }
 function openInv() {
   if (!S) return;
@@ -577,8 +578,9 @@ function renderPop() {
   if (!it) { selItem = null; pop.hidden = true; return; }
   const R = RAR[it.rarity];
   const cur = selItem.where !== 'equip' ? me.equip[it.slot] : null;
+  const SI = window.TLGame.itemStats, itS = SI(it), curS = cur ? SI(cur) : null;
   const cmp = (k, label, pct) => {
-    const a = it[k] || 0, b = cur ? cur[k] || 0 : 0;
+    const a = itS[k] || 0, b = curS ? curS[k] || 0 : 0;
     if (!a && !b) return null;
     const d = a - b, f = (v) => (pct ? (v * 100).toFixed(1) + '%' : v);
     return h('li', {}, `${label} +${f(a)}`, cur && d ? h('span', { class: d > 0 ? 'up' : 'down' }, ` ${d > 0 ? '▲' : '▼'}${f(Math.abs(d))}`) : null);
@@ -603,10 +605,11 @@ function renderPop() {
   }
   more.push(h('button', { class: 'btn sm', onclick: () => act('/api/lockitem', { id: it.id }) }, it.locked ? '🔓 Mở khóa' : '🔒 Khóa'));
   if (selItem.where !== 'chest') more.push(h('button', { class: 'btn sm', onclick: () => { const id = it.id; closeInv(); alcMode = 'reforge'; alcSel = [id]; $('[data-tab="alchemy"]').click(); } }, '⚗️ Giả kim'));
+  if (selItem.where !== 'chest') more.push(h('button', { class: 'btn sm', onclick: () => { const id = it.id; closeInv(); alcMode = 'star'; alcSel = [id]; $('[data-tab="alchemy"]').click(); } }, '⭐ Tăng sao'));
   pop.style.setProperty('--rc', R.color); pop.style.setProperty('--rt', R.text);
   pop.replaceChildren(...[
     h('div', { class: 'p-head' }, h('span', { class: 'd-ic' }, art(it, 44)),
-      h('div', { class: 'p-title' }, h('b', { class: 'd-name' }, it.name), h('div', { class: 'small' }, h('span', { class: 'rtag' }, R.name), ` · ${SLOTS[it.slot].name} · cấp ${it.lv}`),
+      h('div', { class: 'p-title' }, h('b', { class: 'd-name' }, it.name + starTxt(it)), h('div', { class: 'small' }, h('span', { class: 'rtag' }, R.name), ` · ${SLOTS[it.slot].name} · cấp ${it.lv}`),
         h('div', { class: 'small ' + (wrongCls ? 'p-bad' : 'muted') }, clsName ? `Dùng cho: ${clsName}` : 'Mọi nghề đều dùng được')),
       h('button', { class: 'p-x', 'aria-label': 'Đóng', onclick: close }, '✕')),
     h('ul', { class: 'p-stats' }, cmp('atk', 'Tấn công'), cmp('def', 'Phòng thủ'), cmp('hp', 'Máu'), cmp('crit', 'Chí mạng', true),
@@ -669,6 +672,7 @@ function renderEvents() {
 // ---------- Giả kim thuật ----------
 let alcMode = 'reforge', alcSel = [];
 const ALC_HELP = {
+  star: 'Tăng sao món đồ (trong túi hoặc đang mặc) từ +1 đến +10: mỗi sao +8% toàn bộ chỉ số gốc. Tỉ lệ thành công giảm dần; thất bại từ +5 trở lên tụt 1 sao, trừ khi dùng Bùa bảo hộ (gấp 3 Tinh thạch).',
   reforge: 'Chọn 1 món đồ (trong túi hoặc đang mặc) để luyện lại toàn bộ chỉ số ngẫu nhiên. Giữ nguyên tên, bậc, đá khảm. Tốn vàng và Tinh thạch.',
   socket: 'Đồ từ bậc Hiếm có lỗ khảm: Hiếm 1 lỗ, Sử thi 2, Hoàng kim trở lên 3. Khảm đá để cộng chỉ số; gỡ đá tốn vàng, đá trả về kho.',
   fuse: 'Chọn 3 món cùng bậc trong túi để ghép thành 1 món bậc cao hơn (đúng nghề của bạn). Bậc càng cao tỉ lệ thành công càng thấp; thất bại mất 1 món ngẫu nhiên.',
@@ -757,6 +761,25 @@ function renderAlchemy() {
           l < 6 && n >= 3 ? h('button', { class: 'btn sm', title: `${fmt(G.gemFuseCost(l))} vàng mỗi lần`, onclick: () => act('/api/gemfuse', { type: t, lv: l, times: Math.floor(n / 3) }, `Đã ghép ${Math.floor(n / 3)} viên cấp ${l + 1}`) }, `Ghép ×${Math.floor(n / 3)}`) : null);
       })));
     W.replaceChildren(h('div', { class: 'table-wrap' }, h('table', { class: 'gem-table' }, h('thead', {}, head), h('tbody', {}, body))));
+  } else if (alcMode === 'star') {
+    const it = picked[0];
+    if (!it) return W.replaceChildren(h('p', { class: 'muted' }, 'Chọn một món đồ ở trên.'));
+    const st = it.star || 0, cost = G.starCost(it), rate = G.STAR_RATE[st];
+    const now = G.itemStats(it), next = G.itemStats({ ...it, star: st + 1 });
+    const stars = h('div', { class: 'star-row', 'aria-label': `${st} sao` }, [...Array(G.STAR_MAX)].map((_, i) => h('span', { class: i < st ? 'on' : '' }, '★')));
+    const line = (k, label, pct) => (now[k] || next[k]) ? h('li', {}, `${label}: ${pct ? (now[k] * 100).toFixed(1) + '%' : fmt(now[k])}`, st < G.STAR_MAX ? h('span', { class: 'up' }, ` → ${pct ? (next[k] * 100).toFixed(1) + '%' : fmt(next[k])}`) : null) : null;
+    const btn = (ward) => {
+      const tinh = cost.tinh * (ward ? G.STAR_WARD_MUL : 1);
+      return h('button', { class: 'btn ' + (ward ? '' : 'primary'), disabled: st >= G.STAR_MAX || me.gold < cost.gold || (me.mats.tinh || 0) < tinh, onclick: async () => {
+        const r = await act('/api/star', { id: it.id, ward });
+        if (r) toast(r.ok ? `⭐ Thành công! ${it.name} +${r.star}` : r.dropped ? `💔 Thất bại, tụt xuống +${r.star}` : `💔 Thất bại, giữ nguyên +${r.star}`, !r.ok);
+      } }, `${ward ? '🛡️ Có bùa bảo hộ' : '⭐ Tăng sao'} · ${fmt(cost.gold)} vàng + ${tinh} Tinh thạch`);
+    };
+    W.replaceChildren(h('div', { class: 'alc-box' }, itemTag(it), stars,
+      h('ul', { class: 'p-stats' }, line('atk', 'Tấn công'), line('def', 'Phòng thủ'), line('hp', 'Máu'), line('crit', 'Chí mạng', true)),
+      st >= G.STAR_MAX ? h('p', { class: 'small' }, `Đã đạt +${G.STAR_MAX} sao tối đa.`)
+        : h('p', { class: 'small' }, `Lên +${st + 1}: tỉ lệ thành công ${Math.round(rate * 100)}%. ${st >= G.STAR_SAFE ? 'Thất bại sẽ tụt xuống +' + (st - 1) + ' nếu không dùng bùa bảo hộ.' : 'Thất bại không mất sao.'}`),
+      st < G.STAR_MAX ? h('div', { class: 'btn-row' }, btn(false), st >= G.STAR_SAFE ? btn(true) : null) : null));
   } else if (alcMode === 'dismantle') {
     const gain = picked.reduce((a, x) => a + G.dismantleGain(x), 0);
     W.replaceChildren(h('div', { class: 'alc-box' },
