@@ -322,6 +322,11 @@ route('POST', '/api/admin/player', async (req, body, a) => {
     }
     case 'potions': { const n = int(body.value, 0, 9999); c.potions.nho += n; c.potions.lon += Math.floor(n / 5); msg = `tặng ${n} bình máu nhỏ, ${Math.floor(n / 5)} đại hoàn đan`; break; }
     case 'heal': c.hp = G.stats(c).maxHp; msg = 'hồi đầy máu'; break;
+    case 'gems': {
+      const n = int(body.value, 0, 999); c.gems ??= {}; c.mats ??= { tinh: 0 };
+      for (const t of G.GEM_IDS) c.gems[G.gemKey(t, 1)] = (c.gems[G.gemKey(t, 1)] || 0) + n;
+      c.mats.tinh = (c.mats.tinh || 0) + n; msg = `tặng ${n} viên mỗi loại đá cấp 1 và ${n} Tinh thạch`; break;
+    }
     case 'teleport': {
       if (G.townIndex(body.value) < 0) fail('Thành không hợp lệ');
       c.travel = null; c.town = body.value; msg = `dịch chuyển tới ${G.TOWNS[G.townIndex(body.value)].name}`; break;
@@ -373,6 +378,7 @@ route('POST', '/api/admin/settings', async (req, body, a) => {
   num('travelSecondsPerLeg', 1, 600); num('banditRate', 0, 5);
   if (body.maintenance !== undefined) s.maintenance = !!body.maintenance;
   if (body.registrationOpen !== undefined) s.registrationOpen = !!body.registrationOpen;
+  if (body.autoEvents !== undefined) s.autoEvents = !!body.autoEvents;
   if (body.motd !== undefined) s.motd = String(body.motd).slice(0, 300);
   if (s.maintenance) push((st) => db.users[st.key]?.role !== 'admin', { type: 'kick', reason: 'Máy chủ bắt đầu bảo trì.' });
   adminLog(a.user.username, `cập nhật cài đặt: ${JSON.stringify(body)}`);
@@ -384,14 +390,17 @@ route('POST', '/api/admin/settings', async (req, body, a) => {
 route('POST', '/api/admin/event', async (req, body, a) => {
   needAdmin(a);
   const s = db.settings;
-  if (body.stop) { s.eventUntil = 0; adminLog(a.user.username, 'dừng sự kiện'); }
+  s.events = (s.events || []).filter((e) => e.until > Date.now());
+  if (body.stop) { s.eventUntil = 0; s.events = []; adminLog(a.user.username, 'dừng các sự kiện admin'); }
   else {
+    const type = body.type || 'xp';
+    const T = G.EVENT_TYPES[type]; if (!T) fail('Loại sự kiện không hợp lệ');
     const minutes = int(body.minutes, 1, 60 * 24 * 14);
-    const mult = Number(body.xp); if (!(mult >= 1 && mult <= 20)) fail('Hệ số KN 1–20');
-    s.eventName = String(body.name || `Sự kiện x${mult} kinh nghiệm`).slice(0, 60);
-    s.eventXp = mult; s.eventUntil = Date.now() + minutes * 60_000;
-    chatPost('Hệ thống', `🎊 ${s.eventName}: kinh nghiệm x${mult} trong ${minutes} phút!`, 'system');
-    adminLog(a.user.username, `mở sự kiện "${s.eventName}" x${mult} trong ${minutes} phút`);
+    const mult = Number(body.mult ?? body.xp); if (!(mult >= 1 && mult <= 20)) fail('Hệ số 1–20');
+    const name = String(body.name || `${T.name} x${mult}`).slice(0, 60);
+    s.events.push({ type, name, mult, start: Date.now(), until: Date.now() + minutes * 60_000 });
+    chatPost('Hệ thống', `🎊 ${T.icon} ${name}: ${T.desc.toLowerCase()} (x${mult}) trong ${minutes} phút!`, 'system');
+    adminLog(a.user.username, `mở sự kiện "${name}" (${type} x${mult}) trong ${minutes} phút`);
   }
   save();
   push(null, { type: 'refresh' });
