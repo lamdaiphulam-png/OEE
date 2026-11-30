@@ -58,6 +58,11 @@ const THEMES = {
   hongthach: { g1: 0xb8613f, g2: 0x8e4029, sky: 0xeaa87e, fog: 0xe2a27a, sunC: 0xffd6ae, kind: 'canyon', wall: 0xb25a3d, roof: 0x6b2a1d, hills: 3.4 },
   bachngoc:  { g1: 0xeef3f7, g2: 0xcbd7e2, sky: 0xc9dcec, fog: 0xdbe7f1, sunC: 0xffffff, kind: 'snow',   wall: 0xe6dccb, roof: 0x2f4f7a, hills: 3.0 },
   hoanghon:  { g1: 0xdcc08a, g2: 0xbf9d63, sky: 0xf2a26e, fog: 0xeea377, sunC: 0xffc38a, kind: 'port',   wall: 0xefe1c5, roof: 0x1f6f6b, hills: 1.8 },
+  thienthanh:{ g1: 0xf2e2b0, g2: 0x7fc85a, sky: 0xbff0ff, fog: 0xcff4ff, sunC: 0xffffff, kind: 'island', wall: 0xfdf6e8, roof: 0x1f8fa0, hills: 1.4 },
+  vanson:    { g1: 0xb8e0a0, g2: 0x8fc08a, sky: 0xffe6f4, fog: 0xfff0f8, sunC: 0xfff0e0, kind: 'cloud',  wall: 0xfff8f0, roof: 0xc0507a, hills: 2.6 },
+  hoadiem:   { g1: 0x3a2622, g2: 0x1e1210, sky: 0xff5a2a, fog: 0x5a2018, sunC: 0xff7a30, kind: 'volcano', wall: 0x4a3a34, roof: 0x8a1a10, hills: 3.6 },
+  kimlong:   { g1: 0xe8c878, g2: 0xc89a40, sky: 0xffd890, fog: 0xffe8b0, sunC: 0xffe2a0, kind: 'relic',  wall: 0xf2d890, roof: 0xc8901e, hills: 1.2 },
+  thanmo:    { g1: 0x4a3a5a, g2: 0x2a2038, sky: 0x6a3aa0, fog: 0x3a2050, sunC: 0xb08aff, kind: 'tomb',   wall: 0x5a5068, roof: 0x3a1a5a, hills: 1.8 },
 };
 
 // Hình dạng và màu của 18 loại quái, theo thứ tự thành × quái.
@@ -80,6 +85,21 @@ const LOOKS = [
   { k: 'snake', c: 0x2f6f9a, s: 1.6 },                     // Thủy quái
   { k: 'human', c: 0x23395b, s: 1.1, hat: 0x111111 },      // Hải tặc
   { k: 'human', c: 0x2a3a4a, s: 1.25, hat: 0x0d1a22, glow: 0x5fffd0 }, // Thuyền ma
+  { k: 'scorp', c: 0xd9582a, s: 1.3 },                      // Cua đá khổng lồ
+  { k: 'human', c: 0x2f8fa0, s: 1.1, glow: 0x7fffe0 },     // Người cá
+  { k: 'snake', c: 0x1f6f9a, s: 2.0, glow: 0x7fe0ff },     // Hải xà
+  { k: 'quad', c: 0xf4f4f4, s: 1.0, glow: 0xff6a8a },      // Tiên hạc
+  { k: 'golem', c: 0xb8b0c8, s: 1.5, glow: 0xff9ae0 },     // Thạch tinh
+  { k: 'human', c: 0xe8d8ff, s: 1.2, hat: 0xc0a0ff, glow: 0xffffff, mage: 1 }, // Vân yêu
+  { k: 'golem', c: 0xd9461a, s: 1.1, glow: 0xffb02a },     // Hỏa linh
+  { k: 'quad', c: 0x3a1a10, s: 1.5, glow: 0xff6a00, low: 1 }, // Dung nham thú
+  { k: 'human', c: 0x5a1010, s: 1.5, hat: 0x1a0a0a, glow: 0xff3a1a }, // Ma tướng lửa
+  { k: 'human', c: 0xc8a040, s: 1.3, hat: 0x8a6a1a, glow: 0xffe060 }, // Kim giáp vệ binh
+  { k: 'snake', c: 0xe8b830, s: 1.4, glow: 0xffd24a },     // Kim xà
+  { k: 'golem', c: 0xd8b86a, s: 1.7, glow: 0xfff0a0 },     // Tượng thần thức tỉnh
+  { k: 'human', c: 0x6a7a8a, s: 1.15, hat: 0x2a3a4a, glow: 0x9fd0ff }, // Hồn binh
+  { k: 'human', c: 0x3a1a5a, s: 1.2, hat: 0x1a0a2a, glow: 0xc07aff, mage: 1 }, // Tử linh pháp sư
+  { k: 'golem', c: 0x4a4458, s: 1.8, glow: 0xb08aff },     // Ma tượng đá
 ];
 // Boss mỗi thành: to, mắt phát sáng, có hào quang dưới chân.
 const BOSS_LOOKS = [
@@ -89,6 +109,11 @@ const BOSS_LOOKS = [
   { k: 'golem', c: 0x7a2f1f, s: 2.3, glow: 0xff6a00 },              // Hỏa Thạch Cự Nhân
   { k: 'human', c: 0xbfe3ff, s: 1.9, hat: 0x8fc7ff, glow: 0x7fdcff, mage: 1 }, // Băng Tuyết Yêu Hậu
   { k: 'dragon', c: 0xc8901e, s: 2.6, glow: 0xff5a1a },             // Rồng cát cổ đại
+  { k: 'dragon', c: 0x1f7fbf, s: 2.6, glow: 0x7fffff },             // Hải Long Vương
+  { k: 'dragon', c: 0xff6aa0, s: 2.5, glow: 0xfff0a0 },             // Cửu Thiên Huyền Phượng
+  { k: 'golem', c: 0x2a1010, s: 2.6, glow: 0xff3a00 },              // Hỏa Ma Vương
+  { k: 'dragon', c: 0xffc83a, s: 2.4, glow: 0xffffff },             // Kim Long Thủ Hộ
+  { k: 'human', c: 0x2a1a4a, s: 2.2, hat: 0xc8901e, glow: 0xd08aff }, // Thiên Đế Ma Ảnh
 ];
 const BOSS_SPOT = { x: -26, z: -14 };
 const lookFor = (ti, mi) => (mi >= 3 ? BOSS_LOOKS[ti] : LOOKS[ti * 3 + mi]) || LOOKS[0];
@@ -119,7 +144,7 @@ function heightAt(x, z) {
   const f = t * t * (3 - 2 * t);
   const n = Math.sin(x * 0.16) * Math.cos(z * 0.13) * 1.1 + Math.sin(x * 0.05 + z * 0.07) * 1.4 + Math.cos(z * 0.21 - x * 0.04) * 0.5;
   const h = n * theme.hills * 0.55 * f + (d > 40 ? Math.min((d - 40) * 0.9, 12) + Math.sin(x * 0.11 + z * 0.09) * 2 * Math.min(1, (d - 40) / 10) : 0);
-  if (theme.kind !== 'port') return h;
+  if (theme.kind !== 'port' && theme.kind !== 'island') return h;
   const k = Math.min(1, Math.max(0, (z - 14) / 6)); // bờ biển phía Nam thoải dần xuống nước
   return h * (1 - k) - k * 1.2;
 }
@@ -407,7 +432,7 @@ function buildTown(id) {
   g.add(ground);
 
   // Quảng trường lát đá ở giữa.
-  const plazaBase = { city: 0xa89272, fort: 0xb39470, oasis: 0xc2a57a, canyon: 0x9a6a50, snow: 0xa8b2bc, port: 0xb09878 }[T.kind];
+  const plazaBase = { city: 0xa89272, fort: 0xb39470, oasis: 0xc2a57a, canyon: 0x9a6a50, snow: 0xa8b2bc, port: 0xb09878, island: 0xe8dcc0, cloud: 0xf0e8f0, volcano: 0x4a3a34, relic: 0xe0c070, tomb: 0x4a4458 }[T.kind];
   const plaza = new THREE.Mesh(new THREE.CircleGeometry(9, 48), new THREE.MeshStandardMaterial({ map: FX.plazaTexture(plazaBase, new THREE.Color(plazaBase).multiplyScalar(0.62).getHex(), rand), roughness: 0.9, envMapIntensity: 0.4 }));
   plaza.rotation.x = -Math.PI / 2; plaza.position.y = 0.03; plaza.receiveShadow = true; plaza.userData.ground = true;
   g.add(plaza);
@@ -420,7 +445,7 @@ function buildTown(id) {
   g.add(well);
 
   // Dãy nhà phía Bắc quảng trường.
-  const roofType = { city: 'pagoda', fort: 'flat', oasis: 'dome', canyon: 'flat', snow: 'pyramid', port: 'dome' }[T.kind];
+  const roofType = { city: 'pagoda', fort: 'flat', oasis: 'dome', canyon: 'flat', snow: 'pyramid', port: 'dome', island: 'pyramid', cloud: 'pagoda', volcano: 'flat', relic: 'pagoda', tomb: 'pyramid' }[T.kind];
   for (let i = 0; i < 7; i++) {
     if (i === 3) continue; // chỗ trống trước cổng thành
     const a = Math.PI * (1.12 + i * 0.13);
@@ -428,7 +453,7 @@ function buildTown(id) {
     g.add(building(Math.cos(a) * r, Math.sin(a) * r, R(2.6, 3.6), R(2.6, 3.4), R(2.2, 3.4), T.wall, T.roof, roofType, -a + Math.PI / 2));
   }
   // Sân lát đá rộng quanh quảng trường.
-  const stoneBase = { city: 0x9a948a, fort: 0xb09a7a, oasis: 0xc2a57a, canyon: 0x9a6a50, snow: 0xa4adb6, port: 0xa89a84 }[T.kind];
+  const stoneBase = { city: 0x9a948a, fort: 0xb09a7a, oasis: 0xc2a57a, canyon: 0x9a6a50, snow: 0xa4adb6, port: 0xa89a84, island: 0xe8dcc0, cloud: 0xe8e0ec, volcano: 0x3a302c, relic: 0xd8b860, tomb: 0x48405a }[T.kind];
   const ftex = FX.flagstoneTexture(stoneBase, new THREE.Color(stoneBase).multiplyScalar(0.55).getHex(), rand);
   ftex.repeat.set(9, 9);
   const yard = new THREE.Mesh(new THREE.CircleGeometry(17, 64), new THREE.MeshStandardMaterial({ map: ftex, roughness: 0.92, envMapIntensity: 0.35 }));
@@ -491,7 +516,8 @@ function buildTown(id) {
   g.add(FX.makeMountains(new THREE.Color(theme.g2).lerp(new THREE.Color(FX.SKIES[T.kind].hor), 0.35).getHex(), rand));
 
   // Sạp chợ và đèn lồng quanh quảng trường.
-  for (let i = 0; i < 4; i++) { const a = Math.PI * (0.15 + i * 0.22); g.add(stall(Math.cos(a) * 7.2, Math.sin(a) * 7.2, [0xb3262e, 0xc8901e, 0x1f6f6b, 0x6b3fa0][i], -a - Math.PI / 2)); }
+  const isSp = !!window.TLGame.TOWNS.find((x) => x.id === id)?.special;
+  if (!isSp) for (let i = 0; i < 4; i++) { const a = Math.PI * (0.15 + i * 0.22); g.add(stall(Math.cos(a) * 7.2, Math.sin(a) * 7.2, [0xb3262e, 0xc8901e, 0x1f6f6b, 0x6b3fa0][i], -a - Math.PI / 2)); }
   for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.3; g.add(lantern(Math.cos(a) * 9.4, Math.sin(a) * 9.4)); }
 
   // Phong cảnh riêng từng vùng.
@@ -512,7 +538,61 @@ function buildTown(id) {
     g.add(mesh(new THREE.BoxGeometry(4, 0.4, 12), mat(0x7a5434), 0, 0.2, 22));
     place((x, z) => (z < 18 ? palm(x, z) : rock(x, z, 0.5)), 20, 17, 40);
   }
-  if (T.kind !== 'city' && T.kind !== 'snow') place((x, z) => camelStatue(x, z), 3, 10, 18);
+  if (T.kind === 'island') {
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(600, 300), FX.waterMaterial(0x1fa0c8, 40));
+    sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0.25, 168); sea.userData.water = true; g.add(sea);
+    for (let i = 0; i < 2; i++) g.add(boat(-10 + i * 16, 32));
+    place((x, z) => (z < 14 ? palm(x, z) : rock(x, z, 0.6, 0xe8dcc0)), 34, 17, 42);
+    for (let i = 0; i < 5; i++) { const lx = -36 + i * 18, lz = 60 + (i % 2) * 20; const isl = mesh(new THREE.ConeGeometry(6 + i, 5, 7), mat(0x5fae4a), lx, 1.5, lz); g.add(isl); g.add(palm(lx, lz)); }
+  }
+  if (T.kind === 'cloud') {
+    // biển mây dưới chân núi và đá trôi lơ lửng
+    const cloudM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, emissive: 0xffeef8, emissiveIntensity: 0.35 });
+    for (let i = 0; i < 40; i++) { const a = rand() * Math.PI * 2, r = 46 + rand() * 40; const c = new THREE.Mesh(new THREE.IcosahedronGeometry(5 + rand() * 7, 0), cloudM); c.position.set(Math.cos(a) * r, -2 + rand() * 4, Math.sin(a) * r); c.scale.y = 0.45; g.add(c); }
+    for (let i = 0; i < 10; i++) {
+      const a = rand() * Math.PI * 2, r = 22 + rand() * 24, fl = new THREE.Group();
+      fl.add(mesh(new THREE.ConeGeometry(2 + rand() * 2.5, 4, 6).rotateX(Math.PI), mat(0x9a8aa0), 0, 0, 0));
+      fl.add(mesh(new THREE.CylinderGeometry(2 + rand() * 2.5, 2.2, 0.6, 6), mat(0x8fc08a), 0, 2.1, 0));
+      if (rand() < 0.6) fl.add(pine(0, 0).translateY(2.4));
+      fl.position.set(Math.cos(a) * r, 8 + rand() * 10, Math.sin(a) * r); fl.userData.float = rand() * 6; g.add(fl);
+    }
+    place((x, z) => tree(x, z, [0xffb0d8, 0xff8ac0, 0xfff0f8][Math.floor(rand() * 3)]), 26, 17, 40);
+  }
+  if (T.kind === 'volcano') {
+    place((x, z) => rock(x, z, R(1, 3.4), [0x2a1a18, 0x3a2622, 0x1a1010][Math.floor(rand() * 3)]), 44, 17, 52);
+    const lavaM = new THREE.MeshStandardMaterial({ color: 0xff5a10, emissive: 0xff3a00, emissiveIntensity: 2.2, roughness: 0.6 });
+    for (let i = 0; i < 7; i++) { const a = rand() * Math.PI * 2, r = 20 + rand() * 22; const lv = new THREE.Mesh(new THREE.CircleGeometry(2 + rand() * 3, 18), lavaM); lv.rotation.x = -Math.PI / 2; lv.position.set(Math.cos(a) * r, heightAt(Math.cos(a) * r, Math.sin(a) * r) + 0.08, Math.sin(a) * r); g.add(lv); const gl = FX.glowSprite(0xff5a10, 7, 0.5); gl.position.copy(lv.position).add(new THREE.Vector3(0, 1, 0)); g.add(gl); }
+    const cone = mesh(new THREE.ConeGeometry(40, 55, 9, 1, true), mat(0x2a1612), -20, 20, -110); g.add(cone);
+    const crater = FX.glowSprite(0xff5a10, 40, 0.8); crater.position.set(-20, 48, -110); g.add(crater);
+    g.userData.volcano = new THREE.Vector3(-20, 48, -110);
+  }
+  if (T.kind === 'relic') {
+    // cột vàng và tượng rồng quanh sân đền
+    for (let i = 0; i < 10; i++) {
+      const a = i / 10 * Math.PI * 2 + 0.3, x = Math.cos(a) * 15.5, z = Math.sin(a) * 15.5;
+      if (Math.sin(a) > 0.45) continue; // chừa phía Nam cho máy quay
+      const col = new THREE.Group();
+      col.add(mesh(new THREE.CylinderGeometry(0.55, 0.65, 6, 12), mat(0xe8c050, { metalness: 0.7, roughness: 0.3 }), 0, 3, 0));
+      col.add(mesh(new THREE.BoxGeometry(1.6, 0.4, 1.6), mat(0xb8862a, { metalness: 0.6, roughness: 0.4 }), 0, 6.2, 0));
+      col.add(mesh(new THREE.BoxGeometry(1.6, 0.4, 1.6), mat(0xb8862a), 0, 0.2, 0));
+      const orb = mesh(new THREE.IcosahedronGeometry(0.35, 1), mat(0xfff0a0, { emissive: 0xffd24a, emissiveIntensity: 2.5 }), 0, 6.8, 0, false); col.add(orb);
+      const gl = FX.glowSprite(0xffd24a, 2.2, 0.7); gl.position.y = 6.8; gl.userData.flicker = rand() * 6; col.add(gl);
+      col.position.set(x, 0, z); g.add(col);
+    }
+    place((x, z) => rock(x, z, R(0.6, 1.6), 0xd8b860), 22, 18, 50);
+    for (let i = 0; i < 4; i++) { const a = Math.PI * (1.15 + i * 0.23); const d = makeMonster({ k: 'dragon', c: 0xd8b040, s: 1.1 }); d.position.set(Math.cos(a) * 11.5, 0, Math.sin(a) * 11.5); d.rotation.y = -a - Math.PI / 2; d.traverse((o) => { if (o.isMesh) o.material = mat(0xe0b84a, { metalness: 0.8, roughness: 0.25 }); }); g.add(d); }
+  }
+  if (T.kind === 'tomb') {
+    const crys = mat(0xb08aff, { emissive: 0x8a4aff, emissiveIntensity: 2, flatShading: true });
+    for (let i = 0; i < 14; i++) {
+      const a = rand() * Math.PI * 2, r = 16 + rand() * 30, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (Math.sin(a) > 0.5 && r < 26) continue;
+      if (rand() < 0.5) { const ob = mesh(new THREE.BoxGeometry(1.2, 4 + rand() * 4, 1.2), mat(0x3a3448), x, heightAt(x, z) + 3, z); ob.rotation.y = rand() * 3; g.add(ob); }
+      else { const cr = mesh(new THREE.OctahedronGeometry(0.8 + rand() * 1.2, 0), crys, x, heightAt(x, z) + 1.2, z, false); cr.scale.y = 2; g.add(cr); const gl = FX.glowSprite(0x9a5aff, 4, 0.6); gl.position.set(x, heightAt(x, z) + 1.6, z); gl.userData.flicker = rand() * 6; g.add(gl); }
+    }
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, x = Math.cos(a) * 11.5, z = Math.sin(a) * 11.5; if (Math.sin(a) > 0.45) continue; const fire = FX.glowSprite(0x7aff9a, 1.6, 0.65); fire.position.set(x, 2.2, z); fire.userData.flicker = rand() * 6; const brazier = new THREE.Group(); brazier.add(mesh(new THREE.CylinderGeometry(0.15, 0.25, 1.8, 6), mat(0x2a2030), 0, 0.9, 0)); brazier.add(mesh(new THREE.CylinderGeometry(0.5, 0.3, 0.4, 8), mat(0x2a2030), 0, 1.9, 0)); brazier.position.set(x, 0, z); g.add(brazier, fire); }
+  }
+  if (!['city', 'snow', 'cloud', 'volcano', 'relic', 'tomb'].includes(T.kind)) place((x, z) => camelStatue(x, z), 3, 10, 18);
   if (!OFF.includes('scatter')) g.add(FX.scatterGround(T.kind, heightAt, rand, HIGH ? 1 : 0.45));
   noSmallShadows(g, 0.3);
   g.userData.flags = []; g.traverse((o) => { if (o.userData.flag !== undefined) g.userData.flags.push(o); });
@@ -539,7 +619,7 @@ function spawnPoint(typeIdx) {
   const base = [0.15, 2.2, 4.1][typeIdx] + rnd(-0.45, 0.45);
   const r = rnd(18, 33) + typeIdx * 2;
   const p = { x: Math.cos(base) * r, z: Math.sin(base) * r };
-  if (theme?.kind === 'port' && p.z > 15) p.z = 15 - rnd(0, 4);
+  if ((theme?.kind === 'port' || theme?.kind === 'island') && p.z > 15) p.z = 15 - rnd(0, 4);
   return p;
 }
 
@@ -741,7 +821,7 @@ function enterTown(id) {
   // Máy yếu: bỏ phản chiếu bầu trời (tốn nhất), bù bằng ánh sáng môi trường.
   scene.environment = HIGH && !OFF.includes('env') ? envTex : null;
   scene.background = new THREE.Color(sky.hor);
-  scene.fog = new THREE.FogExp2(sky.hor, theme.kind === 'port' ? 0.0075 : 0.011);
+  scene.fog = new THREE.FogExp2(sky.hor, { port: 0.0075, island: 0.006, cloud: 0.009, volcano: 0.014, tomb: 0.016 }[theme.kind] ?? 0.011);
   sunDir = FX.sunDirection(sky);
   sun.color.set(sky.sun);
   sun.intensity = theme.kind === 'port' ? 2.6 : 2.8;
@@ -753,7 +833,7 @@ function enterTown(id) {
   ambient.p.uniforms.scale.value = sparks.uniforms.scale.value;
   if (!OFF.includes('ambient')) scene.add(ambient.p.points);
   me.x = rnd(-3.5, 3.5); me.z = rnd(2.2, 4); me.ry = Math.PI; moveTarget = attackTarget = null; fighting = false;
-  yaw = theme.kind === 'port' ? Math.PI : 0; pitch = 0.34; dist = 11.5;
+  yaw = theme.kind === 'port' || theme.kind === 'island' ? Math.PI : 0; pitch = 0.34; dist = 11.5;
   buildPlayer();
   buildMonsters();
   loadOthers();
@@ -1473,7 +1553,7 @@ function tick() {
   if (me.moving) {
     const sp = 7.5 * dt;
     me.x = Math.max(-44, Math.min(44, me.x + (vx / len) * sp));
-    me.z = Math.max(-44, Math.min(theme.kind === 'port' ? 24 : 44, me.z + (vz / len) * sp));
+    me.z = Math.max(-44, Math.min(theme.kind === 'port' || theme.kind === 'island' ? 24 : 44, me.z + (vz / len) * sp));
     const want = Math.atan2(vx, vz);
     let dr = want - me.ry; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
     me.ry += dr * Math.min(1, dt * 12);
@@ -1507,7 +1587,7 @@ function tick() {
       if (d > 1.5 + o.scale.x * 0.6) { const sp = Math.min(d, 9 * dt); o.position.x += dx / d * sp; o.position.z += dz / d * sp; moving = true; }
     } else if (attackTarget !== m) {
       const dx = m.goal.x - o.position.x, dz = m.goal.z - o.position.z, d = Math.hypot(dx, dz);
-      if (d < 0.3 || Math.random() < 0.002) { m.goal = { x: m.home.x + rnd(-5, 5), z: Math.min(theme.kind === 'port' ? 16 : 99, m.home.z + rnd(-5, 5)) }; }
+      if (d < 0.3 || Math.random() < 0.002) { m.goal = { x: m.home.x + rnd(-5, 5), z: Math.min(theme.kind === 'port' || theme.kind === 'island' ? 16 : 99, m.home.z + rnd(-5, 5)) }; }
       else if (Math.random() < 0.985) { const sp = 1.2 * dt; o.position.x += dx / d * sp; o.position.z += dz / d * sp; o.rotation.y = Math.atan2(dx, dz); moving = true; }
     }
     o.position.y = heightAt(o.position.x, o.position.z);
@@ -1571,6 +1651,8 @@ function tick() {
   for (const c of townGroup.children) for (const k of c.children) if (k.userData.flicker !== undefined) k.material.opacity = 0.45 + Math.sin(t * 9 + k.userData.flicker) * 0.06 + Math.sin(t * 23 + k.userData.flicker) * 0.04;
 
   if (ring?.visible) { ring.material.opacity -= dt * 1.2; ring.scale.setScalar(1 + (1 - ring.material.opacity) * 0.6); if (ring.material.opacity <= 0) ring.visible = false; }
+  for (const c of townGroup.children) if (c.userData.float !== undefined) { c.position.y += Math.sin(t * 0.6 + c.userData.float) * dt * 0.6; c.rotation.y += dt * 0.05; }
+  if (townGroup.userData.volcano && Math.random() < dt * 12) { const v = townGroup.userData.volcano; sparks.emit(3, { x: v.x + rnd(-6, 6), y: v.y, z: v.z, color: 0xff7a2a, speed: 3, vy: 9, life: 3, size: 1.2, gravity: 3, spread: 4 }); }
   for (const c of townGroup.userData.flags || []) { c.rotation.y = Math.sin(t * 2.2 + c.userData.flag) * 0.35; c.rotation.z = Math.sin(t * 3.1 + c.userData.flag) * 0.06; }
   townGroup.children.forEach((c) => { if (c.userData.bob) { c.position.y = 0.05 + Math.sin(t * 1.3 + c.position.x) * 0.08; c.rotation.z = Math.sin(t + c.position.x) * 0.04; } });
 

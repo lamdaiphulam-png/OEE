@@ -297,6 +297,7 @@ function renderMarket() {
   $('#marketTown').textContent = S.town.name;
   $('#capText').textContent = `${me.cargoCount} / ${me.stats.capacity}`;
   const body = $('#marketBody'); body.replaceChildren();
+  if (S.town.special) { body.append(h('tr', {}, h('td', { colspan: 5, class: 'muted' }, 'Bí cảnh không có chợ. Hãy quay về thành để buôn bán.'))); return; }
   for (const g of S.town.market) {
     const have = me.cargo[g.id] || 0;
     const avg = have ? Math.round(me.cargoCost[g.id] / have) : 0;
@@ -322,25 +323,27 @@ function renderMap() {
   const W = 720, H = 170;
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Bản đồ các thành trên thương lộ');
-  const pts = S.towns.map((t, i) => [W - 60 - i * ((W - 120) / (S.towns.length - 1)), 70 + (i % 2 ? 40 : -10)]);
+  const route = S.towns.filter((t) => !t.special);
+  const pts = route.map((t, i) => [W - 50 - i * ((W - 100) / (route.length - 1)), 70 + (i % 2 ? 40 : -10)]);
   const mk = (tag, a) => { const e = document.createElementNS(ns, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
   const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join(' ');
   svg.append(mk('path', { d, fill: 'none', stroke: 'var(--line)', 'stroke-width': 10, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
   svg.append(mk('path', { d, fill: 'none', stroke: 'var(--gold)', 'stroke-width': 2.5, 'stroke-dasharray': '8 7' }));
   const here = S.town.index;
-  S.towns.forEach((t, i) => {
+  route.forEach((t, i) => {
     const [x, y] = pts[i];
+    i = t.index;
     const locked = S.me.level < t.minLv;
     const g = mk('g', {});
     g.append(mk('circle', { cx: x, cy: y, r: i === here ? 15 : 11, fill: i === here ? 'var(--accent)' : locked ? 'var(--sunk)' : 'var(--surface)', stroke: locked ? 'var(--line)' : 'var(--gold)', 'stroke-width': 3 }));
-    const label = mk('text', { x, y: y + (i % 2 ? 36 : -24), 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 700, fill: locked ? 'var(--muted)' : 'var(--fg)' });
+    const label = mk('text', { x, y: y + (i % 2 ? 36 : -24), 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: locked ? 'var(--muted)' : 'var(--fg)' });
     label.textContent = t.name;
     const lv = mk('text', { x, y: y + (i % 2 ? 51 : -40) + (i % 2 ? 0 : 0), 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--muted)' });
     lv.textContent = locked ? `🔒 Cấp ${t.minLv}` : `Cấp ${t.minLv}+`;
     g.append(label, lv);
     svg.append(g);
   });
-  const sun = mk('text', { x: 10, y: 20, 'font-size': 12, fill: 'var(--muted)' }); sun.textContent = '← Tây';
+  const sun = mk('text', { x: 10, y: H - 4, 'font-size': 12, fill: 'var(--muted)' }); sun.textContent = '← Tây';
   const east = mk('text', { x: W - 10, y: H - 4, 'font-size': 12, fill: 'var(--muted)', 'text-anchor': 'end' }); east.textContent = 'Đông →';
   svg.append(sun, east);
   $('#map').replaceChildren(svg);
@@ -352,16 +355,21 @@ function renderTravel() {
   S.guards.forEach((g, i) => gbox.append(h('button', { class: 'guard' + (guardSel === i ? ' on' : ''), 'aria-pressed': String(guardSel === i), onclick: () => { guardSel = i; renderTravel(); } },
     h('b', {}, g.name), h('small', {}, i ? `+${g.costPerLeg} vàng/chặng · giảm ${Math.round(g.cut * 100)}% bị cướp` : 'Miễn phí · dễ bị cướp'))));
   const list = $('#townList'); list.replaceChildren();
-  S.towns.forEach((t, i) => {
-    const dist = Math.abs(i - S.town.index);
+  const G = window.TLGame;
+  const row = (t) => {
+    const i = t.index, dist = G.legs(S.town.index, i);
     const here = i === S.town.index, locked = S.me.level < t.minLv;
-    const cost = dist * 10 + S.guards[guardSel].costPerLeg * dist;
+    const cost = G.travelCost(S.town.index, i, S.guards[guardSel]);
     const secs = dist * S.settings.travelSecondsPerLeg;
-    list.append(h('div', { class: 'town-row' + (here ? ' here' : '') + (locked ? ' locked' : '') },
-      h('div', {}, h('b', {}, t.name), h('div', { class: 'small muted' }, here ? 'Bạn đang ở đây' : `${dist} chặng · ${secs} giây · lộ phí ${fmt(cost)} vàng`)),
-      here ? null : h('button', { class: 'btn ' + (locked ? '' : 'primary') + ' sm', disabled: locked || !!S.me.travel,
-        onclick: () => act('/api/travel', { to: t.id, guard: guardSel }) }, locked ? `Cần cấp ${t.minLv}` : 'Khởi hành')));
-  });
+    return h('div', { class: 'town-row' + (here ? ' here' : '') + (locked ? ' locked' : '') + (t.special ? ' special' : '') },
+      h('div', {}, h('b', {}, (t.special ? '✨ ' : '') + t.name), h('span', { class: 'small muted' }, ` · cấp ${t.minLv}+`),
+        h('div', { class: 'small muted' }, here ? 'Bạn đang ở đây' : t.special ? `${t.desc} · phí vào ${fmt(t.fee)} vàng · ${secs} giây` : `${dist} chặng · ${secs} giây · lộ phí ${fmt(cost)} vàng`)),
+      here ? null : h('button', { class: 'btn ' + (locked ? '' : t.special ? 'gold' : 'primary') + ' sm', disabled: locked || !!S.me.travel,
+        onclick: () => act('/api/travel', { to: t.id, guard: guardSel }) }, locked ? `Cần cấp ${t.minLv}` : t.special ? `Vào · ${fmt(cost)} vàng` : 'Khởi hành'));
+  };
+  list.append(...S.towns.filter((t) => !t.special).map(row),
+    h('div', { class: 'label sp-head' }, '✨ Bí cảnh — rơi đồ x2,5, đồ Di vật mạnh hơn 15%, không có chợ, không gặp cướp'),
+    ...S.towns.filter((t) => t.special).map(row));
 }
 
 function renderShop() {
@@ -478,7 +486,7 @@ function ghostArt(slot) {
 function cell(it, onclick, extra = '') {
   if (!it) return h('button', { class: 'cell empty ' + extra, onclick, 'aria-label': 'Ô trống' });
   const sel = selItem && selItem.id === it.id;
-  return h('button', { class: 'cell ' + extra + (sel ? ' sel' : '') + (it.rarity >= 4 ? ' r' + Math.min(6, it.rarity) : '') + ((it.star || 0) >= 7 ? ' st7' : ''), 'data-id': it.id, 'aria-haspopup': 'dialog', style: `--rc:${RAR[it.rarity].color};--rt:${RAR[it.rarity].text}`, onclick, title: `[${RAR[it.rarity].name}] ${it.name}${starTxt(it)}` },
+  return h('button', { class: 'cell ' + extra + (sel ? ' sel' : '') + (it.rarity >= 4 ? ' r' + Math.min(6, it.rarity) : '') + ((it.star || 0) >= 7 ? ' st7' : '') + (it.relic ? ' relic' : ''), 'data-id': it.id, 'aria-haspopup': 'dialog', style: `--rc:${RAR[it.rarity].color};--rt:${RAR[it.rarity].text}`, onclick, title: `[${RAR[it.rarity].name}] ${it.name}${starTxt(it)}` },
     art(it), h('span', { class: 'cl num' }, it.lv), it.star ? h('span', { class: 'cstar num' }, `+${it.star}`) : null, it.locked ? h('span', { class: 'lk' }, '🔒') : null);
 }
 function openInv() {

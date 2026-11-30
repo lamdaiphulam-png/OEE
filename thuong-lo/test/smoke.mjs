@@ -133,6 +133,25 @@ try {
     const worn = Object.values(r.state.me.equip).some((x) => x && x.id === eq.id);
     check(!worn || r.state.me.stats.atk >= atk0, 'chỉ số tăng theo sao');
   }
+  // Bí cảnh: vào tốn phí, không có chợ, đồ rơi ra là Di vật.
+  {
+    await api('/api/admin/player', { username: 'ci_test', action: 'level', value: 70 }, adm);
+    await api('/api/admin/settings', { travelSecondsPerLeg: 1 }, adm);
+    const g0 = (await api('/api/state', null, token)).me.gold;
+    await api('/api/travel', { to: 'kimlong' }, token);
+    await sleep(1300);
+    let st = await api('/api/state', null, token);
+    check(st.me.town === 'kimlong' && g0 - st.me.gold >= 800 && st.town.market.length === 0, 'vào bí cảnh tốn phí, bí cảnh không có chợ');
+    await api('/api/admin/settings', { dropRate: 20 }, adm);
+    await sleep(1200);
+    const hr = await api('/api/hunt', { monster: '9-0', autoPotion: true }, token);
+    check(hr.result.win && hr.result.items.length && hr.result.items.every((x) => x.relic && x.name.startsWith('Di vật')), 'bí cảnh rơi đồ Di vật');
+    await api('/api/admin/settings', { dropRate: 1 }, adm);
+    await api('/api/travel', { to: 'thienthanh' }, token);
+    await sleep(1300);
+    st = await api('/api/state', null, token);
+    check(st.me.town === 'thienthanh' && st.town.monsters.length === 4, 'thành mới Hải Đảo Thiên Thanh');
+  }
   // Sự kiện do admin mở: Săn báu vật x2 hiện trong danh sách sự kiện.
   await api('/api/admin/event', { type: 'drop', mult: 2, minutes: 5 }, adm);
   s = await api('/api/state', null, token);

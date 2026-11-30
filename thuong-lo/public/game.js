@@ -43,6 +43,23 @@ const TOWNS = [
   { id: 'hoanghon', name: 'Cảng Hoàng Hôn',   minLv: 38, desc: 'Cảng biển cực Tây, điểm cuối thương lộ.',
     sells: ['thuytinh', 'ruou'], wants: ['lua', 'tra', 'gom', 'daquy'],
     monsters: [['Thủy quái', 40], ['Hải tặc', 44], ['Thuyền ma', 47], ['Rồng cát cổ đại (Boss)', 52]] },
+  // ---- Thương lộ mở rộng (cấp 52–100) ----
+  { id: 'thienthanh', name: 'Hải Đảo Thiên Thanh', minLv: 52, desc: 'Quần đảo ngọc bích giữa biển xanh, nơi thương thuyền phương xa ghé lại.',
+    sells: ['ngoc', 'thuytinh'], wants: ['tham', 'daquy', 'huong'],
+    monsters: [['Cua đá khổng lồ', 54], ['Người cá', 58], ['Hải xà', 62], ['Hải Long Vương (Boss)', 66]] },
+  { id: 'vanson', name: 'Vân Sơn Tiên Cảnh', minLv: 68, desc: 'Núi tiên lơ lửng trên biển mây, đá trôi và tiên hạc bay lượn.',
+    sells: ['tra', 'huong'], wants: ['ngoc', 'daquy', 'lua'],
+    monsters: [['Tiên hạc', 70], ['Thạch tinh', 74], ['Vân yêu', 78], ['Cửu Thiên Huyền Phượng (Boss)', 82]] },
+  { id: 'hoadiem', name: 'Hỏa Diệm Sơn', minLv: 84, desc: 'Núi lửa rực cháy cuối trời Tây, dòng nham thạch chảy suốt ngày đêm.',
+    sells: ['daquy', 'muoi'], wants: ['tra', 'ruou', 'thuytinh'],
+    monsters: [['Hỏa linh', 86], ['Dung nham thú', 90], ['Ma tướng lửa', 94], ['Hỏa Ma Vương (Boss)', 100]] },
+  // ---- Bí cảnh: map đặc thù ra Di vật (không có chợ, không gặp cướp, tốn phí vào) ----
+  { id: 'kimlong', name: 'Bí Cảnh Kim Long', minLv: 25, special: true, fee: 800, desc: 'Đền vàng cổ phong ấn kho báu Kim Long. Rơi đồ x2,5, đồ Di vật mạnh hơn 15%.',
+    sells: [], wants: [],
+    monsters: [['Kim giáp vệ binh', 30], ['Kim xà', 33], ['Tượng thần thức tỉnh', 36], ['Kim Long Thủ Hộ (Boss)', 40]] },
+  { id: 'thanmo', name: 'Thần Mộ Thiên Đế', minLv: 60, special: true, fee: 3000, desc: 'Lăng mộ huyền bí của Thiên Đế, linh hồn canh giữ bảo vật. Rơi đồ x2,5, đồ Di vật mạnh hơn 15%.',
+    sells: [], wants: [],
+    monsters: [['Hồn binh', 65], ['Tử linh pháp sư', 70], ['Ma tượng đá', 75], ['Thiên Đế Ma Ảnh (Boss)', 80]] },
 ];
 
 const WEAPONS = [
@@ -54,6 +71,11 @@ const WEAPONS = [
   { name: 'Hắc Long đao', lv: 28, atk: 65, price: 15000 },
   { name: 'Thần binh Tịch Dương', lv: 36, atk: 95, price: 40000 },
   { name: 'Kim Ô kiếm', lv: 45, atk: 140, price: 100000 },
+  { name: 'Hải Long kiếm', lv: 55, atk: 200, price: 200000 },
+  { name: 'Vân Tiêu kiếm', lv: 65, atk: 280, price: 400000 },
+  { name: 'Phượng Hoàng kiếm', lv: 75, atk: 380, price: 800000 },
+  { name: 'Hỏa Thần kiếm', lv: 85, atk: 500, price: 1500000 },
+  { name: 'Thiên Đế kiếm', lv: 95, atk: 650, price: 3000000 },
 ];
 const ARMORS = [
   { name: 'Áo vải', lv: 1, def: 0, hp: 0, price: 0 },
@@ -64,6 +86,11 @@ const ARMORS = [
   { name: 'Giáp Hồng Thạch', lv: 28, def: 40, hp: 450, price: 14000 },
   { name: 'Giáp Bạch Ngọc', lv: 36, def: 58, hp: 700, price: 38000 },
   { name: 'Chiến bào Hoàng Hôn', lv: 45, def: 85, hp: 1100, price: 95000 },
+  { name: 'Giáp Hải Long', lv: 55, def: 120, hp: 1600, price: 190000 },
+  { name: 'Giáp Vân Tiêu', lv: 65, def: 165, hp: 2200, price: 380000 },
+  { name: 'Giáp Phượng Hoàng', lv: 75, def: 220, hp: 3000, price: 760000 },
+  { name: 'Giáp Hỏa Thần', lv: 85, def: 290, hp: 4000, price: 1450000 },
+  { name: 'Giáp Thiên Đế', lv: 95, def: 380, hp: 5300, price: 2900000 },
 ];
 const CARAVANS = [
   { name: 'Gùi vai', cap: 10, price: 0 },
@@ -104,18 +131,18 @@ const SLOTS = {
 const SLOT_IDS = Object.keys(SLOTS);
 // Tên gốc theo dải cấp (mỗi 10 cấp một tên).
 const ITEM_NAMES = {
-  weapon: ['Đoản kiếm', 'Loan đao', 'Trường thương', 'Bảo kiếm', 'Hắc Long đao', 'Thần binh'],
-  armor: ['Áo da', 'Giáp xích', 'Giáp vảy', 'Giáp thép', 'Giáp Hồng Thạch', 'Chiến bào'],
-  helm: ['Khăn vấn', 'Mũ da', 'Mũ sắt', 'Mũ trụ', 'Kim khôi', 'Long khôi'],
-  boots: ['Giày cỏ', 'Ủng da', 'Ủng lữ hành', 'Chiến hài', 'Phong hài', 'Vân hài'],
-  ring: ['Nhẫn đồng', 'Nhẫn bạc', 'Nhẫn ngọc', 'Nhẫn vàng', 'Nhẫn hồng ngọc', 'Nhẫn tinh tú'],
-  amulet: ['Bùa gỗ', 'Dây đồng', 'Bội ngọc', 'Hộ phù', 'Ngọc bội rồng', 'Thần châu'],
+  weapon: ['Đoản kiếm', 'Loan đao', 'Trường thương', 'Bảo kiếm', 'Hắc Long đao', 'Thần binh', 'Hải Long đao', 'Vân Tiêu đao', 'Phượng Hoàng đao', 'Thiên Đế đao'],
+  armor: ['Áo da', 'Giáp xích', 'Giáp vảy', 'Giáp thép', 'Giáp Hồng Thạch', 'Chiến bào', 'Giáp Hải Long', 'Giáp Vân Tiêu', 'Giáp Phượng Hoàng', 'Giáp Thiên Đế'],
+  helm: ['Khăn vấn', 'Mũ da', 'Mũ sắt', 'Mũ trụ', 'Kim khôi', 'Long khôi', 'Hải khôi', 'Vân khôi', 'Phượng khôi', 'Đế khôi'],
+  boots: ['Giày cỏ', 'Ủng da', 'Ủng lữ hành', 'Chiến hài', 'Phong hài', 'Vân hài', 'Hải hài', 'Tiên hài', 'Phượng hài', 'Đế hài'],
+  ring: ['Nhẫn đồng', 'Nhẫn bạc', 'Nhẫn ngọc', 'Nhẫn vàng', 'Nhẫn hồng ngọc', 'Nhẫn tinh tú', 'Nhẫn hải tâm', 'Nhẫn vân tiên', 'Nhẫn phượng huyết', 'Nhẫn thiên đế'],
+  amulet: ['Bùa gỗ', 'Dây đồng', 'Bội ngọc', 'Hộ phù', 'Ngọc bội rồng', 'Thần châu', 'Hải châu', 'Vân châu', 'Phượng châu', 'Đế châu'],
 };
 const CLASS_ITEM_NAMES = {
   weapon: {
-    kiem: ['Đoản kiếm', 'Loan đao', 'Trường kiếm', 'Bảo kiếm', 'Hắc Long đao', 'Thần binh'],
-    cung: ['Cung gỗ', 'Cung sừng', 'Trường cung', 'Cung Phong Vân', 'Hắc Long cung', 'Thần cung'],
-    dao: ['Gậy gỗ', 'Trượng đồng', 'Ngọc trượng', 'Pháp trượng', 'Hắc Long trượng', 'Thần trượng'],
+    kiem: ['Đoản kiếm', 'Loan đao', 'Trường kiếm', 'Bảo kiếm', 'Hắc Long đao', 'Thần binh', 'Hải Long kiếm', 'Vân Tiêu kiếm', 'Phượng Hoàng kiếm', 'Thiên Đế kiếm'],
+    cung: ['Cung gỗ', 'Cung sừng', 'Trường cung', 'Cung Phong Vân', 'Hắc Long cung', 'Thần cung', 'Hải Long cung', 'Vân Tiêu cung', 'Phượng Hoàng cung', 'Thiên Đế cung'],
+    dao: ['Gậy gỗ', 'Trượng đồng', 'Ngọc trượng', 'Pháp trượng', 'Hắc Long trượng', 'Thần trượng', 'Hải Long trượng', 'Vân Tiêu trượng', 'Phượng Hoàng trượng', 'Thiên Đế trượng'],
   },
   armor: {
     kiem: ['Áo da', 'Giáp xích', 'Giáp vảy', 'Giáp thép', 'Giáp Hồng Thạch', 'Chiến giáp'],
@@ -156,8 +183,9 @@ function rollBossTier() {
 function rollBoss(townIdx) {
   const a = Math.random() * Math.PI * 2, r = 18 + Math.random() * 18;
   let x = Math.cos(a) * r, z = Math.sin(a) * r;
-  if (TOWNS[townIdx]?.id === 'hoanghon' && z > 13) z = 13 - Math.random() * 8;
-  return { tier: rollBossTier(), x: +x.toFixed(1), z: +z.toFixed(1), deadUntil: 0 };
+  if ((TOWNS[townIdx]?.id === 'hoanghon' || TOWNS[townIdx]?.id === 'thienthanh') && z > 13) z = 13 - Math.random() * 8;
+  const tier = TOWNS[townIdx]?.special ? Math.max(1, rollBossTier()) : rollBossTier();
+  return { tier, x: +x.toFixed(1), z: +z.toFixed(1), deadUntil: 0 };
 }
 function rollRarity(boost = 0, weights = null) {
   const ws = weights || RARITIES.map((r, i) => r.weight * (i ? 1 + boost * i : Math.max(0.2, 1 - boost)));
@@ -273,6 +301,8 @@ function ensureGear(c) {
 const MON_ICONS = [
   ['🐇', '🐺', '🥷', '🐯'], ['🐍', '🦂', '🏇', '🐺'], ['🐕', '🐪', '🧙', '🪲'],
   ['🗿', '🦎', '🌑', '🌋'], ['🐅', '👹', '🪓', '❄️'], ['🐙', '🏴‍☠️', '👻', '🐉'],
+  ['🦀', '🧜', '🐍', '🌊'], ['🦢', '🪨', '🌫️', '🦚'], ['🔥', '🌋', '👺', '😈'],
+  ['🗿', '🐍', '🛕', '🐲'], ['👻', '💀', '🗿', '👁️'],
 ];
 const BOSS_RESPAWN_MS = 60_000;
 
@@ -365,7 +395,25 @@ function useArmed(c, s, foe, now = Date.now()) {
   return { id: ids[0], ids, name: names.join(' + '), icon, hits: hits.map((h) => h.d), detail: hits };
 }
 
-const MAX_LEVEL = 60;
+const MAX_LEVEL = 100;
+// Bí cảnh: rơi đồ nhiều hơn, dễ ra đồ hiếm, đồ rơi ra là Di vật (+15% chỉ số).
+const SPECIAL_DROP = 2.5, SPECIAL_BOOST = 1.2, RELIC_BONUS = 0.15;
+const isSpecial = (ti) => !!TOWNS[ti]?.special;
+// Số chặng đi đường: vào/ra bí cảnh luôn 1 chặng.
+const legs = (a, b) => (isSpecial(a) || isSpecial(b) ? 1 : Math.abs(a - b));
+const travelCost = (a, b, guard) => {
+  const d = legs(a, b);
+  return d * 10 + (guard?.costPerLeg || 0) * d + (isSpecial(b) ? TOWNS[b].fee : 0);
+};
+// Đánh dấu đồ rơi ở bí cảnh thành Di vật.
+function makeRelic(it) {
+  it.relic = true;
+  it.name = 'Di vật ' + it.name;
+  for (const k of ['atk', 'def', 'hp']) if (it[k]) it[k] = Math.round(it[k] * (1 + RELIC_BONUS));
+  if (it.crit) it.crit = +(it.crit * (1 + RELIC_BONUS)).toFixed(4);
+  it.price = Math.round(it.price * 1.5);
+  return it;
+}
 const HUNT_COOLDOWN_MS = 1100;
 
 const DEFAULT_SETTINGS = {
@@ -625,6 +673,7 @@ function die(c) {
 
 const api = {
   SET_BONUS, SET_FULL, SET_HALF, setBonus,
+  SPECIAL_DROP, SPECIAL_BOOST, RELIC_BONUS, isSpecial, legs, travelCost, makeRelic,
   STAR_MAX, STAR_PCT, STAR_SAFE, STAR_RATE, STAR_WARD_MUL, starMul, itemStats, starCost,
   SKILLS, SKILL_MAX, KIND_NAME, skillsOf, skillById, ensureSkills, skillMods, armedList,
   EVENT_TYPES, EVENT_SCHEDULE, scheduledEvents, activeEvents, upcomingEvents, eventMul, goldMul, dropMul,
