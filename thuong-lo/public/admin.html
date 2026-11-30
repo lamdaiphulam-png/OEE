@@ -91,18 +91,20 @@
             </div>
             <label>Lời chào (MOTD)<input name="motd" maxlength="300"></label>
             <label class="switch"><input type="checkbox" name="registrationOpen"><span></span> Cho phép đăng ký mới</label>
+            <label class="switch"><input type="checkbox" name="autoEvents"><span></span> Sự kiện tự động theo lịch hằng ngày</label>
             <label class="switch"><input type="checkbox" name="maintenance"><span></span> Bảo trì (chỉ admin vào được)</label>
             <button class="btn primary">Lưu cài đặt</button>
           </form>
         </section>
 
         <section class="card">
-          <div class="label">Sự kiện</div><h3>Nhân kinh nghiệm</h3>
+          <div class="label">Sự kiện</div><h3>Mở sự kiện</h3>
           <p class="muted small" id="evNow"></p>
           <form id="eventForm">
+            <label>Loại<select name="type"><option value="xp">✨ Nhân đôi kinh nghiệm</option><option value="drop">💎 Săn báu vật (rơi đồ hiếm)</option><option value="gold">💰 Mưa vàng</option></select></label>
             <label>Tên sự kiện<input name="name" placeholder="Lễ hội Trăng Rằm"></label>
             <div class="form-grid">
-              <label>Hệ số KN<input name="xp" type="number" min="1" max="20" step="0.5" value="2"></label>
+              <label>Hệ số<input name="mult" type="number" min="1" max="20" step="0.5" value="2"></label>
               <label>Thời gian (phút)<input name="minutes" type="number" min="1" value="60"></label>
             </div>
             <div class="btn-row"><button class="btn gold">Bắt đầu sự kiện</button><button type="button" class="btn" id="evStop">Dừng</button></div>

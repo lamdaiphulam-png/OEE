@@ -290,7 +290,7 @@ route('GET', '/api/admin/overview', async (req, body, a) => {
     totalGold: users.reduce((s, u) => s + u.char.gold, 0),
     avgLevel: users.length ? +(users.reduce((s, u) => s + u.char.level, 0) / users.length).toFixed(1) : 0,
     byTown: G.TOWNS.map((t) => ({ name: t.name, n: users.filter((u) => u.char.town === t.id).length })),
-    settings: db.settings, towns: G.TOWNS.map((t) => ({ id: t.id, name: t.name })),
+    settings: db.settings, activeEvents: G.activeEvents(db.settings), towns: G.TOWNS.map((t) => ({ id: t.id, name: t.name })),
     goods: G.GOODS, market: db.market,
   };
 });

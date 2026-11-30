@@ -65,9 +65,12 @@ async function loadOverview() {
   for (const k of ['xpRate', 'goldRate', 'dropRate', 'tradeXpRate', 'travelSecondsPerLeg', 'banditRate', 'motd']) f.elements[k].value = O.settings[k];
   f.elements.maintenance.checked = O.settings.maintenance;
   f.elements.registrationOpen.checked = O.settings.registrationOpen;
+  f.elements.autoEvents.checked = O.settings.autoEvents !== false;
   const s = O.settings;
-  $('#evNow').textContent = s.eventUntil > Date.now()
-    ? `Đang chạy: "${s.eventName}" x${s.eventXp}, còn ${Math.round((s.eventUntil - Date.now()) / 60000)} phút.` : 'Không có sự kiện nào đang chạy.';
+  const evs = O.activeEvents || [];
+  $('#evNow').textContent = evs.length
+    ? 'Đang chạy: ' + evs.map((e) => `${e.icon || ''} ${e.name} x${e.mult} (còn ${Math.round((e.until - Date.now()) / 60000)} phút${e.auto ? ', theo lịch' : ''})`).join('; ')
+    : 'Không có sự kiện nào đang chạy.';
   renderMarket();
 }
 
@@ -120,6 +123,7 @@ function renderDetail() {
   const xpIn = inp({ type: 'number', value: 5000, min: 0, 'aria-label': 'Kinh nghiệm' });
   const lvIn = inp({ type: 'number', value: p.level, min: 1, max: 60, 'aria-label': 'Cấp' });
   const potIn = inp({ type: 'number', value: 20, min: 0, 'aria-label': 'Số bình máu' });
+  const gemIn = inp({ type: 'number', value: 3, min: 0, 'aria-label': 'Số đá mỗi loại và Tinh thạch' });
   const tpSel = h('select', { 'aria-label': 'Thành' }, O.towns.map((t) => h('option', { value: t.id, selected: t.id === p.town }, t.name)));
   const banIn = inp({ placeholder: 'Lý do khóa', value: p.banReason || '' });
   const pwIn = inp({ type: 'text', placeholder: 'Mật khẩu mới (≥ 6 ký tự)' });
@@ -133,6 +137,7 @@ function renderDetail() {
       xpIn, h('button', { class: 'btn sm', onclick: () => doAction('xp', +xpIn.value) }, 'Tặng KN'),
       lvIn, h('button', { class: 'btn sm', onclick: () => doAction('level', +lvIn.value) }, 'Đặt cấp'),
       potIn, h('button', { class: 'btn sm', onclick: () => doAction('potions', +potIn.value) }, 'Tặng bình máu'),
+      gemIn, h('button', { class: 'btn sm', onclick: () => doAction('gems', +gemIn.value) }, 'Tặng đá + Tinh thạch'),
       tpSel, h('button', { class: 'btn sm', onclick: () => doAction('teleport', tpSel.value) }, 'Dịch chuyển'),
       pwIn, h('button', { class: 'btn sm', onclick: () => doAction('password', pwIn.value) }, 'Đổi mật khẩu'),
       banIn, p.banned ? h('button', { class: 'btn sm', onclick: () => doAction('unban') }, 'Mở khóa')
@@ -157,13 +162,13 @@ $('#settingsForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target, d = formJson(f);
   for (const k of ['xpRate', 'goldRate', 'dropRate', 'tradeXpRate', 'travelSecondsPerLeg', 'banditRate']) d[k] = +d[k];
-  d.maintenance = f.elements.maintenance.checked; d.registrationOpen = f.elements.registrationOpen.checked;
+  d.maintenance = f.elements.maintenance.checked; d.registrationOpen = f.elements.registrationOpen.checked; d.autoEvents = f.elements.autoEvents.checked;
   if (d.maintenance && !O.settings.maintenance && !confirm('Bật bảo trì sẽ đẩy mọi người chơi ra ngoài. Tiếp tục?')) return;
   try { await api('/api/admin/settings', d); toast('Đã lưu cài đặt'); loadOverview(); loadLogs(); } catch (err) { toast(err.message, true); }
 });
 $('#eventForm').addEventListener('submit', async (e) => {
   e.preventDefault(); const d = formJson(e.target);
-  try { await api('/api/admin/event', { name: d.name, xp: +d.xp, minutes: +d.minutes }); toast('Sự kiện đã bắt đầu'); loadOverview(); loadLogs(); } catch (err) { toast(err.message, true); }
+  try { await api('/api/admin/event', { type: d.type, name: d.name, mult: +d.mult, minutes: +d.minutes }); toast('Sự kiện đã bắt đầu'); loadOverview(); loadLogs(); } catch (err) { toast(err.message, true); }
 });
 $('#evStop').addEventListener('click', async () => { try { await api('/api/admin/event', { stop: true }); toast('Đã dừng sự kiện'); loadOverview(); loadLogs(); } catch (err) { toast(err.message, true); } });
 $('#bcForm').addEventListener('submit', async (e) => {
