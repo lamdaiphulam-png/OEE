@@ -209,6 +209,28 @@ function rollDrops(foe, dropRate = 1, cls = null) {
 }
 const rollDrop = (foe, dropRate = 1, cls = null) => rollDrops(foe, dropRate, cls)[0] || null;
 
+// Thưởng bộ: mặc nhiều món cùng bậc (từ Hiếm trở lên). 3 món: nửa thưởng; đủ 6 món: thưởng đầy đủ.
+// Thưởng cộng % vào tấn công, phòng thủ, máu; bộ Huyền thoại, Thần thoại đủ 6 món còn cộng chí mạng.
+const SET_BONUS = {
+  2: { name: 'Bộ Hiếm', pct: 0.05, crit: 0 },
+  3: { name: 'Bộ Sử thi', pct: 0.08, crit: 0 },
+  4: { name: 'Bộ Hoàng kim', pct: 0.12, crit: 0 },
+  5: { name: 'Bộ Huyền thoại', pct: 0.17, crit: 0.03 },
+  6: { name: 'Bộ Thần thoại', pct: 0.24, crit: 0.06 },
+};
+const SET_FULL = 6, SET_HALF = 3;
+function setBonus(c) {
+  const items = Object.values(c.equip || {}).filter((it) => it && (!it.cls || it.cls === c.cls) && (it.lv || 1) <= c.level);
+  for (let r = 6; r >= 2; r--) {
+    const n = items.filter((it) => it.rarity >= r).length;
+    if (n >= SET_HALF) {
+      const B = SET_BONUS[r], full = n >= SET_FULL;
+      return { rarity: r, name: B.name, pieces: Math.min(n, SET_FULL), full, pct: full ? B.pct : B.pct / 2, crit: full ? B.crit : 0, fullPct: B.pct, fullCrit: B.crit };
+    }
+  }
+  return null;
+}
+
 function gearTotals(c) {
   const t = { atk: 0, def: 0, hp: 0, crit: 0 };
   for (const it of Object.values(c.equip || {})) if (it) { t.atk += it.atk || 0; t.def += it.def || 0; t.hp += it.hp || 0; t.crit += it.crit || 0; }
@@ -277,11 +299,13 @@ function stats(c) {
   const k = CLASSES[c.cls] || CLASSES.kiem;
   const w = WEAPONS[c.weapon] || WEAPONS[0], a = ARMORS[c.armor] || ARMORS[0];
   const gx = gearTotals(c);
+  const sb = setBonus(c), sm = 1 + (sb ? sb.pct : 0);
   return {
-    maxHp: Math.round((100 + c.level * 22 + c.vit * 12 + a.hp + gx.hp) * k.hp),
-    atk: Math.round((8 + c.level * 3 + c.str * 2.5 + w.atk + gx.atk) * k.atk),
-    def: Math.round((2 + c.level * 1.1 + c.vit * 0.8 + a.def + gx.def) * k.def),
-    crit: Math.min(0.75, k.crit + gx.crit), critMul: k.critMul || 1.8, steal: k.steal, regen: k.regen,
+    maxHp: Math.round((100 + c.level * 22 + c.vit * 12 + a.hp + gx.hp) * k.hp * sm),
+    atk: Math.round((8 + c.level * 3 + c.str * 2.5 + w.atk + gx.atk) * k.atk * sm),
+    def: Math.round((2 + c.level * 1.1 + c.vit * 0.8 + a.def + gx.def) * k.def * sm),
+    crit: Math.min(0.75, k.crit + gx.crit + (sb ? sb.crit : 0)), critMul: k.critMul || 1.8, steal: k.steal, regen: k.regen,
+    set: sb,
     range: k.range || 0, pierce: k.pierce || 0,
     capacity: CARAVANS[c.caravan].cap + c.level,
   };
@@ -416,6 +440,7 @@ function die(c) {
 }
 
 const api = {
+  SET_BONUS, SET_FULL, SET_HALF, setBonus,
   RARITIES, SLOTS, SLOT_IDS, BAG_SIZE, CHEST_SIZE, makeItem, rollDrop, rollDrops, rollRarity, ensureGear, gearTotals,
   CLASS_SLOTS, MON_ICONS, BOSS_RESPAWN_MS, classItemName, BOSS_TIERS, rollBoss, bossBout, estimateBoss, BOSS_BOUT_ROUNDS,
   CLASSES, GOODS, TOWNS, WEAPONS, ARMORS, CARAVANS, GUARDS, POTIONS, MAX_LEVEL, HUNT_COOLDOWN_MS,

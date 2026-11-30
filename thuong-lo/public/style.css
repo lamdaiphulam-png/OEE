@@ -387,3 +387,65 @@ tr:last-child td{border-bottom:0}
 .boss-hp{position:relative;height:20px;border-radius:6px;background:var(--sunk);overflow:hidden;margin:6px 0;border:1px solid var(--line)}
 .boss-hp i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#b3121f,#ff5a3a)}
 .boss-hp span{position:relative;display:block;text-align:center;font-size:.8rem;font-weight:700;line-height:20px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+
+/* ===== Thanh công cụ gọn 1 hàng, ẩn/hiện được ===== */
+.world-bar{padding:6px 8px 8px;gap:0;background:linear-gradient(180deg,transparent,rgba(15,8,20,.6) 45%)}
+.wb-row{display:flex;align-items:center;gap:6px;min-width:0}
+.wb-row .wb-mons{flex:1 1 auto;min-width:0;gap:4px;padding:1px}
+.wb-row .wb-acts{flex:none;gap:4px}
+.wchip{gap:4px;padding:3px 7px 3px 3px;min-height:34px;border-radius:9px;border-width:1.5px}
+.wchip .wc-ic{font-size:1.05rem;width:24px;height:24px;border-radius:6px}
+.wchip .wc-tx b{display:none}
+.wchip small{font-size:.68rem}
+.wbtn{min-height:32px;padding:4px 8px;font-size:.78rem;border-radius:8px}
+.wbtn.bag{margin-left:0}
+.wbtn.tog{width:32px;padding:0;font-size:.95rem;flex:none}
+.world-bar.min{left:auto;right:auto;background:none;padding:6px 8px 8px}
+.world-bar.min .wb-mons,.world-bar.min .wb-acts>.wbtn:not(.auto){display:none}
+.world-bar.min .wb-acts{display:flex}
+.world-hint{font-size:11px}
+@media (max-width:640px){
+  .wb-row{flex-wrap:wrap;row-gap:5px}
+  .wb-row .wb-mons{order:3;flex:1 0 100%}
+  .wb-row .wb-acts{flex:1 1 auto;justify-content:flex-end}
+  .wbtn.pot{padding:4px 6px}
+  .wchip{padding:3px 5px 3px 3px}
+}
+
+/* ===== Hành trang gọn hơn ===== */
+.inv-box{width:min(720px,100%)}
+.inv-head{padding:10px 14px;gap:10px}
+.inv-head h2{font-size:1.15rem}
+.inv-x{width:32px;height:32px}
+.inv-body{grid-template-columns:236px 1fr;gap:12px;padding:12px 14px 14px}
+.doll{padding:10px;border-radius:12px}
+.doll-grid{gap:6px}
+.dcol{gap:6px}
+.dava{width:58px;height:58px;font-size:1.8rem}
+.dfig b{font-size:.88rem}
+.doll .cell{width:46px;min-width:46px}
+.sn{font-size:.62rem}
+.bag-grid{grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:5px}
+.cell{min-width:40px;border-radius:8px}
+.cl{font-size:.6rem}
+.bag-tip{font-size:.75rem}
+.bagwrap .seg{margin:0 0 6px}
+.bag-actions .btn{min-height:30px;font-size:.78rem;padding:3px 8px}
+.fold{margin-top:8px;border-top:1px solid rgba(255,255,255,.12);padding-top:6px}
+.fold summary{cursor:pointer;font-size:.78rem;font-weight:700;color:var(--ink-muted);text-transform:uppercase;letter-spacing:.06em;list-style:none;display:flex;justify-content:space-between;align-items:center}
+.fold summary::-webkit-details-marker{display:none}
+.fold summary::after{content:'▾';font-size:.9rem}
+.fold:not([open]) summary::after{content:'▸'}
+.fold .doll-stats{margin-top:6px;padding-top:0;border-top:0;font-size:.82rem}
+.set-now{margin:6px 0;font-size:.78rem;line-height:1.35;color:#ffe9a8}
+.set-list{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.set-list li{display:grid;grid-template-columns:1fr auto;gap:0 6px;font-size:.72rem;padding:4px 6px;border-radius:6px;background:rgba(255,255,255,.05);border-left:3px solid var(--rc)}
+.set-list li b{color:var(--rc)}
+.set-list li small{grid-column:1/-1;color:var(--ink-muted);font-size:.66rem}
+.set-list li.on{background:color-mix(in srgb,var(--rc) 22%,transparent)}
+.item-pop{width:270px;padding:10px}
+.p-main .btn{min-height:40px;font-size:.9rem}
+@media (max-width:640px){
+  .inv-body{grid-template-columns:1fr;padding:10px}
+  .doll-grid{grid-template-columns:auto 1fr auto}
+}
