@@ -253,6 +253,34 @@ const alch = (c) => { c.gems ??= {}; c.mats ??= { tinh: 0 }; };
 const returnGems = (c, it) => { for (const k of it.gems || []) c.gems[k] = (c.gems[k] || 0) + 1; };
 const pay = (c, gold) => { if (c.gold < gold) fail(`Cần ${gold} vàng`); c.gold -= gold; };
 
+// Tăng sao: tốn vàng và Tinh thạch; thất bại từ +5 tụt 1 sao trừ khi dùng bùa bảo hộ.
+actions.star = (user, body) => {
+  const c = user.char; touch(user); alch(c);
+  const { it } = anyItem(c, String(body.id));
+  const st = it.star || 0;
+  if (st >= G.STAR_MAX) fail(`Đã đạt +${G.STAR_MAX} sao tối đa`);
+  const cost = G.starCost(it), ward = !!body.ward;
+  const tinh = cost.tinh * (ward ? G.STAR_WARD_MUL : 1);
+  if ((c.mats.tinh || 0) < tinh) fail(`Cần ${tinh} Tinh thạch (phân giải đồ để có)`);
+  pay(c, cost.gold); c.mats.tinh -= tinh;
+  const ok = Math.random() < G.STAR_RATE[st];
+  let dropped = false;
+  if (ok) {
+    it.star = st + 1;
+    G.addLog(c, `⭐ Tăng sao thành công: ${it.name} +${it.star}.`, 'good');
+    if (it.star >= 7) chatPost('Hệ thống', `⭐ ${c.name} tăng sao ${it.name} lên +${it.star}!`, 'system');
+  } else if (st >= G.STAR_SAFE && !ward) {
+    it.star = st - 1; dropped = true;
+    G.addLog(c, `💔 Tăng sao thất bại, ${it.name} tụt xuống +${it.star}.`, 'bad');
+  } else {
+    G.addLog(c, `💔 Tăng sao thất bại, ${it.name} giữ nguyên +${st}${ward && st >= G.STAR_SAFE ? ' (bùa bảo hộ)' : ''}.`, 'bad');
+  }
+  it.price = Math.round((it.basePrice ??= it.price) * (1 + 0.25 * (it.star || 0)));
+  c.hp = Math.min(c.hp, G.stats(c).maxHp);
+  save();
+  return { state: stateFor(user), ok, star: it.star || 0, dropped };
+};
+
 // Tẩy đồ: luyện lại toàn bộ chỉ số ngẫu nhiên, giữ tên, bậc, đá khảm.
 actions.reforge = (user, body) => {
   const c = user.char; touch(user); alch(c);

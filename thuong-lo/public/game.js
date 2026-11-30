@@ -233,10 +233,27 @@ function setBonus(c) {
   return null;
 }
 
+// ---------- Tăng sao trang bị (+1 đến +10) ----------
+// Mỗi sao +8% chỉ số gốc của món đồ. Thất bại từ +5 trở lên tụt 1 sao (trừ khi dùng bùa bảo hộ).
+const STAR_MAX = 10, STAR_PCT = 0.08, STAR_SAFE = 5;
+const STAR_RATE = [1, 0.95, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2]; // tỉ lệ lên sao thứ (hiện tại + 1)
+const starMul = (it) => 1 + STAR_PCT * (it?.star || 0);
+// Chỉ số thực của món đồ (đã tính sao), dùng cho hiển thị và cộng chỉ số.
+const itemStats = (it) => {
+  const m = starMul(it);
+  return { atk: Math.round((it.atk || 0) * m), def: Math.round((it.def || 0) * m), hp: Math.round((it.hp || 0) * m), crit: +((it.crit || 0) * m).toFixed(4) };
+};
+const starCost = (it) => {
+  const st = it.star || 0;
+  return { gold: Math.round(40 * (it.rarity + 1) * (st + 1) * (st + 1) * (1 + (it.lv || 1) / 20)), tinh: (st + 1) * (1 + Math.floor(it.rarity / 2)) };
+};
+const STAR_WARD_MUL = 3; // bùa bảo hộ: gấp 3 lần Tinh thạch
+
 function gearTotals(c) {
   const t = { atk: 0, def: 0, hp: 0, crit: 0 };
   for (const it of Object.values(c.equip || {})) if (it) {
-    t.atk += it.atk || 0; t.def += it.def || 0; t.hp += it.hp || 0; t.crit += it.crit || 0;
+    const x = itemStats(it);
+    t.atk += x.atk; t.def += x.def; t.hp += x.hp; t.crit += x.crit;
     for (const k of it.gems || []) { const g = parseGem(k); if (GEM_TYPES[g.type]) t[GEM_TYPES[g.type].stat] += gemValue(g.type, g.lv); }
   }
   return t;
@@ -608,6 +625,7 @@ function die(c) {
 
 const api = {
   SET_BONUS, SET_FULL, SET_HALF, setBonus,
+  STAR_MAX, STAR_PCT, STAR_SAFE, STAR_RATE, STAR_WARD_MUL, starMul, itemStats, starCost,
   SKILLS, SKILL_MAX, KIND_NAME, skillsOf, skillById, ensureSkills, skillMods, armedList,
   EVENT_TYPES, EVENT_SCHEDULE, scheduledEvents, activeEvents, upcomingEvents, eventMul, goldMul, dropMul,
   GEM_TYPES, GEM_IDS, GEM_MAX, SOCKETS, gemValue, gemKey, parseGem, rollGems, FUSE_RATE, fuseCost, reforgeCost, dismantleGain, gemFuseCost, unsocketCost,

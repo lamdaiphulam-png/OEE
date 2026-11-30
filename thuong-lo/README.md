@@ -23,6 +23,7 @@ Thế giới, tên thành, quái vật và vật phẩm trong game đều là s�
   - **Ghép đồ**: 3 món cùng bậc thành 1 món bậc cao hơn đúng nghề. Tỉ lệ thành công: trắng→xanh lá 100%, →xanh dương 90%, →tím 80%, →Hoàng kim 65%, →Huyền thoại 50%, →Thần thoại 35%; thất bại mất 1 món ngẫu nhiên.
   - **Ghép đá**: 4 loại đá (Hồng ngọc: tấn công, Lam ngọc: phòng thủ, Lục ngọc: máu, Hoàng ngọc: chí mạng), cấp 1–6. Đá rơi từ quái (6%) và boss (2–5 viên). 3 viên cùng loại, cùng cấp ghép thành 1 viên cấp cao hơn.
   - **Khảm đá**: đồ Hiếm có 1 lỗ, Sử thi 2 lỗ, Hoàng kim trở lên 3 lỗ. Khảm đá để cộng chỉ số; gỡ đá tốn vàng, đá trả về kho.
+  - **⭐ Tăng sao** (+1 đến +10): mỗi sao +8% toàn bộ chỉ số gốc của món đồ (+10 mạnh gấp 1,8 lần), giá bán cũng tăng. Tỉ lệ thành công 100%, 95%, 90%, 80%, 70%, 60%, 50%, 40%, 30%, 20%. Thất bại dưới +5 giữ nguyên sao; từ +5 trở lên tụt 1 sao, trừ khi dùng **Bùa bảo hộ** (gấp 3 Tinh thạch). Tốn vàng và Tinh thạch, tăng theo sao, bậc, cấp đồ. Đồ từ +7 có viền vàng phát sáng và được báo lên kênh chat. Mở từ tab Giả kim hoặc nút *⭐ Tăng sao* khi chạm vào món đồ.
 - **Lên cấp**: mỗi cấp được 3 điểm tiềm năng để cộng vào Sức mạnh (tấn công) hoặc Thể lực (máu, phòng thủ). Cấp tối đa là 60.
 - **Buôn bán**: mua đặc sản ở thành sản xuất, chở tới thành *đang cần* ở xa để bán giá cao. Mỗi đồng lãi cũng cho thêm KN. Mua nhiều làm giá tăng, bán nhiều làm giá giảm, và giá tự trôi về mức gốc theo thời gian.
 - **Hành trình**: thành càng xa càng cần cấp cao (6 → 12 → 20 → 28 → 38). Khi chở hàng có thể gặp cướp. Thuê tiêu sư hoặc tiêu cục để giảm nguy cơ.
