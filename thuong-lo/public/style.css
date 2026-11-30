@@ -601,3 +601,17 @@ tr:last-child td{border-bottom:0}
   background:linear-gradient(120deg,transparent 30%,rgba(255,240,180,.75) 50%,transparent 70%);background-size:250% 100%;
   mix-blend-mode:screen;animation:relic 2.6s linear infinite}
 @keyframes relic{from{background-position:120% 0}to{background-position:-120% 0}}
+
+/* Tự động xử lý đồ */
+.loot-rules{margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--sunk)}
+.loot-rules summary{cursor:pointer;font-weight:700;font-size:.85rem}
+.loot-rules .switch{font-size:.82rem;margin:6px 0 0}
+.lr-grid{display:grid;gap:4px;margin:6px 0}
+.lr-row{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:6px;padding:3px 6px;border-radius:6px;border-left:4px solid var(--rc);background:var(--surface)}
+.lr-name{color:var(--rt);font-size:.8rem}
+.lr-seg{display:flex;gap:3px}
+.lr-b{flex:1;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:3px 0;font-size:.75rem;font-weight:700;cursor:pointer;color:var(--muted)}
+.lr-b.on.lr-keep{background:#2f7d3e;border-color:#2f7d3e;color:#fff}
+.lr-b.on.lr-sell{background:#c8901e;border-color:#c8901e;color:#241500}
+.lr-b.on.lr-split{background:#4a6ad0;border-color:#4a6ad0;color:#fff}
+.itag.auto{opacity:.65;text-decoration:line-through}

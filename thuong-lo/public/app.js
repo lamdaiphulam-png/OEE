@@ -266,8 +266,10 @@ async function hunt(monId = selMonster) {
       : h('p', {}, 'Bạn được đưa về quán trọ. Hãy nâng trang bị hoặc chọn quái dễ hơn.'),
     h('ul', {}, x.lines.map((l) => h('li', {}, l)))].filter(Boolean));
   if (x.levelUp) toast(`🎉 Chúc mừng! Bạn đã lên cấp ${x.levelUp}`);
-  else {
-    const best = (x.items || (x.item ? [x.item] : [])).reduce((a, b) => (!a || b.rarity > a.rarity ? b : a), null);
+  else if (x.autoGold || x.autoTinh) {
+    toast(`🧹 Tự xử lý: ${x.autoGold ? `+${fmt(x.autoGold)} vàng` : ''}${x.autoGold && x.autoTinh ? ', ' : ''}${x.autoTinh ? `+${x.autoTinh} Tinh thạch` : ''}`);
+  } else {
+    const best = (x.items || (x.item ? [x.item] : [])).filter((i) => !i.auto).reduce((a, b) => (!a || b.rarity > a.rarity ? b : a), null);
     if (best && best.rarity >= 2) toast(`✨ Nhặt được [${RAR[best.rarity].name}] ${best.name}`);
   }
   if (x.death) $('#autoHunt').checked = false;
@@ -471,7 +473,7 @@ let bagView = 'bag', selItem = null;
 const statLine = (it) => [it.atk && `+${it.atk} tấn công`, it.def && `+${it.def} phòng thủ`, it.hp && `+${it.hp} máu`, it.crit && `+${(it.crit * 100).toFixed(1)}% chí mạng`].filter(Boolean);
 const starTxt = (it) => (it.star ? ` +${it.star}` : '');
 function itemTag(it) {
-  return h('span', { class: 'itag', style: `--rc:${RAR[it.rarity].color};--rt:${RAR[it.rarity].text}` }, `${SLOTS[it.slot].icon} ${it.name}${starTxt(it)}${it.autoSold ? ' (đã bán vì túi đầy)' : ''}`);
+  return h('span', { class: 'itag' + (it.auto ? ' auto' : ''), style: `--rc:${RAR[it.rarity].color};--rt:${RAR[it.rarity].text}` }, `${SLOTS[it.slot].icon} ${it.name}${starTxt(it)}${it.autoSold ? ' (đã bán vì túi đầy)' : it.auto === 'sell' ? ' (tự bán)' : it.auto === 'split' ? ' (tự tách)' : ''}`);
 }
 function art(it, size = 40) {
   const sp = document.createElement('span'); sp.className = 'ci';
@@ -506,6 +508,36 @@ addEventListener('keydown', (e) => {
   else if ((e.key === 'i' || e.key === 'I' || e.key === 'b' || e.key === 'B') && S && !$('#game').hidden) { $('#invModal').hidden ? openInv() : closeInv(); }
 }, true);
 $$('[data-bag]').forEach((b) => b.addEventListener('click', () => { bagView = b.dataset.bag; selItem = null; renderInv(); }));
+// ---------- Tự động xử lý đồ, dọn dẹp kho ----------
+const LR_LABEL = { keep: 'Giữ', sell: 'Bán', split: 'Tách' };
+function renderLootRules() {
+  const R = S.me.lootRules || window.TLGame.defaultLootRules();
+  $('#lrGrid').replaceChildren(...RAR.map((r, i) => h('div', { class: 'lr-row', style: `--rc:${r.color};--rt:${r.text}` },
+    h('b', { class: 'lr-name' }, r.name),
+    h('div', { class: 'lr-seg', role: 'group', 'aria-label': 'Xử lý đồ ' + r.name }, ['keep', 'sell', 'split'].map((a) =>
+      h('button', { class: 'lr-b lr-' + a + (R.byRarity[i] === a ? ' on' : ''), 'aria-pressed': String(R.byRarity[i] === a), onclick: () => {
+        const by = R.byRarity.slice(); by[i] = a;
+        act('/api/lootrules', { byRarity: by }, `Đồ ${r.name}: ${LR_LABEL[a]}`);
+      } }, LR_LABEL[a]))))));
+  $('#lrRelic').checked = R.keepRelic !== false;
+  $('#lrBetter').checked = R.keepBetter !== false;
+}
+$('#lrRelic').addEventListener('change', (e) => act('/api/lootrules', { keepRelic: e.target.checked }));
+$('#lrBetter').addEventListener('change', (e) => act('/api/lootrules', { keepBetter: e.target.checked }));
+try { const v = localStorage.getItem('tl_lootRules'); if (v !== null) $('#lootRules').open = v === '1'; } catch {}
+$('#lootRules').addEventListener('toggle', () => { try { localStorage.setItem('tl_lootRules', $('#lootRules').open ? '1' : '0'); } catch {} });
+$$('[data-tidy]').forEach((b) => b.addEventListener('click', async () => {
+  const apply = b.dataset.tidy === 'apply';
+  if (apply) {
+    const G = window.TLGame;
+    const n = S.me.bag.filter((it) => G.lootDecision(S.me, it) !== 'keep').length;
+    if (!n) return toast('Không có món nào cần dọn theo luật hiện tại');
+    if (!confirm(`Dọn ${n} món trong túi theo luật (bán / tách)?`)) return;
+  }
+  const r = await act('/api/tidy', { apply });
+  if (r) toast(apply ? `🧹 Bán ${r.sold} món (+${fmt(r.gold)} vàng), tách ${r.split} món (+${r.tinh} Tinh thạch)` : 'Đã sắp xếp túi và rương');
+}));
+
 $$('[data-sellmax]').forEach((b) => b.addEventListener('click', async () => {
   const r = +b.dataset.sellmax;
   const n = S.me.bag.filter((x) => x.rarity <= r && !x.locked).length;
@@ -541,6 +573,7 @@ function renderInv() {
   for (let i = 0; i < size; i++) { const it = list[i]; cells.push(cell(it, it ? () => pick({ where: bagView, id: it.id }) : null)); }
   $('#bagGrid').replaceChildren(...cells);
   $('#bagActions').hidden = bagView !== 'bag';
+  renderLootRules();
   $('#chestNote').hidden = bagView !== 'chest';
   renderPop();
 }

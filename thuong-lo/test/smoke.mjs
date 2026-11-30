@@ -189,6 +189,32 @@ try {
     }
   }
   await api('/api/admin/settings', { dropRate: 1 }, adm);
+  // Tự động xử lý đồ: tách đồ trắng/xanh lá, bán xanh dương; dọn túi; sắp xếp.
+  {
+    await api('/api/lootrules', { byRarity: ['split', 'split', 'sell', 'keep', 'keep', 'keep', 'keep'], keepRelic: true, keepBetter: false }, token);
+    await api('/api/admin/settings', { dropRate: 20 }, adm);
+    let st = await api('/api/state', null, token);
+    const ti = st.town.index;
+    let handled = 0, kept = 0;
+    for (let i = 0; i < 6; i++) {
+      await sleep(1150);
+      const r = await api('/api/hunt', { monster: `${ti}-0`, autoPotion: true }, token);
+      for (const it of r.result.items || []) {
+        if (it.auto) { handled++; check((it.rarity <= 1 && it.auto === 'split') || (it.rarity === 2 && it.auto === 'sell'), `luật màu đúng (bậc ${it.rarity} → ${it.auto})`); }
+        else if (!it.relic) { kept++; check(it.rarity >= 3, 'đồ giữ lại là đồ tím trở lên'); }
+      }
+    }
+    check(handled > 0, `tự động bán/tách đồ khi nhặt (${handled} món)`);
+    await api('/api/admin/settings', { dropRate: 1 }, adm);
+    // đồ cũ trong túi: dọn theo luật
+    await api('/api/lootrules', { byRarity: ['sell', 'sell', 'sell', 'sell', 'keep', 'keep', 'keep'], keepRelic: false }, token);
+    const td = await api('/api/tidy', { apply: true }, token);
+    check(td.state.me.bag.every((x) => x.rarity >= 4 || x.locked), `dọn túi theo luật (${td.count} món)`);
+    const so = await api('/api/tidy', {}, token);
+    const rs = so.state.me.bag.map((x) => x.rarity);
+    check(rs.every((v, i) => i === 0 || rs[i - 1] >= v), 'sắp xếp túi theo bậc');
+    await api('/api/lootrules', { byRarity: ['keep', 'keep', 'keep', 'keep', 'keep', 'keep', 'keep'], keepRelic: true, keepBetter: true }, token);
+  }
   await api('/api/delete-account', { password: 'secret1' }, token);
   check((await api('/api/admin/overview', null, adm)).players === 1, 'xóa tài khoản');
   for (const p of ['/', '/admin', '/privacy', '/world3d.js', '/vendor/three.module.min.js', '/manifest.webmanifest']) {
