@@ -317,7 +317,9 @@ route('POST', '/api/admin/player', async (req, body, a) => {
     case 'xp': { const n = int(body.value, 0, 1e9); G.gainXp(c, n); msg = `tặng ${n} kinh nghiệm`; break; }
     case 'level': {
       const n = int(body.value, 1, G.MAX_LEVEL);
-      c.statPoints = Math.max(0, c.statPoints + (n - c.level) * 3); c.level = n; c.xp = 0; c.hp = G.stats(c).maxHp;
+      c.statPoints = Math.max(0, c.statPoints + (n - c.level) * 3);
+      if (c.skillPoints != null) c.skillPoints = Math.max(0, c.skillPoints + (n - c.level));
+      c.level = n; c.xp = 0; G.ensureSkills(c); c.hp = G.stats(c).maxHp;
       msg = `đặt cấp ${n}`; break;
     }
     case 'potions': { const n = int(body.value, 0, 9999); c.potions.nho += n; c.potions.lon += Math.floor(n / 5); msg = `tặng ${n} bình máu nhỏ, ${Math.floor(n / 5)} đại hoàn đan`; break; }

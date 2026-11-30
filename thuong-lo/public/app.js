@@ -394,7 +394,44 @@ function renderChar() {
   $('#cPoints').textContent = me.statPoints;
   $('#cStr').textContent = me.str; $('#cVit').textContent = me.vit;
   $$('[data-stat]').forEach((b) => { b.disabled = me.statPoints < +b.dataset.n; });
+  renderSkills();
 }
+
+// ---------- Kỹ năng ----------
+const skew = () => Date.now() - (S?.now || Date.now());
+function skillLeft(id) { return Math.max(0, Math.ceil(((S.me.skillCd?.[id] || 0) + skew() - Date.now()) / 1000)); }
+function skillActive(sk) {
+  const now = Date.now() - skew(), fx = S.me.fx || {};
+  if (sk.kind === 'atk') return fx.armed && fx.armed.id === sk.id && fx.armed.until > now ? 'Sẵn sàng tung' : '';
+  if (sk.id === 'thietbich') return fx.shield && fx.shield.until > now && fx.shield.hp > 0 ? `Khiên ${fmt(fx.shield.hp)} · ${Math.ceil((fx.shield.until - now) / 1000)}s` : '';
+  const u = fx.buffs?.[sk.id]; return u > now ? `Còn ${Math.ceil((u - now) / 1000)}s` : '';
+}
+async function castSkill(id, quiet = false) {
+  const r = await act('/api/skill', { id }, quiet ? null : undefined);
+  if (r) { window.World3D?.onCast?.(r.cast); if (!quiet) toast(`${window.TLGame.skillById(S.me.cls, id).icon} ${r.cast.name}!`); }
+  return r;
+}
+window.tlCast = castSkill;
+window.tlSkillLeft = skillLeft;
+window.tlSkillActive = skillActive;
+function renderSkills() {
+  const G = window.TLGame, me = S.me;
+  $('#skPts').textContent = me.skillPoints ?? 0;
+  $('#skList').replaceChildren(...G.skillsOf(me.cls).map((sk) => {
+    const lv = me.skills?.[sk.id] || 0, locked = !lv, left = locked ? 0 : skillLeft(sk.id), on = locked ? '' : skillActive(sk);
+    return h('div', { class: 'sk-row sk-' + sk.kind + (locked ? ' locked' : '') + (on ? ' active' : '') },
+      h('span', { class: 'sk-ic' }, sk.icon),
+      h('div', { class: 'sk-tx' },
+        h('div', {}, h('b', {}, sk.name), h('span', { class: 'sk-kind' }, G.KIND_NAME[sk.kind]), h('span', { class: 'sk-lv num' }, locked ? `🔒 Cấp ${sk.unlock}` : `Cấp ${lv}/${G.SKILL_MAX}`)),
+        h('div', { class: 'small' }, sk.desc(sk.power(Math.max(1, lv))), ` · hồi ${sk.cd}s`),
+        !locked && lv < G.SKILL_MAX ? h('div', { class: 'small muted' }, `Cấp ${lv + 1}: ${sk.desc(sk.power(lv + 1))}`) : null,
+        on ? h('div', { class: 'small sk-on' }, `✦ ${on}`) : null),
+      h('div', { class: 'sk-btns' },
+        h('button', { class: 'btn sm primary', disabled: locked || left > 0 || !!me.travel, onclick: () => castSkill(sk.id) }, left > 0 ? `${left}s` : 'Dùng'),
+        h('button', { class: 'btn sm', title: 'Nâng cấp (1 điểm kỹ năng)', disabled: locked || lv >= G.SKILL_MAX || !(me.skillPoints > 0), onclick: () => act('/api/skillup', { id: sk.id }, `Đã nâng ${sk.name} lên cấp ${lv + 1}`) }, '+1')));
+  }));
+}
+setInterval(() => { if (S && !$('[data-panel="char"]').hidden) renderSkills(); }, 1000);
 $$('[data-stat]').forEach((b) => b.addEventListener('click', () => act('/api/stat', { stat: b.dataset.stat, n: +b.dataset.n })));
 
 function renderLog() {
@@ -753,6 +790,7 @@ function addChat(m) {
     ? h('li', { class: m.kind }, h('span', { class: 'small muted' }, time + ' '), h('b', {}, m.from + (m.kind === 'admin' ? ' [GM]' : '') + ': '), m.text)
     : h('li', { class: m.kind }, m.kind === 'announce' ? '📢 ' + m.text : m.text);
   if (m.kind === 'chat' || m.kind === 'admin') window.World3D?.onChat(m);
+  window.World3D?.onChatLine?.(m);
   const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
   list.append(li);
   while (list.children.length > 100) list.firstChild.remove();
