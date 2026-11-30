@@ -360,6 +360,48 @@ export function plazaTexture(base, grout, rand) {
   return tex;
 }
 
+// Sân lát đá vuông (đá xám/vàng lệch màu, mạch vữa), lặp lại trên mặt sân lớn.
+export function flagstoneTexture(base, grout, rand) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d');
+  x.fillStyle = '#' + new THREE.Color(grout).getHexString(); x.fillRect(0, 0, 256, 256);
+  const b = new THREE.Color(base), t = new THREE.Color();
+  const rows = [[0, 64], [64, 64], [128, 64], [192, 64]];
+  rows.forEach(([y, h], ri) => {
+    let px = ri % 2 ? -32 : 0;
+    while (px < 256) {
+      const w = 48 + Math.floor(rand() * 40);
+      t.copy(b).offsetHSL((rand() - 0.5) * 0.02, (rand() - 0.5) * 0.06, (rand() - 0.5) * 0.1);
+      x.fillStyle = '#' + t.getHexString();
+      x.fillRect(px + 2, y + 2, w - 4, h - 4);
+      // vết nứt, rêu nhẹ
+      x.globalAlpha = 0.12; x.fillStyle = '#000';
+      for (let k = 0; k < 6; k++) x.fillRect(px + 4 + rand() * (w - 10), y + 4 + rand() * (h - 10), 2 + rand() * 6, 1 + rand() * 2);
+      x.globalAlpha = 1;
+      px += w;
+    }
+  });
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// Dãy núi xa mờ trong sương quanh bản đồ.
+export function makeMountains(color, rand) {
+  const g = new THREE.Group();
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true });
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI * 2 + rand() * 0.2, r = 150 + rand() * 50, h = 35 + rand() * 55;
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(25 + rand() * 25, h, 5 + Math.floor(rand() * 3)), m);
+    cone.position.set(Math.cos(a) * r, h / 2 - 6, Math.sin(a) * r);
+    cone.rotation.y = rand() * 6;
+    g.add(cone);
+  }
+  return g;
+}
+
 // Quầng sáng mềm (dùng cho đèn lồng, quả cầu phép).
 let glowTex = null;
 export function glowSprite(color, size = 1.2, opacity = 0.9) {

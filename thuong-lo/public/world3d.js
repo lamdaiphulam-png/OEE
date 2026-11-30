@@ -29,7 +29,7 @@ renderer.toneMappingExposure = 1.0;
 box.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 700);
+const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 700);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x80604a, 0.55);
 const sun = new THREE.DirectionalLight(0xffffff, 2.8);
 sun.castShadow = true;
@@ -115,7 +115,7 @@ function seeded(seed) { let s = seed; return () => { s = (s * 16807) % 214748364
 function heightAt(x, z) {
   if (!theme) return 0;
   const d = Math.hypot(x, z);
-  const t = Math.min(1, Math.max(0, (d - 11) / 14));
+  const t = Math.min(1, Math.max(0, (d - 17) / 12));
   const f = t * t * (3 - 2 * t);
   const n = Math.sin(x * 0.16) * Math.cos(z * 0.13) * 1.1 + Math.sin(x * 0.05 + z * 0.07) * 1.4 + Math.cos(z * 0.21 - x * 0.04) * 0.5;
   const h = n * theme.hills * 0.55 * f + (d > 40 ? Math.min((d - 40) * 0.9, 12) + Math.sin(x * 0.11 + z * 0.09) * 2 * Math.min(1, (d - 40) / 10) : 0);
@@ -422,10 +422,74 @@ function buildTown(id) {
   // Dãy nhà phía Bắc quảng trường.
   const roofType = { city: 'pagoda', fort: 'flat', oasis: 'dome', canyon: 'flat', snow: 'pyramid', port: 'dome' }[T.kind];
   for (let i = 0; i < 7; i++) {
+    if (i === 3) continue; // chỗ trống trước cổng thành
     const a = Math.PI * (1.12 + i * 0.13);
     const r = R(12.5, 15);
     g.add(building(Math.cos(a) * r, Math.sin(a) * r, R(2.6, 3.6), R(2.6, 3.4), R(2.2, 3.4), T.wall, T.roof, roofType, -a + Math.PI / 2));
   }
+  // Sân lát đá rộng quanh quảng trường.
+  const stoneBase = { city: 0x9a948a, fort: 0xb09a7a, oasis: 0xc2a57a, canyon: 0x9a6a50, snow: 0xa4adb6, port: 0xa89a84 }[T.kind];
+  const ftex = FX.flagstoneTexture(stoneBase, new THREE.Color(stoneBase).multiplyScalar(0.55).getHex(), rand);
+  ftex.repeat.set(9, 9);
+  const yard = new THREE.Mesh(new THREE.CircleGeometry(17, 64), new THREE.MeshStandardMaterial({ map: ftex, roughness: 0.92, envMapIntensity: 0.35 }));
+  yard.rotation.x = -Math.PI / 2; yard.position.y = 0.02; yard.receiveShadow = true; yard.userData.ground = true;
+  g.add(yard);
+  // Tường thành phía Bắc: đoạn tường có lỗ châu mai, tháp canh, cổng chính.
+  const wallCol = new THREE.Color(stoneBase).multiplyScalar(0.92).getHex(), wallDark = new THREE.Color(stoneBase).multiplyScalar(0.7).getHex();
+  const WR = 21, A0 = Math.PI * 1.36, A1 = Math.PI * 1.96;
+  const segs = 22;
+  for (let i = 0; i < segs; i++) {
+    const a = A0 + (A1 - A0) * (i + 0.5) / segs, len = (A1 - A0) * WR / segs + 0.15;
+    const x = Math.cos(a) * WR, z = Math.sin(a) * WR;
+    if (Math.abs(a - Math.PI * 1.5) < 0.09) continue; // cổng
+    const seg = new THREE.Group();
+    seg.add(mesh(new THREE.BoxGeometry(len, 5.2, 1.6), mat(wallCol), 0, 2.6, 0));
+    seg.add(mesh(new THREE.BoxGeometry(len, 0.35, 1.9), mat(wallDark), 0, 5.2, 0));
+    for (let k = 0; k < 3; k++) seg.add(mesh(new THREE.BoxGeometry(len / 6, 0.8, 0.5), mat(wallCol), -len / 2 + len / 6 * (k * 2 + 0.5), 5.75, 0.65));
+    seg.position.set(x, heightAt(x, z), z); seg.rotation.y = -a + Math.PI / 2;
+    g.add(seg);
+  }
+  const tower = (a, big = false) => {
+    const x = Math.cos(a) * WR, z = Math.sin(a) * WR, s = big ? 1.4 : 1;
+    const tw = new THREE.Group();
+    tw.add(mesh(new THREE.BoxGeometry(3.4 * s, 8 * s, 3.4 * s), mat(wallCol), 0, 4 * s, 0));
+    tw.add(mesh(new THREE.BoxGeometry(3.9 * s, 0.4, 3.9 * s), mat(wallDark), 0, 8 * s, 0));
+    tw.add(mesh(new THREE.BoxGeometry(2.4 * s, 1.8 * s, 2.4 * s), mat(T.wall), 0, 8 * s + 0.9 * s, 0));
+    const roof = mesh(new THREE.ConeGeometry(2.6 * s, 1.6 * s, 4), mat(T.roof), 0, 8 * s + 2.6 * s, 0); roof.rotation.y = Math.PI / 4; tw.add(roof);
+    tw.add(mesh(new THREE.BoxGeometry(0.7, 1.1, 0.1), mat(0x1a1210, { emissive: 0xffa040, emissiveIntensity: 0.4 }), 0, 6 * s, 1.72 * s, false));
+    // cờ trên tháp
+    const pole = mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 5), mat(0x3a2418), 0, 8 * s + 4.4 * s, 0); tw.add(pole);
+    const flag = mesh(new THREE.BoxGeometry(1.3, 0.8, 0.03).translate(0.65, 0, 0), mat(T.roof === 0xb3262e ? 0xb3262e : 0xb3262e, { side: THREE.DoubleSide }), 0, 8 * s + 5 * s, 0);
+    flag.userData.flag = Math.random() * 6; tw.add(flag);
+    tw.position.set(x, heightAt(x, z), z); tw.rotation.y = -a + Math.PI / 2;
+    g.add(tw);
+  };
+  for (const a of [A0, A0 + (A1 - A0) * 0.25, A1 - (A1 - A0) * 0.25, A1]) tower(a);
+  // cổng chính: 2 tháp lớn hai bên lối vào
+  tower(Math.PI * 1.5 - 0.12, true); tower(Math.PI * 1.5 + 0.12, true);
+  // Tượng đá hộ vệ trước cổng.
+  for (const sx of [-3.4, 3.4]) {
+    const st = makeFigure({ body: stoneBase, accent: wallDark, skin: stoneBase, hat: null, weapon: 'sword', trim: wallDark, hair: wallDark });
+    st.traverse((o) => { if (o.isMesh) { o.material = mat(new THREE.Color(stoneBase).multiplyScalar(0.95).getHex()); o.castShadow = true; } });
+    st.scale.setScalar(2.2);
+    const ped = new THREE.Group();
+    ped.add(mesh(new THREE.BoxGeometry(2.2, 1.2, 2.2), mat(wallDark), 0, 0.6, 0));
+    st.position.y = 1.2; st.userData.parts.armR.rotation.x = -0.4;
+    ped.add(st);
+    ped.position.set(sx, 0, -12.5);
+    g.add(ped);
+  }
+  // Cột cờ quanh quảng trường.
+  for (let i = 0; i < 4; i++) {
+    const a = Math.PI * (1.18 + i * 0.21), x = Math.cos(a) * 10.4, z = Math.sin(a) * 10.4;
+    const pole = new THREE.Group();
+    pole.add(mesh(new THREE.CylinderGeometry(0.07, 0.09, 5, 6), mat(0x3a2418), 0, 2.5, 0));
+    const flag = mesh(new THREE.BoxGeometry(0.9, 2.2, 0.03).translate(0.45, -1.1, 0), mat(T.roof, { side: THREE.DoubleSide }), 0.05, 4.9, 0);
+    flag.userData.flag = Math.random() * 6; pole.add(flag);
+    pole.position.set(x, 0, z); g.add(pole);
+  }
+  g.add(FX.makeMountains(new THREE.Color(theme.g2).lerp(new THREE.Color(FX.SKIES[T.kind].hor), 0.35).getHex(), rand));
+
   // Sạp chợ và đèn lồng quanh quảng trường.
   for (let i = 0; i < 4; i++) { const a = Math.PI * (0.15 + i * 0.22); g.add(stall(Math.cos(a) * 7.2, Math.sin(a) * 7.2, [0xb3262e, 0xc8901e, 0x1f6f6b, 0x6b3fa0][i], -a - Math.PI / 2)); }
   for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.3; g.add(lantern(Math.cos(a) * 9.4, Math.sin(a) * 9.4)); }
@@ -451,6 +515,7 @@ function buildTown(id) {
   if (T.kind !== 'city' && T.kind !== 'snow') place((x, z) => camelStatue(x, z), 3, 10, 18);
   if (!OFF.includes('scatter')) g.add(FX.scatterGround(T.kind, heightAt, rand, HIGH ? 1 : 0.45));
   noSmallShadows(g, 0.3);
+  g.userData.flags = []; g.traverse((o) => { if (o.userData.flag !== undefined) g.userData.flags.push(o); });
   clouds = FX.makeClouds(T.kind, rand);
   if (!OFF.includes('clouds')) g.add(clouds);
   return g;
@@ -463,7 +528,7 @@ let moveTarget = null, attackTarget = null, fighting = false, lastHuntAt = 0;
 let monsters = [];
 const others = new Map();
 const floats = [];
-let yaw = 0.0, pitch = 0.5, dist = 14;
+let yaw = 0.0, pitch = 0.34, dist = 11.5;
 const keys = {};
 let ring = null;
 
@@ -688,7 +753,7 @@ function enterTown(id) {
   ambient.p.uniforms.scale.value = sparks.uniforms.scale.value;
   if (!OFF.includes('ambient')) scene.add(ambient.p.points);
   me.x = rnd(-3.5, 3.5); me.z = rnd(2.2, 4); me.ry = Math.PI; moveTarget = attackTarget = null; fighting = false;
-  yaw = theme.kind === 'port' ? Math.PI : 0; pitch = 0.5;
+  yaw = theme.kind === 'port' ? Math.PI : 0; pitch = 0.34; dist = 11.5;
   buildPlayer();
   buildMonsters();
   loadOthers();
@@ -1123,8 +1188,8 @@ addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
 let hintHidden = false;
 function hideHint() { if (hintHidden) return; hintHidden = true; const h = document.getElementById('worldHint'); if (h) h.style.opacity = '0'; }
 
-document.getElementById('worldFull').addEventListener('click', () => { card.classList.toggle('full'); resize(); });
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && card.classList.contains('full')) { card.classList.remove('full'); resize(); } });
+document.getElementById('worldFull').addEventListener('click', () => { if (isFull()) exitFull(); else enterFull(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && card.classList.contains('full') && document.getElementById('invModal')?.hidden !== false) exitFull(); });
 
 // ---------- Kết nối với phần còn lại của game ----------
 W.update = (state) => {
@@ -1154,6 +1219,179 @@ W.onChat = (m) => {
   const b = document.createElement('div'); b.className = 'bubble'; b.textContent = m.text; labelsEl.append(b);
   target.holder.bubble = b; target.holder.bubbleUntil = performance.now() + 5000;
 };
+
+// ---------- Giao diện toàn màn hình kiểu game di động ----------
+// Góc trái: chân dung, máu, kinh nghiệm, bản đồ nhỏ. Góc phải: menu, bảng sự kiện/boss/mục tiêu.
+// Dưới trái: cần điều khiển. Dưới phải: nút đánh, kỹ năng, bình máu. Giữa dưới: chat. Đáy: thanh kinh nghiệm.
+const joy = { x: 0, y: 0, active: false };
+const hud = (() => {
+  const el = (tag, cls, parent, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.append(e); return e; };
+  const root = el('div', 'gh', box);
+  // chân dung
+  const me = el('div', 'gh-me', root);
+  const ava = el('div', 'gh-ava', me); const lvB = el('span', 'gh-lv', ava);
+  const info = el('div', 'gh-info', me);
+  const nm = el('div', 'gh-name', info);
+  const hp = el('div', 'gh-bar hp', info); const hpI = el('i', '', hp); const hpT = el('span', '', hp);
+  const xp = el('div', 'gh-bar xp', info); const xpI = el('i', '', xp); const xpT = el('span', '', xp);
+  const town = el('div', 'gh-town', info);
+  const fxRow = el('div', 'gh-fx', info);
+  // bản đồ nhỏ
+  const mm = el('canvas', 'gh-map', root); mm.width = mm.height = 150;
+  // menu góc phải
+  const menu = el('div', 'gh-menu', root);
+  const go = (tab) => { exitFull(); setTimeout(() => document.querySelector(`[data-tab="${tab}"]`)?.click(), 30); };
+  const mBtn = (icon, label, fn) => { const b = el('button', 'gh-mb', menu); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); el('span', '', b, icon); el('small', '', b, label); b.onclick = fn; return b; };
+  mBtn('🎒', 'Hành trang', () => window.tlOpenInv?.());
+  mBtn('⚗️', 'Giả kim', () => go('alchemy'));
+  mBtn('🎉', 'Sự kiện', () => go('events'));
+  mBtn('🧭', 'Nhân vật', () => go('char'));
+  mBtn('🐪', 'Hành trình', () => go('travel'));
+  mBtn('📦', 'Chợ', () => go('market'));
+  mBtn('🗗', 'Thu nhỏ', () => exitFull());
+  // bảng theo dõi
+  const track = el('div', 'gh-track', root);
+  // chat
+  const chat = el('div', 'gh-chat', root);
+  // cần điều khiển
+  const joyEl = el('div', 'gh-joy', root); const knob = el('div', 'gh-knob', joyEl);
+  // cụm nút đánh và kỹ năng
+  const act = el('div', 'gh-act', root);
+  const atk = el('button', 'gh-atk', act); atk.type = 'button'; atk.setAttribute('aria-label', 'Đánh con quái gần nhất'); el('span', '', atk, '⚔️');
+  atk.onclick = () => attackNearest();
+  const sk = [0, 1, 2].map((i) => { const b = el('button', 'gh-sk gh-sk' + i, act); b.type = 'button'; const ic = el('span', 'ic', b); const cd = el('small', '', b); b._ic = ic; b._cd = cd; return b; });
+  const pot1 = el('button', 'gh-pot gh-p1', act); pot1.type = 'button'; pot1.onclick = () => window.tlPotion?.('nho');
+  const pot2 = el('button', 'gh-pot gh-p2', act); pot2.type = 'button'; pot2.onclick = () => window.tlPotion?.('lon');
+  const autoB = el('button', 'gh-round gh-auto', act); autoB.type = 'button';
+  autoB.onclick = () => { const a = document.getElementById('autoHunt'); if (a) { a.checked = !a.checked; renderBar(); } };
+  const bossB = el('button', 'gh-round gh-boss', act); bossB.type = 'button'; bossB.onclick = () => barEls.boss?.click();
+  const expBar = el('div', 'gh-exp', root); const expI = el('i', '', expBar); const expT = el('span', '', expBar);
+  // cần điều khiển: kéo để đi theo hướng máy quay
+  let jid = null;
+  const jmove = (e) => {
+    const r = joyEl.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width / 2;
+    let dx = e.clientX - cx, dy = e.clientY - cy; const d = Math.hypot(dx, dy);
+    if (d > R) { dx *= R / d; dy *= R / d; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    joy.x = dx / R; joy.y = dy / R;
+  };
+  joyEl.addEventListener('pointerdown', (e) => { jid = e.pointerId; joyEl.setPointerCapture(jid); joy.active = true; jmove(e); hideHint(); e.preventDefault(); });
+  joyEl.addEventListener('pointermove', (e) => { if (e.pointerId === jid) jmove(e); });
+  const jend = (e) => { if (e.pointerId !== jid) return; jid = null; joy.active = false; joy.x = joy.y = 0; knob.style.transform = ''; };
+  joyEl.addEventListener('pointerup', jend); joyEl.addEventListener('pointercancel', jend);
+  return { root, ava, lvB, nm, hpI, hpT, xpI, xpT, town, fxRow, mm, track, chat, sk, pot1, pot2, autoB, bossB, expI, expT };
+})();
+
+const chatLines = [];
+W.onChatLine = (m) => {
+  chatLines.push(m); if (chatLines.length > 4) chatLines.shift();
+  hud.chat.replaceChildren(...chatLines.map((x) => {
+    const d = document.createElement('div'); d.className = 'gh-cl k-' + (x.kind || 'chat');
+    const tag = document.createElement('b'); tag.textContent = x.kind === 'chat' || x.kind === 'admin' ? 'Thế giới' : x.kind === 'announce' ? 'Thông báo' : 'Hệ thống';
+    const who = document.createElement('em'); who.textContent = x.kind === 'chat' || x.kind === 'admin' ? `${x.from}: ` : '';
+    d.append(tag, who, document.createTextNode(x.text));
+    return d;
+  }));
+};
+
+function attackNearest() {
+  let best = null, bd = Infinity;
+  for (const m of monsters) {
+    if (!m.alive) continue;
+    const d = Math.hypot(m.obj.position.x - me.x, m.obj.position.z - me.z);
+    if (d < bd) { bd = d; best = m; }
+  }
+  if (best) { attackTarget = best; moveTarget = null; window.tlSelect?.(best.typeId); }
+}
+
+function isFull() { return card.classList.contains('full'); }
+function enterFull() {
+  card.classList.add('full'); resize();
+  try { card.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); } catch {}
+}
+function exitFull() {
+  card.classList.remove('full'); resize();
+  try { if (document.fullscreenElement) document.exitFullscreen(); } catch {}
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && isFull()) { card.classList.remove('full'); resize(); } });
+
+let hudT = 0, mapT = 0;
+function updateHud(dt) {
+  if (!isFull() || !S) return;
+  hudT += dt; mapT += dt;
+  if (hudT > 0.15) {
+    hudT = 0;
+    const M = S.me, st = M.stats, G = window.TLGame;
+    hud.ava.textContent = ({ kiem: '🗡️', cung: '🏹', dao: '☯️' })[M.cls] || '🗡️'; hud.ava.append(hud.lvB);
+    hud.lvB.textContent = M.level;
+    hud.nm.textContent = `${M.name} · ${M.className}`;
+    hud.hpI.style.width = (100 * M.hp / st.maxHp).toFixed(1) + '%'; hud.hpT.textContent = `${Math.floor(M.hp).toLocaleString('vi-VN')} / ${st.maxHp.toLocaleString('vi-VN')}`;
+    const xpp = M.level >= S.maxLevel ? 100 : 100 * M.xp / M.xpNext;
+    hud.xpI.style.width = xpp.toFixed(1) + '%'; hud.xpT.textContent = `KN ${xpp.toFixed(1)}%`;
+    hud.expI.style.width = xpp.toFixed(1) + '%'; hud.expT.textContent = `KN ${xpp.toFixed(1)}% · ${Math.floor(M.gold).toLocaleString('vi-VN')} vàng`;
+    hud.town.textContent = `📍 ${S.town.name}`;
+    // hiệu ứng kỹ năng đang có
+    const fxs = G.skillsOf(M.cls).map((s) => [s, window.tlSkillActive?.(s)]).filter(([, on]) => on);
+    hud.fxRow.textContent = fxs.map(([s, on]) => `${s.icon} ${on}`).join('  ');
+    // kỹ năng tròn với vòng hồi chiêu
+    G.skillsOf(M.cls).forEach((s, i) => {
+      const b = hud.sk[i], lv = M.skills?.[s.id] || 0, left = lv ? window.tlSkillLeft(s.id) : 0, on = lv ? window.tlSkillActive(s) : '';
+      b._ic.textContent = s.icon;
+      b._cd.textContent = !lv ? `🔒${s.unlock}` : left > 0 ? left : '';
+      b.disabled = !lv;
+      b.style.setProperty('--p', left > 0 ? (left / s.cd) : 0);
+      b.classList.toggle('on', !!on); b.classList.toggle('k-' + s.kind, true);
+      b.title = `${s.name} (${G.KIND_NAME[s.kind]})`;
+      b.onclick = () => window.tlCast?.(s.id);
+    });
+    hud.pot1.textContent = `🧪${M.potions.nho || 0}`; hud.pot1.disabled = !(M.potions.nho > 0);
+    hud.pot2.textContent = `💊${M.potions.lon || 0}`; hud.pot2.disabled = !(M.potions.lon > 0);
+    const autoOn = !!document.getElementById('autoHunt')?.checked;
+    hud.autoB.textContent = autoOn ? '⏸\nAuto' : '▶\nAuto'; hud.autoB.classList.toggle('on', autoOn);
+    hud.bossB.textContent = '👑\nBoss'; hud.bossB.classList.toggle('on', bossHunt);
+    // bảng theo dõi: sự kiện, boss, mục tiêu
+    const rows = [];
+    for (const e of S.settings.events || []) rows.push(['ev', `[Sự kiện] ${e.icon || ''} ${e.name} x${e.mult}`, `Còn ${Math.max(1, Math.round((e.until - Date.now()) / 60000))} phút`]);
+    const bm = monsters.find((m) => m.info.boss);
+    if (bm) {
+      const bst = bossState(bm.typeId), T = G.BOSS_TIERS[bm.tier || 0];
+      const left = Math.ceil(((bst?.deadUntil || 0) - Date.now()) / 1000);
+      rows.push(['boss', `[Boss] ${bm.info.name.replace(' (Boss)', '')} · ${T.name}`, left > 0 ? `Hồi sinh sau ${left}s` : bst?.hp != null ? `Máu ${Math.round(100 * bst.hp / bst.maxHp)}% · thắng ${Math.round(winChance(bm.info, bm.tier || 0) * 100)}%` : `Đang xuất hiện · thắng ${Math.round(winChance(bm.info, bm.tier || 0) * 100)}%`]);
+    }
+    if (attackTarget && attackTarget.alive) rows.push(['tg', `[Mục tiêu] ${attackTarget.info.name}`, `Cấp ${attackTarget.info.lv}`]);
+    else rows.push(['tg', autoOn ? '[Auto] Đang tìm quái gần nhất' : '[Gợi ý] Bấm ⚔️ để đánh quái gần nhất', '']);
+    hud.track.replaceChildren(...rows.map(([k, a, b]) => {
+      const d = document.createElement('div'); d.className = 'gh-tr ' + k;
+      const t1 = document.createElement('b'); t1.textContent = a; const t2 = document.createElement('span'); t2.textContent = b;
+      d.append(t1, t2); return d;
+    }));
+  }
+  if (mapT > 0.2) { mapT = 0; drawMiniMap(); }
+}
+function drawMiniMap() {
+  const c = hud.mm.getContext('2d'), W2 = c.canvas.width, R = W2 / 2, sc = R / 42;
+  c.clearRect(0, 0, W2, W2);
+  c.save(); c.beginPath(); c.arc(R, R, R - 2, 0, Math.PI * 2); c.clip();
+  c.fillStyle = 'rgba(30,22,16,.78)'; c.fillRect(0, 0, W2, W2);
+  const P = (x, z) => [R + (x - me.x) * sc * 1.6, R + (z - me.z) * sc * 1.6];
+  // sân, tường
+  let [cx, cz] = P(0, 0);
+  c.fillStyle = 'rgba(190,170,130,.35)'; c.beginPath(); c.arc(cx, cz, 17 * sc * 1.6, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = 'rgba(230,210,170,.7)'; c.lineWidth = 3; c.beginPath(); c.arc(cx, cz, 21 * sc * 1.6, Math.PI * 1.36, Math.PI * 1.96); c.stroke();
+  for (const m of monsters) {
+    if (!m.alive) continue;
+    const [x, y] = P(m.obj.position.x, m.obj.position.z);
+    c.fillStyle = m.info.boss ? '#ffd24a' : m === attackTarget ? '#ffffff' : '#ff5a4a';
+    c.beginPath(); c.arc(x, y, m.info.boss ? 5 : 2.6, 0, Math.PI * 2); c.fill();
+  }
+  c.fillStyle = '#6fd3ff';
+  for (const o of others.values()) { const [x, y] = P(o.fig.position.x, o.fig.position.z); c.beginPath(); c.arc(x, y, 3, 0, Math.PI * 2); c.fill(); }
+  // người chơi: mũi tên theo hướng nhìn
+  c.translate(R, R); c.rotate(-me.ry + Math.PI);
+  c.fillStyle = '#ffe27a'; c.beginPath(); c.moveTo(0, -8); c.lineTo(6, 6); c.lineTo(0, 3); c.lineTo(-6, 6); c.closePath(); c.fill();
+  c.restore();
+  c.strokeStyle = 'rgba(255,220,150,.8)'; c.lineWidth = 2; c.beginPath(); c.arc(R, R, R - 2, 0, Math.PI * 2); c.stroke();
+}
 
 // ---------- Vòng lặp ----------
 function resize() {
@@ -1188,8 +1426,9 @@ function tick() {
 
   // Người chơi di chuyển: phím, chạm đất, hoặc chạy tới quái.
   let vx = 0, vz = 0;
-  const f = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0);
-  const sd = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
+  const jOn = joy.active && Math.hypot(joy.x, joy.y) > 0.18;
+  const f = jOn ? -joy.y : (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0);
+  const sd = jOn ? joy.x : (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
   if ((f || sd) && !me.dead) {
     moveTarget = null; attackTarget = null;
     vx = -Math.sin(yaw) * f + Math.cos(yaw) * sd;
@@ -1300,6 +1539,7 @@ function tick() {
     targetRing.rotation.z = t;
   }
   updateShots(dt, t);
+  updateHud(dt);
   sparks.update(dt); dust.update(dt); updateBeams(dt, t);
   if (ambient) ambient.update(dt, t, me.x, me.z);
   FX.animateWater(dt);
@@ -1307,6 +1547,7 @@ function tick() {
   for (const c of townGroup.children) for (const k of c.children) if (k.userData.flicker !== undefined) k.material.opacity = 0.45 + Math.sin(t * 9 + k.userData.flicker) * 0.06 + Math.sin(t * 23 + k.userData.flicker) * 0.04;
 
   if (ring?.visible) { ring.material.opacity -= dt * 1.2; ring.scale.setScalar(1 + (1 - ring.material.opacity) * 0.6); if (ring.material.opacity <= 0) ring.visible = false; }
+  for (const c of townGroup.userData.flags || []) { c.rotation.y = Math.sin(t * 2.2 + c.userData.flag) * 0.35; c.rotation.z = Math.sin(t * 3.1 + c.userData.flag) * 0.06; }
   townGroup.children.forEach((c) => { if (c.userData.bob) { c.position.y = 0.05 + Math.sin(t * 1.3 + c.position.x) * 0.08; c.rotation.z = Math.sin(t + c.position.x) * 0.04; } });
 
   // Máy quay bám theo nhân vật; mặt trời đi theo để bóng luôn sắc nét quanh người chơi.

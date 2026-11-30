@@ -790,6 +790,7 @@ function addChat(m) {
     ? h('li', { class: m.kind }, h('span', { class: 'small muted' }, time + ' '), h('b', {}, m.from + (m.kind === 'admin' ? ' [GM]' : '') + ': '), m.text)
     : h('li', { class: m.kind }, m.kind === 'announce' ? '📢 ' + m.text : m.text);
   if (m.kind === 'chat' || m.kind === 'admin') window.World3D?.onChat(m);
+  window.World3D?.onChatLine?.(m);
   const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
   list.append(li);
   while (list.children.length > 100) list.firstChild.remove();

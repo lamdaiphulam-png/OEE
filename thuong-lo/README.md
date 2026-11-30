@@ -7,6 +7,7 @@ Thế giới, tên thành, quái vật và vật phẩm trong game đều là s�
 ## Cách chơi
 
 - **Thế giới 3D**: mỗi thành là một khung cảnh 3D riêng (kinh đô, cửa ải, ốc đảo, thành đá đỏ, cao nguyên tuyết, cảng biển). Chạm hoặc nhấp mặt đất để đi (hoặc dùng phím WASD/mũi tên), chạm vào quái để chạy tới đánh, kéo để xoay góc nhìn, cuộn hoặc chụm hai ngón để phóng to. Thấy người chơi khác cùng thành đi lại và bong bóng chat trên đầu họ. Bấm ⛶ để chơi toàn màn hình. Máy không hỗ trợ 3D (WebGL) vẫn chơi được bằng các thẻ quái như cũ. Đồ họa tự chọn mức theo sức máy: máy mạnh có phản chiếu bầu trời, bóng mềm và hiệu ứng toả sáng (bloom); máy yếu tắt bớt để không giật. Muốn ép một mức, thêm `?gfx=high` hoặc `?gfx=low` vào cuối link.
+- **Chế độ toàn màn hình kiểu game di động** (nút ⛶; trên điện thoại tự xoay ngang nếu máy cho phép): chân dung, thanh máu và kinh nghiệm ở góc trái, bản đồ nhỏ (chấm đỏ là quái, vàng là boss, xanh là người chơi khác), menu và bảng theo dõi sự kiện, boss, mục tiêu ở góc phải, **cần điều khiển** để đi ở góc dưới trái, cụm **nút đánh ⚔️** (đánh quái gần nhất), 3 nút kỹ năng có vòng hồi chiêu, bình máu, Auto, Boss ở góc dưới phải, chat ở giữa, thanh kinh nghiệm ở đáy. Thành có tường thành, tháp canh, cổng, tượng đá hộ vệ, cờ bay, sân lát đá và núi xa.
 
 - **Săn quái**: mỗi thành có 3 loại quái. Đánh để nhận kinh nghiệm (KN), vàng và bình máu. Bật *Tự động săn* để cày. Bị hạ gục thì mất 10% KN của cấp hiện tại và 3% vàng.
 - **Thanh công cụ trên màn hình 3D** (gọn 1 hàng, trên điện thoại 2 hàng; nút ✕ / ☰ để ẩn hiện, game nhớ lựa chọn): nút quái (biểu tượng + cấp, giữ chuột để xem tên) để đánh tay, **▶ Auto** tự đánh con quái gần nhất (bỏ qua quái mạnh hơn mình quá 5 cấp), **👑 Boss** cho tự săn ưu tiên boss khi tỉ lệ thắng ước tính từ 70%, bình máu, hành trang.
@@ -27,6 +28,7 @@ Thế giới, tên thành, quái vật và vật phẩm trong game đều là s�
 - **Hành trình**: thành càng xa càng cần cấp cao (6 → 12 → 20 → 28 → 38). Khi chở hàng có thể gặp cướp. Thuê tiêu sư hoặc tiêu cục để giảm nguy cơ.
 - **Cửa hàng**: vũ khí, giáp, phương tiện chở hàng (lừa, lạc đà, xe ngựa…) và bình máu.
 - **Hệ phái**: Kiếm khách (cận chiến, máu trâu, giáp dày), Cung thủ (bắn xa, sát thương cao, chí mạng lớn, được bắn trước 2 lượt khi quái chưa áp sát), Pháp sư (phép từ xa, sát thương cao nhất, xuyên 50% giáp, hút máu, được đánh trước 1 lượt). Trong 3D, Cung thủ và Pháp sư đứng xa bắn mũi tên, cầu phép; quái lao tới để đánh trả.
+- **Kỹ năng** (tab Nhân vật, nút trên thanh công cụ 3D): mỗi nghề 1 kỹ năng tấn công, 1 phòng thủ, 1 buff, mở ở cấp 3, 8, 15, nâng tới cấp 10 bằng điểm kỹ năng (mỗi lần lên cấp được 1 điểm). Kiếm khách: 🔥 Liệt Hỏa Trảm, 🛡️ Thiết Bích (khiên), ⚡ Chiến Ý (+tấn công). Cung thủ: 🏹 Liên Châu Tiễn (3 mũi), 💨 Ảo Ảnh Bộ (né đòn), 🦅 Ưng Nhãn (+chí mạng). Pháp sư: 🌩️ Thiên Lôi (bỏ qua giáp), ❄️ Băng Giáp (giảm sát thương), 🌿 Linh Khí Hộ Thể (+máu, hồi máu). Khi bật Auto, kỹ năng tự dùng lúc sẵn sàng (phòng thủ chỉ dùng khi đánh boss hoặc máu dưới 60%).
 
 ## Chơi trên web
 
