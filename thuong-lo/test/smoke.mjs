@@ -90,6 +90,42 @@ try {
   await sleep(1200);
   let again = null; try { await api('/api/hunt', { monster: '1-3' }, token); } catch (e) { again = e.message; }
   check(again && again.includes('chưa hồi sinh'), 'boss phải chờ hồi sinh');
+  // Sự kiện do admin mở: Săn báu vật x2 hiện trong danh sách sự kiện.
+  await api('/api/admin/event', { type: 'drop', mult: 2, minutes: 5 }, adm);
+  s = await api('/api/state', null, token);
+  check(s.settings.events.some((e) => e.type === 'drop' && e.mult === 2), 'admin mở sự kiện Săn báu vật');
+  await api('/api/admin/event', { stop: true }, adm);
+  // Giả kim: ghép đá, khảm đá, gỡ đá, phân giải, tẩy đồ, ghép đồ.
+  await api('/api/admin/player', { username: 'ci_test', action: 'gems', value: 9 }, adm);
+  await api('/api/admin/player', { username: 'ci_test', action: 'gold', value: 200000 }, adm);
+  const gm0 = (await api('/api/state', null, token)).me.gems;
+  s = (await api('/api/gemfuse', { type: 'hong', lv: 1, times: 3 }, token)).state;
+  check(s.me.gems['hong:1'] === (gm0['hong:1'] || 0) - 9 && s.me.gems['hong:2'] === (gm0['hong:2'] || 0) + 3, 'ghép đá: 9 viên cấp 1 thành 3 viên cấp 2');
+  const h2 = s.me.gems['hong:2'];
+  const rare = s.me.bag.find((x) => x.rarity >= 2) || Object.values(s.me.equip).find((x) => x && x.rarity >= 2);
+  const atk0 = s.me.stats.atk;
+  s = (await api('/api/socket', { id: rare.id, gem: 'hong:2' }, token)).state;
+  const where = s.me.bag.find((x) => x.id === rare.id) || Object.values(s.me.equip).find((x) => x && x.id === rare.id);
+  check(where.gems.includes('hong:2') && s.me.gems['hong:2'] === h2 - 1, 'khảm đá vào đồ');
+  s = (await api('/api/unsocket', { id: rare.id, idx: 0 }, token)).state;
+  check(s.me.gems['hong:2'] === h2, 'gỡ đá trả về kho');
+  const t0 = s.me.mats.tinh;
+  const junk = s.me.bag.filter((x) => !x.locked && x.id !== rare.id).slice(0, 1);
+  if (junk.length) { s = (await api('/api/dismantle', { ids: junk.map((x) => x.id) }, token)).state; check(s.me.mats.tinh > t0, 'phân giải đồ ra Tinh thạch'); }
+  const tBefore = s.me.mats.tinh;
+  s = (await api('/api/reforge', { id: rare.id }, token)).state;
+  check(s.me.mats.tinh < tBefore && s.me.log[0].text.includes('Tẩy luyện'), 'tẩy luyện đồ (tốn Tinh thạch)');
+  { // ghép 3 món trắng
+    const G2 = G; const st = await api('/api/state', null, token);
+    const n0 = st.me.bag.length;
+    if (n0 <= 21) {
+      // thêm 3 món trắng qua lò rèn
+      for (let i = 0; i < 3; i++) await api('/api/shop', { kind: 'weapon', i: 1 }, token);
+      const whites = (await api('/api/state', null, token)).me.bag.filter((x) => x.rarity === 0).slice(-3);
+      const fr = await api('/api/fuse', { ids: whites.map((x) => x.id) }, token);
+      check(fr.ok ? fr.item.rarity === 1 : !!fr.lost, 'ghép 3 món cùng bậc (thành công ra bậc cao hơn, thất bại mất 1 món)');
+    }
+  }
   await api('/api/admin/settings', { dropRate: 1 }, adm);
   await api('/api/delete-account', { password: 'secret1' }, token);
   check((await api('/api/admin/overview', null, adm)).players === 1, 'xóa tài khoản');
@@ -98,5 +134,5 @@ try {
   }
   console.log('Tất cả kiểm tra đều đạt.');
 } catch (e) {
-  console.error(e.message); process.exitCode = 1;
+  console.error('Sai/lỗi:', e.message); process.exitCode = 1;
 } finally { srv.kill('SIGTERM'); }

@@ -196,13 +196,15 @@ function makeItem(slot, lv, rarity, base = null, cls = null) {
 
 // Quái thường rơi 1 món (16%); boss luôn rơi 2 món từ xanh dương trở lên, 25% mỗi món là đồ cam.
 // Đồ theo nghề (vũ khí, áo giáp, mũ) rơi đúng nghề của người đánh.
-function rollDrops(foe, dropRate = 1, cls = null) {
+function rollDrops(foe, dropRate = 1, cls = null, rarityBoost = 0) {
   const out = [];
   const n = foe.boss ? BOSS_TIERS[foe.tier || 0].items : 1;
   for (let i = 0; i < n; i++) {
     if (!foe.boss && Math.random() >= 0.16 * dropRate) continue;
     const slot = SLOT_IDS[Math.floor(Math.random() * SLOT_IDS.length)];
-    const rarity = foe.boss ? rollRarity(0, BOSS_TIERS[foe.tier || 0].weights) : rollRarity(0);
+    const W = foe.boss ? BOSS_TIERS[foe.tier || 0].weights : null;
+    let rarity = foe.boss ? rollRarity(0, W) : rollRarity(rarityBoost);
+    if (foe.boss && rarityBoost > 0) rarity = Math.max(rarity, rollRarity(0, W));
     out.push(makeItem(slot, foe.lv + Math.floor(Math.random() * 3) - 1 + (foe.boss ? 2 : 0), rarity, null, cls));
   }
   return out;
@@ -233,7 +235,10 @@ function setBonus(c) {
 
 function gearTotals(c) {
   const t = { atk: 0, def: 0, hp: 0, crit: 0 };
-  for (const it of Object.values(c.equip || {})) if (it) { t.atk += it.atk || 0; t.def += it.def || 0; t.hp += it.hp || 0; t.crit += it.crit || 0; }
+  for (const it of Object.values(c.equip || {})) if (it) {
+    t.atk += it.atk || 0; t.def += it.def || 0; t.hp += it.hp || 0; t.crit += it.crit || 0;
+    for (const k of it.gems || []) { const g = parseGem(k); if (GEM_TYPES[g.type]) t[GEM_TYPES[g.type].stat] += gemValue(g.type, g.lv); }
+  }
   return t;
 }
 
@@ -327,10 +332,76 @@ function regen(c) {
   if (secs > 0 && c.hp < s.maxHp) c.hp = Math.min(s.maxHp, c.hp + s.maxHp * 0.006 * s.regen * secs);
 }
 
-function xpMul(settings) {
-  const ev = settings.eventUntil > Date.now() ? settings.eventXp : 1;
-  return settings.xpRate * ev;
+// ---------- Sự kiện hoạt động ----------
+const EVENT_TYPES = {
+  xp: { name: 'Nhân đôi kinh nghiệm', icon: '✨', desc: 'Kinh nghiệm x2 khi đánh quái và buôn bán', mult: 2 },
+  drop: { name: 'Săn báu vật', icon: '💎', desc: 'Rơi đồ và đá x2, dễ ra đồ hiếm hơn; boss rơi đồ tốt hơn', mult: 2 },
+  gold: { name: 'Mưa vàng', icon: '💰', desc: 'Vàng nhặt được khi đánh quái x2', mult: 2 },
+};
+// Lịch tự động mỗi ngày theo giờ Việt Nam (UTC+7).
+const EVENT_SCHEDULE = [
+  { type: 'gold', from: 8, to: 10 }, { type: 'xp', from: 11, to: 13 }, { type: 'drop', from: 13, to: 15 },
+  { type: 'gold', from: 17, to: 19 }, { type: 'xp', from: 19, to: 21 }, { type: 'drop', from: 21, to: 23 },
+];
+const VN_OFFSET = 7 * 3600_000, DAY = 86_400_000;
+function scheduledEvents(now = Date.now(), days = 2) {
+  const day0 = Math.floor((now + VN_OFFSET) / DAY) * DAY - VN_OFFSET;
+  const out = [];
+  for (let d = 0; d < days; d++) for (const e of EVENT_SCHEDULE) {
+    const T = EVENT_TYPES[e.type];
+    out.push({ type: e.type, name: T.name, icon: T.icon, mult: T.mult, start: day0 + d * DAY + e.from * 3600_000, until: day0 + d * DAY + e.to * 3600_000, auto: true });
+  }
+  return out;
 }
+function activeEvents(settings, now = Date.now()) {
+  const list = [];
+  if (settings.autoEvents !== false) list.push(...scheduledEvents(now, 1).filter((e) => e.start <= now && now < e.until));
+  for (const e of settings.events || []) if (e.until > now) list.push({ icon: EVENT_TYPES[e.type]?.icon, ...e });
+  if (settings.eventUntil > now) list.push({ type: 'xp', icon: '✨', name: settings.eventName || EVENT_TYPES.xp.name, mult: settings.eventXp, until: settings.eventUntil });
+  return list;
+}
+function upcomingEvents(settings, now = Date.now(), n = 4) {
+  if (settings.autoEvents === false) return [];
+  return scheduledEvents(now, 2).filter((e) => e.start > now).slice(0, n);
+}
+function eventMul(settings, type) {
+  return activeEvents(settings).filter((e) => e.type === type).reduce((m, e) => Math.max(m, e.mult || 1), 1);
+}
+function xpMul(settings) { return settings.xpRate * eventMul(settings, 'xp'); }
+function goldMul(settings) { return settings.goldRate * eventMul(settings, 'gold'); }
+function dropMul(settings) { return eventMul(settings, 'drop'); }
+
+// ---------- Giả kim: đá khảm, tinh thạch ----------
+const GEM_TYPES = {
+  hong: { name: 'Hồng ngọc', stat: 'atk', label: 'tấn công', color: '#ff4a5a' },
+  lam: { name: 'Lam ngọc', stat: 'def', label: 'phòng thủ', color: '#4da3ff' },
+  luc: { name: 'Lục ngọc', stat: 'hp', label: 'máu', color: '#3fcf6a' },
+  hoang: { name: 'Hoàng ngọc', stat: 'crit', label: 'chí mạng', color: '#ffc72a' },
+};
+const GEM_IDS = Object.keys(GEM_TYPES), GEM_MAX = 6;
+const SOCKETS = [0, 0, 1, 2, 3, 3, 3]; // số lỗ khảm theo bậc đồ
+function gemValue(type, lv) {
+  const g = Math.pow(1.9, lv - 1);
+  return { atk: Math.round(6 * g), def: Math.round(4 * g), hp: Math.round(40 * g), crit: +(0.004 * Math.pow(1.6, lv - 1)).toFixed(4) }[GEM_TYPES[type].stat];
+}
+const gemKey = (type, lv) => `${type}:${lv}`;
+const parseGem = (k) => { const [type, lv] = String(k).split(':'); return { type, lv: +lv }; };
+// Đá rơi: quái thường 6%, boss 2–5 viên (cấp cao hơn theo bậc boss).
+function rollGems(foe, mul = 1) {
+  const out = [];
+  const pick = () => GEM_IDS[Math.floor(Math.random() * GEM_IDS.length)];
+  if (foe.boss) {
+    const n = 2 + (foe.tier || 0);
+    for (let i = 0; i < n * (mul > 1 ? 2 : 1); i++) out.push(gemKey(pick(), 1 + Math.floor(Math.random() * (1 + Math.ceil((foe.tier || 0) / 2)))));
+  } else if (Math.random() < 0.06 * mul) out.push(gemKey(pick(), 1));
+  return out;
+}
+const FUSE_RATE = [1, 0.9, 0.8, 0.65, 0.5, 0.35]; // tỉ lệ ghép 3 món bậc r thành bậc r+1
+const fuseCost = (r) => 100 * (r + 1) * (r + 1);
+const reforgeCost = (it) => ({ gold: Math.round(30 * (it.rarity + 1) * (1 + it.lv / 10)), tinh: it.rarity + 1 });
+const dismantleGain = (it) => (it.rarity + 1) * (1 + Math.floor((it.lv || 1) / 15));
+const gemFuseCost = (lv) => 50 * lv * lv;
+const unsocketCost = (lv) => 30 * lv;
 
 // Cộng kinh nghiệm, trả về danh sách cấp vừa đạt được.
 function gainXp(c, amount) {
@@ -441,6 +512,8 @@ function die(c) {
 
 const api = {
   SET_BONUS, SET_FULL, SET_HALF, setBonus,
+  EVENT_TYPES, EVENT_SCHEDULE, scheduledEvents, activeEvents, upcomingEvents, eventMul, goldMul, dropMul,
+  GEM_TYPES, GEM_IDS, GEM_MAX, SOCKETS, gemValue, gemKey, parseGem, rollGems, FUSE_RATE, fuseCost, reforgeCost, dismantleGain, gemFuseCost, unsocketCost,
   RARITIES, SLOTS, SLOT_IDS, BAG_SIZE, CHEST_SIZE, makeItem, rollDrop, rollDrops, rollRarity, ensureGear, gearTotals,
   CLASS_SLOTS, MON_ICONS, BOSS_RESPAWN_MS, classItemName, BOSS_TIERS, rollBoss, bossBout, estimateBoss, BOSS_BOUT_ROUNDS,
   CLASSES, GOODS, TOWNS, WEAPONS, ARMORS, CARAVANS, GUARDS, POTIONS, MAX_LEVEL, HUNT_COOLDOWN_MS,

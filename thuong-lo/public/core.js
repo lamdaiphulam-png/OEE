@@ -64,7 +64,7 @@ function resolveTravel(c) {
     const r = G.fight(c, foe, guard.power);
     if (r.win) {
       const xp = Math.round((20 + lv * lv) * G.xpMul(db.settings));
-      const gold = Math.round((10 + lv * 5) * db.settings.goldRate);
+      const gold = Math.round((10 + lv * 5) * G.goldMul(db.settings));
       c.gold += gold;
       G.addLog(c, `⚔️ Bị cướp chặn đường gần ${to.name} nhưng bạn đã đánh lui! +${xp} KN, +${gold} vàng.`, 'good');
       G.gainXp(c, xp);
@@ -125,8 +125,9 @@ function shopView(c) {
 
 function publicSettings() {
   const s = db.settings;
-  const event = s.eventUntil > Date.now() ? { name: s.eventName, until: s.eventUntil, xp: s.eventXp } : null;
-  return { motd: s.motd, xpRate: s.xpRate, goldRate: s.goldRate, travelSecondsPerLeg: s.travelSecondsPerLeg, event };
+  const events = G.activeEvents(s).map((e) => ({ type: e.type, name: e.name, icon: e.icon, mult: e.mult, until: e.until, auto: !!e.auto }));
+  const upcoming = G.upcomingEvents(s).map((e) => ({ type: e.type, name: e.name, icon: e.icon, mult: e.mult, start: e.start, until: e.until }));
+  return { motd: s.motd, xpRate: s.xpRate, goldRate: s.goldRate, travelSecondsPerLeg: s.travelSecondsPerLeg, events, upcoming, autoEvents: s.autoEvents !== false };
 }
 
 function stateFor(user) {
@@ -208,6 +209,121 @@ actions.lockitem = (user, body) => {
   save();
   return { state: stateFor(user) };
 };
+// ----- Giả kim thuật -----
+const anyItem = (c, id) => {
+  for (const [where, list] of [['bag', c.bag], ['chest', c.chest]]) { const i = list.findIndex((x) => x.id === id); if (i >= 0) return { it: list[i], where, list, i }; }
+  for (const [slot, it] of Object.entries(c.equip)) if (it && it.id === id) return { it, where: 'equip', slot };
+  fail('Không tìm thấy món đồ');
+};
+const alch = (c) => { c.gems ??= {}; c.mats ??= { tinh: 0 }; };
+const returnGems = (c, it) => { for (const k of it.gems || []) c.gems[k] = (c.gems[k] || 0) + 1; };
+const pay = (c, gold) => { if (c.gold < gold) fail(`Cần ${gold} vàng`); c.gold -= gold; };
+
+// Tẩy đồ: luyện lại toàn bộ chỉ số ngẫu nhiên, giữ tên, bậc, đá khảm.
+actions.reforge = (user, body) => {
+  const c = user.char; touch(user); alch(c);
+  const { it } = anyItem(c, String(body.id));
+  const cost = G.reforgeCost(it);
+  if ((c.mats.tinh || 0) < cost.tinh) fail(`Cần ${cost.tinh} Tinh thạch (phân giải đồ để có)`);
+  pay(c, cost.gold); c.mats.tinh -= cost.tinh;
+  const before = { atk: it.atk, def: it.def, hp: it.hp, crit: it.crit };
+  const fresh = G.makeItem(it.slot, it.lv + 2, it.rarity, null, it.cls || null);
+  Object.assign(it, { atk: fresh.atk, def: fresh.def, hp: fresh.hp, crit: fresh.crit });
+  c.hp = Math.min(c.hp, G.stats(c).maxHp);
+  G.addLog(c, `⚗️ Tẩy luyện ${it.name}.`);
+  save();
+  return { state: stateFor(user), before, after: { atk: it.atk, def: it.def, hp: it.hp, crit: it.crit } };
+};
+
+// Phân giải: rã đồ trong túi thành Tinh thạch (đá khảm được trả lại).
+actions.dismantle = (user, body) => {
+  const c = user.char; touch(user); alch(c);
+  let list;
+  if (body.maxRarity !== undefined) { const r = int(body.maxRarity, 0, 6); list = c.bag.filter((x) => x.rarity <= r && !x.locked); }
+  else { const ids = (Array.isArray(body.ids) ? body.ids : [body.id]).map(String); list = c.bag.filter((x) => ids.includes(x.id)); if (list.some((x) => x.locked)) fail('Có món đã khóa'); }
+  if (!list.length) fail('Không có món nào để phân giải');
+  const gain = list.reduce((a, x) => a + G.dismantleGain(x), 0);
+  for (const x of list) returnGems(c, x);
+  c.bag = c.bag.filter((x) => !list.includes(x));
+  c.mats.tinh = (c.mats.tinh || 0) + gain;
+  G.addLog(c, `⚗️ Phân giải ${list.length} món, nhận ${gain} Tinh thạch.`, 'good');
+  save();
+  return { state: stateFor(user), gain, count: list.length };
+};
+
+// Ghép đồ: 3 món cùng bậc trong túi thành 1 món bậc cao hơn; thất bại mất 1 món ngẫu nhiên.
+actions.fuse = (user, body) => {
+  const c = user.char; touch(user); alch(c);
+  const ids = [...new Set((body.ids || []).map(String))];
+  if (ids.length !== 3) fail('Chọn đúng 3 món trong túi');
+  const items = ids.map((id) => { const x = c.bag.find((y) => y.id === id); if (!x) fail('Món đồ phải nằm trong túi'); return x; });
+  const r = items[0].rarity;
+  if (items.some((x) => x.rarity !== r)) fail('3 món phải cùng bậc');
+  if (items.some((x) => x.locked)) fail('Có món đã khóa');
+  if (r >= 6) fail('Thần thoại là bậc cao nhất');
+  pay(c, G.fuseCost(r));
+  const ok = Math.random() < G.FUSE_RATE[r];
+  if (ok) {
+    for (const x of items) returnGems(c, x);
+    c.bag = c.bag.filter((x) => !items.includes(x));
+    const lv = Math.round(items.reduce((a, x) => a + x.lv, 0) / 3);
+    const slot = items[Math.floor(Math.random() * 3)].slot;
+    const res = G.makeItem(slot, lv + 2, r + 1, null, c.cls);
+    c.bag.push(res);
+    G.addLog(c, `⚗️ Ghép đồ thành công: [${G.RARITIES[r + 1].name}] ${res.name}!`, 'good');
+    if (r + 1 >= 4) chatPost('Hệ thống', `⚗️ ${c.name} ghép thành công [${G.RARITIES[r + 1].name}] ${res.name}!`, 'system');
+    save();
+    return { state: stateFor(user), ok: true, item: res };
+  }
+  const lost = items[Math.floor(Math.random() * 3)];
+  returnGems(c, lost);
+  c.bag = c.bag.filter((x) => x !== lost);
+  G.addLog(c, `⚗️ Ghép đồ thất bại, mất ${lost.name}.`, 'bad');
+  save();
+  return { state: stateFor(user), ok: false, lost };
+};
+
+// Ghép đá: 3 viên cùng loại, cùng cấp thành 1 viên cấp cao hơn.
+actions.gemfuse = (user, body) => {
+  const c = user.char; touch(user); alch(c);
+  const type = String(body.type), lv = int(body.lv, 1, G.GEM_MAX - 1);
+  if (!G.GEM_TYPES[type]) fail('Loại đá không hợp lệ');
+  const k = G.gemKey(type, lv), times = int(body.times ?? 1, 1, 999);
+  const n = Math.min(times, Math.floor((c.gems[k] || 0) / 3));
+  if (!n) fail('Cần 3 viên cùng loại, cùng cấp');
+  pay(c, G.gemFuseCost(lv) * n);
+  c.gems[k] -= 3 * n; c.gems[G.gemKey(type, lv + 1)] = (c.gems[G.gemKey(type, lv + 1)] || 0) + n;
+  G.addLog(c, `💠 Ghép ${n} viên ${G.GEM_TYPES[type].name} cấp ${lv + 1}.`, 'good');
+  save();
+  return { state: stateFor(user), made: n };
+};
+
+// Khảm đá vào lỗ trống của trang bị; gỡ đá tốn vàng, đá trả về kho.
+actions.socket = (user, body) => {
+  const c = user.char; touch(user); alch(c);
+  const { it } = anyItem(c, String(body.id));
+  const k = String(body.gem), g = G.parseGem(k);
+  if (!G.GEM_TYPES[g.type] || !(g.lv >= 1)) fail('Đá không hợp lệ');
+  if (!(c.gems[k] > 0)) fail('Không còn viên đá này');
+  it.gems ??= [];
+  if (it.gems.length >= G.SOCKETS[it.rarity]) fail(G.SOCKETS[it.rarity] ? 'Món đồ đã hết lỗ khảm' : 'Đồ từ bậc Hiếm (xanh dương) trở lên mới có lỗ khảm');
+  c.gems[k]--; it.gems.push(k);
+  G.addLog(c, `💠 Khảm ${G.GEM_TYPES[g.type].name} cấp ${g.lv} vào ${it.name}.`);
+  save();
+  return { state: stateFor(user) };
+};
+actions.unsocket = (user, body) => {
+  const c = user.char; touch(user); alch(c);
+  const { it } = anyItem(c, String(body.id));
+  const idx = int(body.idx, 0, 5);
+  const k = (it.gems || [])[idx]; if (!k) fail('Lỗ này đang trống');
+  pay(c, G.unsocketCost(G.parseGem(k).lv));
+  it.gems.splice(idx, 1); c.gems[k] = (c.gems[k] || 0) + 1;
+  c.hp = Math.min(c.hp, G.stats(c).maxHp);
+  save();
+  return { state: stateFor(user) };
+};
+
 actions.chest = (user, body) => {
   const c = user.char; touch(user); notTraveling(c);
   if (body.op === 'put') {
@@ -249,13 +365,17 @@ actions.hunt = (user, body, key) => {
     const lvGap = c.level - foe.lv;
     const penalty = lvGap > 5 ? Math.max(0.1, 1 - (lvGap - 5) * 0.15) : 1;
     const xp = Math.round(foe.xp * G.xpMul(db.settings) * penalty * G.rand(0.9, 1.1));
-    const gold = Math.round(foe.gold * db.settings.goldRate * G.rand(0.7, 1.3));
+    const gold = Math.round(foe.gold * G.goldMul(db.settings) * G.rand(0.7, 1.3));
     c.gold += gold; c.kills++;
     out.xp = xp; out.gold = gold;
     if (Math.random() < 0.1 * db.settings.dropRate) { c.potions.nho++; out.drop = G.POTIONS.nho.name; }
     if (foe.boss && Math.random() < 0.25 * db.settings.dropRate) { c.potions.lon++; out.drop = G.POTIONS.lon.name; }
     out.items = [];
-    for (const item of G.rollDrops(foe, db.settings.dropRate, c.cls)) {
+    const dm = G.dropMul(db.settings);
+    c.gems ??= {}; c.mats ??= { tinh: 0 };
+    out.gems = G.rollGems(foe, dm);
+    for (const k of out.gems) c.gems[k] = (c.gems[k] || 0) + 1;
+    for (const item of G.rollDrops(foe, db.settings.dropRate * dm, c.cls, dm > 1 ? 0.6 : 0)) {
       const rn = G.RARITIES[item.rarity].name;
       if (c.bag.length < G.BAG_SIZE) {
         c.bag.push(item); out.items.push(item);

@@ -78,6 +78,8 @@
     <button data-tab="shop">🛒 Cửa hàng</button>
     <button data-tab="char">🧭 Nhân vật</button>
     <button data-open-inv>🎒 Hành trang</button>
+    <button data-tab="alchemy">⚗️ Giả kim</button>
+    <button data-tab="events">🎉 Sự kiện</button>
     <button data-tab="rank">🏆 Xếp hạng</button>
     <button data-tab="chat" class="mobile-only">💬 Chat</button>
   </nav>
@@ -178,6 +180,37 @@
               <button class="btn sm danger-btn">Xóa</button>
             </form>
           </div>
+        </div>
+      </section>
+
+      <section data-panel="events" class="panel" hidden>
+        <div class="card">
+          <div class="label">Đang diễn ra</div>
+          <div class="ev-now" id="evNowList"></div>
+        </div>
+        <div class="card">
+          <div class="label">Lịch hằng ngày (giờ Việt Nam)</div>
+          <div class="ev-sched" id="evSched"></div>
+          <p class="muted small">Sự kiện tự chạy theo lịch, không cần đăng ký. Admin có thể mở thêm sự kiện bất kỳ lúc nào.</p>
+        </div>
+      </section>
+
+      <section data-panel="alchemy" class="panel" hidden>
+        <div class="card alc">
+          <div class="row-between">
+            <div><div class="label">Lò giả kim</div><h2>Giả kim thuật</h2></div>
+            <div class="alc-mats"><span title="Tinh thạch: phân giải đồ để có, dùng để tẩy luyện">🔷 Tinh thạch <b class="num" id="alcTinh">0</b></span></div>
+          </div>
+          <div class="seg alc-seg" id="alcSeg">
+            <button class="seg-btn on" data-alc="reforge">Tẩy đồ</button>
+            <button class="seg-btn" data-alc="socket">Khảm đá</button>
+            <button class="seg-btn" data-alc="fuse">Ghép đồ</button>
+            <button class="seg-btn" data-alc="gems">Ghép đá</button>
+            <button class="seg-btn" data-alc="dismantle">Phân giải</button>
+          </div>
+          <p class="muted small" id="alcHelp"></p>
+          <div class="alc-pick" id="alcPick"></div>
+          <div class="alc-work" id="alcWork"></div>
         </div>
       </section>
 

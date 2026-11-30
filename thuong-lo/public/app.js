@@ -187,9 +187,11 @@ function render() {
   $('#adminLink').hidden = me.role !== 'admin';
   if (API) $('#adminLink').href = API + '/admin';
 
-  const ev = S.settings.event;
-  $('#eventRibbon').hidden = !ev;
-  if (ev) $('#eventRibbon').textContent = `🎊 ${ev.name} — kinh nghiệm x${ev.xp}, còn ${Math.max(1, Math.round((ev.until - Date.now()) / 60000))} phút`;
+
+  const evs = S.settings.events || [];
+  $('#eventRibbon').hidden = !evs.length;
+  if (evs.length) $('#eventRibbon').textContent = evs.map((e) => `${e.icon || '🎊'} ${e.name} x${e.mult} · còn ${leftText(e.until)}`).join('   |   ');
+  renderEvents(); renderAlchemy();
 
   renderTravelBanner();
   renderHunt(); renderMarket(); renderTravel(); renderShop(); renderChar(); renderLog();
@@ -562,13 +564,15 @@ function renderPop() {
     main = [h('button', { class: 'btn primary', onclick: () => done(act('/api/unequip', { slot: it.slot }, `Đã tháo ${it.name}`)) }, '↩️ Tháo ra')];
   }
   more.push(h('button', { class: 'btn sm', onclick: () => act('/api/lockitem', { id: it.id }) }, it.locked ? '🔓 Mở khóa' : '🔒 Khóa'));
+  if (selItem.where !== 'chest') more.push(h('button', { class: 'btn sm', onclick: () => { const id = it.id; closeInv(); alcMode = 'reforge'; alcSel = [id]; $('[data-tab="alchemy"]').click(); } }, '⚗️ Giả kim'));
   pop.style.setProperty('--rc', R.color); pop.style.setProperty('--rt', R.text);
   pop.replaceChildren(...[
     h('div', { class: 'p-head' }, h('span', { class: 'd-ic' }, art(it, 44)),
       h('div', { class: 'p-title' }, h('b', { class: 'd-name' }, it.name), h('div', { class: 'small' }, h('span', { class: 'rtag' }, R.name), ` · ${SLOTS[it.slot].name} · cấp ${it.lv}`),
         h('div', { class: 'small ' + (wrongCls ? 'p-bad' : 'muted') }, clsName ? `Dùng cho: ${clsName}` : 'Mọi nghề đều dùng được')),
       h('button', { class: 'p-x', 'aria-label': 'Đóng', onclick: close }, '✕')),
-    h('ul', { class: 'p-stats' }, cmp('atk', 'Tấn công'), cmp('def', 'Phòng thủ'), cmp('hp', 'Máu'), cmp('crit', 'Chí mạng', true)),
+    h('ul', { class: 'p-stats' }, cmp('atk', 'Tấn công'), cmp('def', 'Phòng thủ'), cmp('hp', 'Máu'), cmp('crit', 'Chí mạng', true),
+      (window.TLGame.SOCKETS[it.rarity] || 0) ? h('li', { class: 'p-gems' }, `Lỗ khảm ${(it.gems || []).length}/${window.TLGame.SOCKETS[it.rarity]}: `, (it.gems || []).map((k) => h('span', {}, gemDot(k), ' ', gemStat(k), ' '))) : null),
     selItem.where !== 'equip' ? h('p', { class: 'p-cmp small muted' }, cur ? `So với đang mặc: ${cur.name}` : `Ô ${SLOTS[it.slot].name.toLowerCase()} đang trống — mặc vào sẽ mạnh hơn.`) : null,
     h('div', { class: 'p-main' }, main),
     h('div', { class: 'p-more' }, more)].filter(Boolean));
@@ -600,6 +604,135 @@ $('#invModal').addEventListener('click', (e) => {
   selItem = null; renderPop(); $$('.cell.sel').forEach((c) => c.classList.remove('sel'));
 });
 
+// ---------- Sự kiện ----------
+function leftText(until) {
+  const m = Math.max(1, Math.round((until - Date.now()) / 60000));
+  return m >= 60 ? `${Math.floor(m / 60)} giờ ${m % 60} phút` : `${m} phút`;
+}
+const vnTime = (t) => new Date(t + 7 * 3600_000).toISOString().slice(11, 16);
+function renderEvents() {
+  const G = window.TLGame, st = S.settings;
+  const evs = st.events || [];
+  $('#evNowList').replaceChildren(...(evs.length ? evs.map((e) => h('div', { class: 'ev-card on ev-' + e.type },
+    h('span', { class: 'ev-ic' }, e.icon || '🎊'),
+    h('div', {}, h('b', {}, `${e.name} x${e.mult}`), h('div', { class: 'small' }, G.EVENT_TYPES[e.type]?.desc || ''), h('div', { class: 'small ev-left' }, `⏳ Còn ${leftText(e.until)}${e.auto ? ' · theo lịch' : ' · admin mở'}`))))
+    : [h('p', { class: 'muted' }, 'Hiện chưa có sự kiện nào. Xem lịch bên dưới.')]));
+  const up = st.upcoming || [];
+  const rows = G.EVENT_SCHEDULE.map((e) => {
+    const T = G.EVENT_TYPES[e.type];
+    const live = evs.some((x) => x.auto && x.type === e.type && vnTime(x.until) === String(e.to).padStart(2, '0') + ':00');
+    return h('div', { class: 'ev-row ev-' + e.type + (live ? ' live' : '') }, h('span', { class: 'num' }, `${String(e.from).padStart(2, '0')}:00 – ${String(e.to).padStart(2, '0')}:00`),
+      h('span', {}, `${T.icon} ${T.name} x${T.mult}`), live ? h('b', { class: 'ev-live' }, 'ĐANG DIỄN RA') : null);
+  });
+  $('#evSched').replaceChildren(...(st.autoEvents === false ? [h('p', { class: 'muted' }, 'Admin đang tắt sự kiện tự động.')] : rows),
+    up[0] ? h('p', { class: 'small ev-next' }, `Tiếp theo: ${up[0].icon} ${up[0].name} lúc ${vnTime(up[0].start)}`) : null);
+}
+
+// ---------- Giả kim thuật ----------
+let alcMode = 'reforge', alcSel = [];
+const ALC_HELP = {
+  reforge: 'Chọn 1 món đồ (trong túi hoặc đang mặc) để luyện lại toàn bộ chỉ số ngẫu nhiên. Giữ nguyên tên, bậc, đá khảm. Tốn vàng và Tinh thạch.',
+  socket: 'Đồ từ bậc Hiếm có lỗ khảm: Hiếm 1 lỗ, Sử thi 2, Hoàng kim trở lên 3. Khảm đá để cộng chỉ số; gỡ đá tốn vàng, đá trả về kho.',
+  fuse: 'Chọn 3 món cùng bậc trong túi để ghép thành 1 món bậc cao hơn (đúng nghề của bạn). Bậc càng cao tỉ lệ thành công càng thấp; thất bại mất 1 món ngẫu nhiên.',
+  gems: 'Đá rơi từ quái (6%) và boss (2–5 viên). 3 viên cùng loại, cùng cấp ghép thành 1 viên cấp cao hơn (tối đa cấp 6).',
+  dismantle: 'Chọn đồ không dùng để phân giải thành Tinh thạch (đá khảm trên đồ được trả về kho). Đồ đã khóa không phân giải được.',
+};
+$$('[data-alc]').forEach((b) => b.addEventListener('click', () => { alcMode = b.dataset.alc; alcSel = []; renderAlchemy(); }));
+const gemLabel = (k) => { const G = window.TLGame, g = G.parseGem(k), T = G.GEM_TYPES[g.type]; return `${T.name} ${g.lv}`; };
+const gemStat = (k) => { const G = window.TLGame, g = G.parseGem(k), T = G.GEM_TYPES[g.type], v = G.gemValue(g.type, g.lv); return T.stat === 'crit' ? `+${(v * 100).toFixed(1)}% ${T.label}` : `+${v} ${T.label}`; };
+const gemDot = (k) => h('span', { class: 'gem-dot', style: `--gc:${window.TLGame.GEM_TYPES[window.TLGame.parseGem(k).type].color}` }, window.TLGame.parseGem(k).lv);
+function alcItems() {
+  const me = S.me;
+  const eq = Object.values(me.equip || {}).filter(Boolean).map((it) => ({ it, eq: true }));
+  const bag = me.bag.map((it) => ({ it, eq: false }));
+  if (alcMode === 'fuse' || alcMode === 'dismantle') return bag;
+  return [...eq, ...bag];
+}
+function renderAlchemy() {
+  if (!S || $('[data-panel="alchemy"]').hidden) return;
+  const G = window.TLGame, me = S.me;
+  me.gems ??= {}; me.mats ??= { tinh: 0 };
+  $('#alcTinh').textContent = fmt(me.mats.tinh || 0);
+  $$('[data-alc]').forEach((b) => b.classList.toggle('on', b.dataset.alc === alcMode));
+  $('#alcHelp').textContent = ALC_HELP[alcMode];
+  const multi = alcMode === 'fuse' || alcMode === 'dismantle';
+  // Chọn đồ
+  if (alcMode === 'gems') $('#alcPick').replaceChildren();
+  else {
+    const list = alcItems();
+    alcSel = alcSel.filter((id) => list.some((x) => x.it.id === id));
+    $('#alcPick').replaceChildren(...(list.length ? list.map(({ it, eq }) => {
+      const on = alcSel.includes(it.id);
+      const b = cell(it, () => {
+        if (multi) alcSel = on ? alcSel.filter((x) => x !== it.id) : [...alcSel, it.id].slice(alcMode === 'fuse' ? -3 : -50);
+        else alcSel = on ? [] : [it.id];
+        renderAlchemy();
+      }, (on ? 'sel ' : '') + (eq ? 'eqd' : ''));
+      if (it.gems?.length) b.append(h('span', { class: 'cg' }, it.gems.map(gemDot)));
+      if (eq) b.append(h('span', { class: 'eqtag' }, 'Mặc'));
+      return b;
+    }) : [h('p', { class: 'muted' }, 'Không có món đồ nào.')]));
+  }
+  const W = $('#alcWork');
+  const picked = alcSel.map((id) => alcItems().find((x) => x.it.id === id)?.it).filter(Boolean);
+  const statTxt = (it) => statLine(it).join(', ') || '—';
+  if (alcMode === 'reforge') {
+    const it = picked[0];
+    if (!it) return W.replaceChildren(h('p', { class: 'muted' }, 'Chọn một món đồ ở trên.'));
+    const cost = G.reforgeCost(it);
+    W.replaceChildren(h('div', { class: 'alc-box' }, itemTag(it), h('p', { class: 'small' }, `Chỉ số hiện tại: ${statTxt(it)}`),
+      h('button', { class: 'btn primary', disabled: me.gold < cost.gold || (me.mats.tinh || 0) < cost.tinh, onclick: async () => {
+        const r = await act('/api/reforge', { id: it.id });
+        if (r) toast(`Tẩy luyện xong: ${statLine(r.after).join(', ')}`);
+      } }, `⚗️ Tẩy luyện · ${fmt(cost.gold)} vàng + ${cost.tinh} Tinh thạch`)));
+  } else if (alcMode === 'socket') {
+    const it = picked[0];
+    if (!it) return W.replaceChildren(h('p', { class: 'muted' }, 'Chọn một món đồ ở trên.'));
+    const slots = G.SOCKETS[it.rarity], gems = it.gems || [];
+    const owned = Object.entries(me.gems).filter(([, n]) => n > 0).sort();
+    const sockets = [];
+    for (let i = 0; i < slots; i++) {
+      const k = gems[i];
+      sockets.push(k ? h('div', { class: 'sock full' }, gemDot(k), h('span', {}, `${gemLabel(k)} · ${gemStat(k)}`),
+        h('button', { class: 'btn sm', onclick: () => act('/api/unsocket', { id: it.id, idx: i }, 'Đã gỡ đá') }, `Gỡ · ${G.unsocketCost(G.parseGem(k).lv)} vàng`))
+        : h('div', { class: 'sock' }, h('span', { class: 'muted' }, '○ Lỗ trống'),
+          owned.length ? h('div', { class: 'sock-gems' }, owned.map(([gk, n]) => h('button', { class: 'btn sm', onclick: () => act('/api/socket', { id: it.id, gem: gk }, `Đã khảm ${gemLabel(gk)}`) }, gemDot(gk), ` ${gemLabel(gk)} ×${n}`)))
+            : h('span', { class: 'small muted' }, 'Chưa có đá. Đánh quái, boss để nhặt đá.')));
+    }
+    W.replaceChildren(h('div', { class: 'alc-box' }, itemTag(it), slots ? h('div', { class: 'socks' }, sockets) : h('p', { class: 'muted' }, 'Món này không có lỗ khảm (cần từ bậc Hiếm trở lên).')));
+  } else if (alcMode === 'fuse') {
+    const r = picked[0]?.rarity;
+    const same = picked.length === 3 && picked.every((x) => x.rarity === r);
+    const note = picked.length < 3 ? `Đã chọn ${picked.length}/3 món.` : !same ? '3 món phải cùng bậc.' : r >= 6 ? 'Thần thoại là bậc cao nhất.' : `Ghép thành 1 món [${RAR[r + 1].name}] · tỉ lệ thành công ${Math.round(G.FUSE_RATE[r] * 100)}% · ${fmt(G.fuseCost(r))} vàng`;
+    W.replaceChildren(h('div', { class: 'alc-box' }, h('div', { class: 'fuse-row' }, picked.map(itemTag)), h('p', { class: 'small' }, note),
+      h('button', { class: 'btn primary', disabled: !same || r >= 6 || me.gold < G.fuseCost(r ?? 0), onclick: async () => {
+        if (!confirm(`Ghép 3 món? Tỉ lệ thành công ${Math.round(G.FUSE_RATE[r] * 100)}%, thất bại sẽ mất 1 món ngẫu nhiên.`)) return;
+        const res = await act('/api/fuse', { ids: alcSel });
+        if (res) { alcSel = []; toast(res.ok ? `✨ Thành công: [${RAR[res.item.rarity].name}] ${res.item.name}` : `💥 Thất bại, mất ${res.lost.name}`, !res.ok); renderAlchemy(); }
+      } }, '⚗️ Ghép đồ')));
+  } else if (alcMode === 'gems') {
+    const head = h('tr', {}, h('th', {}, 'Loại đá'), [1, 2, 3, 4, 5, 6].map((l) => h('th', { class: 'r' }, `Cấp ${l}`)));
+    const body = G.GEM_IDS.map((t) => h('tr', {}, h('td', {}, gemDot(G.gemKey(t, 1)), ` ${G.GEM_TYPES[t].name}`, h('div', { class: 'small muted' }, G.GEM_TYPES[t].label)),
+      [1, 2, 3, 4, 5, 6].map((l) => {
+        const k = G.gemKey(t, l), n = me.gems[k] || 0;
+        return h('td', { class: 'r' }, h('div', { class: 'num' + (n ? '' : ' muted') }, n), h('div', { class: 'small muted' }, gemStat(k)),
+          l < 6 && n >= 3 ? h('button', { class: 'btn sm', title: `${fmt(G.gemFuseCost(l))} vàng mỗi lần`, onclick: () => act('/api/gemfuse', { type: t, lv: l, times: Math.floor(n / 3) }, `Đã ghép ${Math.floor(n / 3)} viên cấp ${l + 1}`) }, `Ghép ×${Math.floor(n / 3)}`) : null);
+      })));
+    W.replaceChildren(h('div', { class: 'table-wrap' }, h('table', { class: 'gem-table' }, h('thead', {}, head), h('tbody', {}, body))));
+  } else if (alcMode === 'dismantle') {
+    const gain = picked.reduce((a, x) => a + G.dismantleGain(x), 0);
+    W.replaceChildren(h('div', { class: 'alc-box' },
+      h('p', { class: 'small' }, picked.length ? `Đã chọn ${picked.length} món → nhận ${gain} Tinh thạch.` : 'Chọn đồ ở trên, hoặc phân giải nhanh:'),
+      h('div', { class: 'btn-row' },
+        h('button', { class: 'btn primary', disabled: !picked.length || picked.some((x) => x.locked), onclick: async () => {
+          if (!confirm(`Phân giải ${picked.length} món?`)) return;
+          const r = await act('/api/dismantle', { ids: alcSel }); if (r) { alcSel = []; toast(`Nhận ${r.gain} Tinh thạch`); renderAlchemy(); }
+        } }, '🔷 Phân giải đã chọn'),
+        h('button', { class: 'btn sm', onclick: async () => { if (!confirm('Phân giải toàn bộ đồ trắng (trừ đồ khóa)?')) return; const r = await act('/api/dismantle', { maxRarity: 0 }); if (r) toast(`Phân giải ${r.count} món, nhận ${r.gain} Tinh thạch`); } }, 'Phân giải hết đồ trắng'),
+        h('button', { class: 'btn sm', onclick: async () => { if (!confirm('Phân giải toàn bộ đồ trắng và xanh lá (trừ đồ khóa)?')) return; const r = await act('/api/dismantle', { maxRarity: 1 }); if (r) toast(`Phân giải ${r.count} món, nhận ${r.gain} Tinh thạch`); } }, 'Phân giải trắng + xanh lá'))));
+  }
+}
+
 // ---------- Tabs ----------
 $$('#tabs button[data-tab]').forEach((b) => b.addEventListener('click', () => {
   const tab = b.dataset.tab;
@@ -608,6 +741,7 @@ $$('#tabs button[data-tab]').forEach((b) => b.addEventListener('click', () => {
   $('.side').classList.toggle('show', tab === 'chat');
   $('.log-card').hidden = tab === 'chat';
   if (tab === 'rank') loadRank();
+  if (tab === 'alchemy') renderAlchemy();
   if (tab === 'chat') scrollChat();
 }));
 
