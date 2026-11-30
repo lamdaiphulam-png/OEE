@@ -114,7 +114,7 @@
         </div>
         <div class="monsters" id="monsters"></div>
         <div class="card auto">
-          <label class="switch"><input type="checkbox" id="autoHunt"><span></span> Tự động săn quái đang chọn</label>
+          <label class="switch"><input type="checkbox" id="autoHunt"><span></span> Tự săn (tự đánh quái gần nhất)</label>
           <label class="switch"><input type="checkbox" id="autoPotion" checked><span></span> Tự uống bình khi máu dưới 35%</label>
         </div>
         <div class="card battle" id="battle" hidden></div>
@@ -218,7 +218,14 @@
     <div class="inv-body">
       <section class="doll">
         <div class="doll-grid" id="dollGrid"></div>
-        <dl class="doll-stats" id="dollStats"></dl>
+        <details class="fold" id="foldStats" open>
+          <summary>Chỉ số</summary>
+          <dl class="doll-stats" id="dollStats"></dl>
+        </details>
+        <details class="fold" id="foldSet" open>
+          <summary>Bộ trang bị <span id="setBadge"></span></summary>
+          <div class="set-box" id="setBox"></div>
+        </details>
       </section>
       <section class="bagwrap">
         <div class="seg" id="bagSeg">

@@ -892,8 +892,15 @@ const barEls = { chips: [], auto: null, pots: {}, bag: null };
 function mkBtn(cls, title, on) {
   const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.title = title; b.setAttribute('aria-label', title); b.onclick = on; return b;
 }
+let barMin = false;
+try { barMin = localStorage.getItem('tl_barMin') === '1'; } catch {}
 function buildBar() {
   barTown = S.me.town;
+  barEls.toggle = mkBtn('wbtn tog', 'Ẩn / hiện thanh công cụ', () => {
+    barMin = !barMin;
+    try { localStorage.setItem('tl_barMin', barMin ? '1' : '0'); } catch {}
+    renderBar();
+  });
   const row1 = document.createElement('div'); row1.className = 'wb-mons';
   barEls.chips = S.town.monsters.map((m, i) => {
     const b = mkBtn('wchip', `${m.name} · Cấp ${m.lv} · ${m.xp} KN`, () => { window.tlSelect?.(m.id); W.attackType(m.id); renderBar(); });
@@ -907,7 +914,7 @@ function buildBar() {
     return b;
   });
   const auto = document.getElementById('autoHunt');
-  barEls.auto = mkBtn('wbtn auto', 'Tự động đánh con quái gần nhất', () => {
+  barEls.auto = mkBtn('wbtn auto', 'Tự săn: tự đánh con quái gần nhất', () => {
     if (!auto) return;
     auto.checked = !auto.checked; renderBar();
   });
@@ -922,7 +929,9 @@ function buildBar() {
   barEls.bag = mkBtn('wbtn bag', 'Mở hành trang (phím I)', () => window.tlOpenInv?.());
   const row2 = document.createElement('div'); row2.className = 'wb-acts';
   row2.append(barEls.auto, barEls.boss, barEls.pots.nho, barEls.pots.lon, barEls.bag);
-  bar.replaceChildren(row1, row2);
+  const row = document.createElement('div'); row.className = 'wb-row';
+  row.append(barEls.toggle, row1, row2);
+  bar.replaceChildren(row);
 }
 function renderBar() {
   if (!S) return;
@@ -939,17 +948,21 @@ function renderBar() {
       const T = window.TLGame.BOSS_TIERS[st?.tier || 0];
       const info = S.town.monsters.find((x) => x.id === b.dataset.id);
       const wc = left > 0 || !info ? null : winChance(info, st?.tier || 0);
-      b._lv.textContent = left > 0 ? `Hồi sinh ${left}s` : `${T.name} · Cấp ${b.dataset.lv} · thắng ${Math.round(wc * 100)}%`;
+      b._lv.textContent = left > 0 ? `⏳${left}s` : `${T.name} ${Math.round(wc * 100)}%`;
+      b.title = left > 0 ? `${info?.name} · hồi sinh sau ${left} giây` : `${info?.name} · ${T.name} · Cấp ${b.dataset.lv} · ước tính thắng ${Math.round(wc * 100)}%`;
       b.style.borderColor = left > 0 ? '' : T.color;
       b.classList.toggle('cd', left > 0);
     }
     b.setAttribute('aria-pressed', String(on));
   }
   const autoOn = !!document.getElementById('autoHunt')?.checked;
-  barEls.auto.textContent = autoOn ? '⏸ Tự săn' : '▶ Tự săn';
+  barEls.auto.textContent = autoOn ? '⏸ Auto' : '▶ Auto';
+  bar.classList.toggle('min', barMin);
+  barEls.toggle.textContent = barMin ? '☰' : '✕';
+  barEls.toggle.setAttribute('aria-expanded', String(!barMin));
   barEls.auto.classList.toggle('on', autoOn);
   barEls.auto.setAttribute('aria-pressed', String(autoOn));
-  barEls.boss.textContent = bossHunt ? '👑 Tìm boss: Bật' : '👑 Tìm boss';
+  barEls.boss.textContent = bossHunt ? '👑 Boss ✓' : '👑 Boss';
   barEls.boss.classList.toggle('on', bossHunt);
   barEls.boss.setAttribute('aria-pressed', String(bossHunt));
   barEls.pots.nho.textContent = `🧪 ${S.me.potions.nho || 0}`; barEls.pots.nho.disabled = !(S.me.potions.nho > 0);

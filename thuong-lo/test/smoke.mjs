@@ -3,6 +3,8 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { createRequire } from 'node:module';
+const G = createRequire(import.meta.url)('../public/game.js');
 
 const PORT = 3999, B = `http://localhost:${PORT}`;
 const dir = mkdtempSync(path.join(tmpdir(), 'thuonglo-'));
@@ -20,6 +22,16 @@ const check = (ok, msg) => { if (!ok) throw new Error('Sai: ' + msg); console.lo
 try {
   for (let i = 0; i < 50; i++) { try { await api('/api/health'); break; } catch { await sleep(100); } }
   check((await api('/api/health')).ok, 'máy chủ khởi động');
+  {
+    // Thưởng bộ: 3 món cùng bậc nửa thưởng, đủ 6 món thưởng đầy đủ.
+    const c = G.newCharacter('t', 'kiem'); c.level = 40;
+    const base = G.stats(c).atk;
+    G.SLOT_IDS.slice(0, 3).forEach((sl) => { c.equip[sl] = G.makeItem(sl, 40, 4, null, 'kiem'); });
+    const half = G.stats(c);
+    G.SLOT_IDS.forEach((sl) => { c.equip[sl] = G.makeItem(sl, 40, 4, null, 'kiem'); });
+    const full = G.stats(c);
+    check(half.set?.pieces === 3 && Math.abs(half.set.pct - 0.06) < 1e-9 && full.set?.full && Math.abs(full.set.pct - 0.12) < 1e-9 && full.atk > base, 'thưởng bộ trang bị (3 món nửa thưởng, đủ 6 món thưởng đầy đủ)');
+  }
   const { token } = await api('/api/register', { username: 'ci_test', password: 'secret1', name: 'Kiểm Thử', cls: 'kiem' });
   let s = await api('/api/state', null, token);
   check(s.me.level === 1 && s.town.monsters.length === 4 && s.town.monsters[3].boss, 'tạo nhân vật (mỗi thành 3 quái + 1 boss)');

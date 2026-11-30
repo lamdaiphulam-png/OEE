@@ -482,6 +482,7 @@ function renderInv() {
     h('div', { class: 'dcol' }, slotBtn('weapon'), slotBtn('ring'), slotBtn('amulet')));
   const rows = [['Máu', fmt(st.maxHp)], ['Tấn công', fmt(st.atk)], ['Phòng thủ', fmt(st.def)], ['Chí mạng', (st.crit * 100).toFixed(1) + '%']];
   $('#dollStats').replaceChildren(...rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', { class: 'num' }, v)]));
+  renderSet(st.set);
   // Túi đồ hoặc rương kho.
   const list = bagView === 'bag' ? me.bag : me.chest, size = bagView === 'bag' ? window.TLGame.BAG_SIZE : window.TLGame.CHEST_SIZE;
   $$('[data-bag]').forEach((b) => b.classList.toggle('on', b.dataset.bag === bagView));
@@ -498,6 +499,32 @@ function renderInv() {
 function pick(p) {
   selItem = selItem && selItem.id === p.id ? null : p;
   renderInv();
+}
+
+// Thưởng bộ trang bị: bộ đang có, số món, và bậc bộ (hiện đủ để người chơi biết cần mặc gì).
+function renderSet(sb) {
+  const G = window.TLGame, me = S.me;
+  const pct = (x) => `+${Math.round(x * 100)}%`;
+  $('#setBadge').textContent = sb ? `${sb.pieces}/${G.SET_FULL}` : '';
+  $('#setBadge').style.color = sb ? RAR[sb.rarity].color : '';
+  const count = (r) => Object.values(me.equip || {}).filter((it) => it && it.rarity >= r).length;
+  const rows = Object.entries(G.SET_BONUS).map(([r, B]) => {
+    const n = Math.min(count(+r), G.SET_FULL), on = sb && sb.rarity === +r;
+    return h('li', { class: on ? 'on' : '', style: `--rc:${RAR[r].color}` },
+      h('b', {}, B.name), h('span', { class: 'num' }, `${n}/${G.SET_FULL}`),
+      h('small', {}, `3 món ${pct(B.pct / 2)} · đủ 6 ${pct(B.pct)}${B.crit ? `, +${Math.round(B.crit * 100)}% chí mạng` : ''}`));
+  });
+  $('#setBox').replaceChildren(
+    h('p', { class: 'set-now' }, sb
+      ? `${sb.name} (${sb.pieces}/${G.SET_FULL} món): ${pct(sb.pct)} tấn công, phòng thủ, máu${sb.crit ? `, +${Math.round(sb.crit * 100)}% chí mạng` : ''}${sb.full ? '' : ` · đủ 6 món: ${pct(sb.fullPct)}`}`
+      : 'Mặc từ 3 món cùng bậc (từ xanh dương trở lên) để nhận thưởng bộ.'),
+    h('ul', { class: 'set-list' }, rows));
+}
+// Ghi nhớ phần nào đang ẩn/hiện.
+for (const id of ['foldStats', 'foldSet']) {
+  const d = $('#' + id);
+  try { const v = localStorage.getItem('tl_' + id); if (v !== null) d.open = v === '1'; } catch {}
+  d.addEventListener('toggle', () => { try { localStorage.setItem('tl_' + id, d.open ? '1' : '0'); } catch {} });
 }
 
 function renderPop() {
