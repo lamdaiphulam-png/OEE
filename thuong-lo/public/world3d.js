@@ -557,15 +557,13 @@ function syncBosses() {
 const winCache = new Map();
 function winChance(info, tier) {
   const me0 = S.me;
-  const key = [info.id, tier, me0.level, Math.round(me0.hp / 20), me0.str, me0.vit, Object.values(me0.equip || {}).map((x) => x?.id).join()].join('|');
+  const st = bossState(info.id) || {};
+  const key = [info.id, tier, me0.level, Math.round(me0.hp / 20), me0.str, me0.vit, me0.potions?.nho, me0.potions?.lon, Math.round((st.hp ?? -1) / 50),
+    Object.values(me0.equip || {}).map((x) => x?.id).join()].join('|');
   if (winCache.has(key)) return winCache.get(key);
   const G = window.TLGame;
-  let w = 0;
-  for (let i = 0; i < 40; i++) {
-    const c = JSON.parse(JSON.stringify(me0));
-    if (G.fight(c, G.monster(S.town.index, +info.id.split('-')[1], tier)).win) w++;
-  }
-  const r = w / 40;
+  const bs = st.hp != null ? { hp: st.hp, maxHp: st.maxHp, turn: st.turn || 0 } : {};
+  const r = G.estimateBoss(me0, G.monster(S.town.index, +info.id.split('-')[1], tier), bs, 16);
   if (winCache.size > 50) winCache.clear();
   winCache.set(key, r);
   return r;
@@ -581,6 +579,13 @@ function refreshMonsterLabels() {
       const T = window.TLGame.BOSS_TIERS[m.tier || 0];
       m.label.textContent = `👑 [${T.name}] ${m.info.name.replace(' (Boss)', '')} · Cấp ${m.info.lv}`;
       m.label.style.borderColor = T.color; m.label.style.color = T.color;
+      const st = bossState(m.typeId);
+      const frac = st && st.hp != null && st.maxHp ? st.hp / st.maxHp : 1;
+      const bar = document.createElement('span'); bar.className = 'bhp';
+      const fill = document.createElement('i'); fill.style.width = (frac * 100).toFixed(1) + '%'; bar.append(fill);
+      const num = document.createElement('small'); num.className = 'bhpn'; num.textContent = st && st.hp != null ? `${Math.round(st.hp).toLocaleString('vi-VN')} / ${st.maxHp.toLocaleString('vi-VN')}` : 'Máu đầy';
+      m.label.append(bar, num);
+      m.label.classList.toggle('enraged', frac < 0.3);
     } else m.label.textContent = `${m.info.name} · Cấp ${m.info.lv}`;
   }
 }
@@ -811,8 +816,13 @@ async function doFight(m) {
       }, t);
     }
     if (took) {
-      setTimeout(() => { m.obj.userData.atk = 1; sparks.emit(10, { x: me.x, y: player.position.y + 1.3, z: me.z, color: 0xff5a4a, speed: 3, life: 0.4, size: 0.13, gravity: 6 }); }, t + 150);
-      floatText('-' + took[1], 'hurt', top(player, 2.3), t + 150);
+      const ult = line.includes('tuyệt chiêu');
+      setTimeout(() => {
+        m.obj.userData.atk = 1;
+        sparks.emit(ult ? 46 : 10, { x: me.x, y: player.position.y + 1.3, z: me.z, color: ult ? 0xff2a1a : 0xff5a4a, speed: ult ? 7 : 3, life: ult ? 0.7 : 0.4, size: ult ? 0.24 : 0.13, gravity: 6, spread: ult ? 1 : 0.3 });
+        if (ult) { shake = 0.45; dust.emit(18, { x: me.x, y: player.position.y + 0.1, z: me.z, color: 0x5a3a2a, speed: 4, up: 0.2, life: 0.8, size: 0.6, gravity: -0.2, flat: true, spread: 0.5, opacity: 0.6 }); }
+      }, t + 150);
+      floatText((ult ? '💢 -' : '-') + took[1], ult ? 'ult' : 'hurt', top(player, 2.3), t + 150);
     }
     t += 260;
   }
@@ -829,6 +839,8 @@ async function doFight(m) {
       if (m.info.boss) { shake = 0.4; sparks.emit(120, { x: mp.x, y: mp.y + 1, z: mp.z, color: 0xffc94a, speed: 9, up: 0.6, life: 1.4, size: 0.24, gravity: 3, spread: 1.5 }); }
       if (x.levelUp) { floatText(`🎉 Cấp ${x.levelUp}!`, 'crit', top(player, 3), 700); levelUpFx(); }
       attackTarget = null; m.chargeAt = 0;
+    } else if (x.partial) {
+      m.chargeAt = 0; // boss chưa gục: giữ mục tiêu, đợt sau đánh tiếp
     } else {
       me.dead = 1; attackTarget = null; m.chargeAt = 0;
       dust.emit(20, { x: me.x, y: player.position.y + 0.3, z: me.z, color: 0x8a7a6a, speed: 1.8, life: 1, size: 0.5, gravity: -0.3, spread: 0.8, opacity: 0.6 });

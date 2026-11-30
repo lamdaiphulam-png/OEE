@@ -240,8 +240,11 @@ actions.hunt = (user, body, key) => {
   if (bs && bs.deadUntil > now) fail(`${G.TOWNS[ti].monsters[mIdx][0].replace(' (Boss)', '')} chưa hồi sinh, còn ${Math.ceil((bs.deadUntil - now) / 1000)} giây`);
   const foe = G.monster(ti, mIdx, bs ? bs.tier : 0);
   c.lastHunt = now;
-  const r = G.fight(c, foe);
+  if (bs && bs.hp != null && bs.lastHit && now - bs.lastHit > 10_000) bs.hp = Math.min(bs.maxHp, Math.round(bs.hp + bs.maxHp * 0.01 * ((now - bs.lastHit - 10_000) / 1000)));
+  const r = bs ? G.bossBout(c, foe, bs) : G.fight(c, foe);
+  if (bs) bs.lastHit = now;
   const out = { win: r.win, lines: r.lines, foe: foe.name, range: r.range };
+  if (bs) { out.bossHp = bs.hp; out.bossMax = bs.maxHp; out.bossTier = bs.tier; }
   if (r.win) {
     const lvGap = c.level - foe.lv;
     const penalty = lvGap > 5 ? Math.max(0.1, 1 - (lvGap - 5) * 0.15) : 1;
@@ -269,8 +272,10 @@ actions.hunt = (user, body, key) => {
     out.levelUp = ups.length ? c.level : 0;
     if (foe.boss) { c.bossKills++; chatPost('Hệ thống', `🐉 ${c.name} đã hạ gục Boss [${foe.tierName}] ${foe.name.replace(' (Boss)', '')}!`, 'system'); }
     if (ups.some((l) => l % 10 === 0)) chatPost('Hệ thống', `🌟 ${c.name} đã đạt cấp ${c.level}!`, 'system');
-  } else {
+  } else if (!bs || r.dead) {
     out.death = G.die(c);
+  } else {
+    out.partial = true; // boss chưa gục: đánh tiếp đợt sau
   }
   save();
   return { result: out, state: stateFor(u) };

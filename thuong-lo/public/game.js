@@ -142,10 +142,10 @@ const itemId = () => Date.now().toString(36) + (itemSeq++).toString(36) + Math.r
 // Mỗi lần hồi sinh, boss mang một cấp bậc ngẫu nhiên: càng hiếm càng mạnh, rơi càng nhiều đồ xịn.
 // weights: tỉ lệ độ hiếm từng món (Thường, Tốt, Hiếm, Sử thi, Hoàng kim, Huyền thoại, Thần thoại).
 const BOSS_TIERS = [
-  { id: 0, name: 'Tinh anh', chance: 60, hp: 3, atk: 1.3, reward: 6, items: 2, scale: 1.0, color: '#ff5a4a', weights: [0, 0, 45, 35, 17, 3, 0] },
-  { id: 1, name: 'Khổng lồ', chance: 27, hp: 4.2, atk: 1.4, reward: 9, items: 3, scale: 1.4, color: '#ff9a2e', weights: [0, 0, 25, 38, 28, 8, 1] },
-  { id: 2, name: 'Hoàng kim', chance: 10, hp: 5.5, atk: 1.55, reward: 14, items: 3, scale: 1.2, color: '#ffd24a', weights: [0, 0, 0, 35, 40, 20, 5] },
-  { id: 3, name: 'Thần thú', chance: 3, hp: 7.5, atk: 1.75, reward: 22, items: 4, scale: 1.6, color: '#ff4fd8', weights: [0, 0, 0, 15, 40, 32, 13] },
+  { id: 0, name: 'Tinh anh', chance: 60, hp: 20, atk: 1.05, def: 1.3, reward: 14, items: 2, scale: 1.0, color: '#ff5a4a', weights: [0, 0, 45, 35, 17, 3, 0] },
+  { id: 1, name: 'Khổng lồ', chance: 27, hp: 32, atk: 1.2, def: 1.5, reward: 24, items: 3, scale: 1.4, color: '#ff9a2e', weights: [0, 0, 25, 38, 28, 8, 1] },
+  { id: 2, name: 'Hoàng kim', chance: 10, hp: 48, atk: 1.35, def: 1.7, reward: 38, items: 3, scale: 1.2, color: '#ffd24a', weights: [0, 0, 0, 35, 40, 20, 5] },
+  { id: 3, name: 'Thần thú', chance: 3, hp: 70, atk: 1.55, def: 2.0, reward: 60, items: 4, scale: 1.6, color: '#ff4fd8', weights: [0, 0, 0, 15, 40, 32, 13] },
 ];
 function rollBossTier() {
   let x = Math.random() * BOSS_TIERS.reduce((a, t) => a + t.chance, 0);
@@ -256,7 +256,7 @@ function monster(townIdx, mIdx, tier = 0) {
     id: `${townIdx}-${mIdx}`, name, lv, boss, tier: boss ? T.id : undefined, tierName: boss ? T.name : undefined,
     hp: Math.round((25 + lv * 20 + lv * lv * 1.6) * (boss ? T.hp : 1)),
     atk: Math.round((5 + lv * 4 + lv * lv * 0.05) * (boss ? T.atk : 1)),
-    def: Math.round(lv * 1.7 * (boss ? 1 + T.id * 0.15 : 1)),
+    def: Math.round(lv * 1.7 * (boss ? T.def : 1)),
     xp: Math.round((12 + lv * lv * 1.3 + lv * 6) * (boss ? T.reward : 1)),
     gold: Math.round((4 + lv * 2.5) * (boss ? T.reward * 1.3 : 1)),
   };
@@ -328,6 +328,55 @@ function gainXp(c, amount) {
 }
 
 // Đánh tự động theo lượt. Trả về kết quả và vài dòng diễn biến.
+// Đánh boss theo từng đợt (tối đa 6 hiệp). Máu boss lưu trong bs.hp, đánh nhiều đợt mới hạ được.
+// Boss có tuyệt chiêu mỗi 4 hiệp (x2,2) và nổi giận khi dưới 30% máu (+30% sức đánh).
+const BOSS_BOUT_ROUNDS = 6;
+function bossBout(c, foe, bs, rounds = BOSS_BOUT_ROUNDS) {
+  const s = stats(c);
+  if (bs.hp == null) { bs.maxHp = foe.hp; bs.hp = foe.hp; bs.turn = 0; }
+  const lines = [];
+  const opening = bs.hp >= bs.maxHp; // đánh trước từ xa chỉ được ở lần mở màn
+  const ranged = c.cls === 'cung' ? '🏹 Bắn từ xa, ' : c.cls === 'dao' ? '🔮 Phép từ xa, ' : '';
+  let r = 0;
+  while (r < rounds && bs.hp > 0 && c.hp > 0) {
+    r++;
+    const crit = Math.random() < s.crit;
+    const dmg = Math.round(Math.max(1, s.atk - foe.def * 0.5 * (1 - s.pierce)) * rand(0.85, 1.15) * (crit ? s.critMul : 1));
+    bs.hp = Math.max(0, bs.hp - dmg);
+    if (s.steal) c.hp = Math.min(s.maxHp, c.hp + dmg * s.steal);
+    const far = r <= (opening ? s.range : Math.min(1, s.range)); // đánh xa: mỗi đợt giãn khoảng cách được 1 hiệp
+    if (lines.length < 8 && (r <= 3 || crit)) lines.push(`${crit ? '💥 Chí mạng! ' : ''}${far ? ranged : 'Bạn '}gây ${dmg} sát thương.`);
+    if (bs.hp <= 0 || far) continue;
+    bs.turn = (bs.turn || 0) + 1;
+    const skill = bs.turn % 4 === 0, enraged = bs.hp < bs.maxHp * 0.3;
+    const taken = Math.round(Math.max(1, foe.atk * (enraged ? 1.3 : 1) * (skill ? 2.2 : 1) - s.def * 0.6) * rand(0.85, 1.15));
+    c.hp -= taken;
+    if (skill && lines.length < 8) lines.push(`💢 ${foe.name.replace(' (Boss)', '')} tung tuyệt chiêu${enraged ? ' (nổi giận)' : ''}, đánh trả ${taken}.`);
+    else if (lines.length < 8 && r <= 3) lines.push(`${foe.name.replace(' (Boss)', '')}${enraged ? ' nổi giận' : ''} đánh trả ${taken}.`);
+  }
+  if (c.hp < 0) c.hp = 0;
+  return { win: bs.hp <= 0 && c.hp > 0, dead: c.hp <= 0, rounds: r, lines, range: opening ? s.range : Math.min(1, s.range) };
+}
+
+// Ước tính tỉ lệ hạ được boss (có uống bình máu giữa các đợt như chế độ tự săn), dùng để hiện trên nút boss.
+function estimateBoss(c0, foe, bs0, sims = 24) {
+  let wins = 0;
+  for (let k = 0; k < sims; k++) {
+    const c = JSON.parse(JSON.stringify(c0)), bs = { ...bs0 };
+    const pots = { ...(c.potions || {}) };
+    let won = false;
+    for (let b = 0; b < 400; b++) {
+      const mx = stats(c).maxHp;
+      if (c.hp < mx * 0.35) { const p = pots.nho > 0 ? 'nho' : pots.lon > 0 ? 'lon' : null; if (p) { pots[p]--; c.hp = Math.min(mx, c.hp + mx * POTIONS[p].heal); } }
+      const r = bossBout(c, foe, bs);
+      if (r.win) { won = true; break; }
+      if (r.dead) break;
+    }
+    if (won) wins++;
+  }
+  return wins / sims;
+}
+
 function fight(c, foe, bonusPower = 0) {
   const s = stats(c);
   const atk = s.atk * (1 + bonusPower);
@@ -368,7 +417,7 @@ function die(c) {
 
 const api = {
   RARITIES, SLOTS, SLOT_IDS, BAG_SIZE, CHEST_SIZE, makeItem, rollDrop, rollDrops, rollRarity, ensureGear, gearTotals,
-  CLASS_SLOTS, MON_ICONS, BOSS_RESPAWN_MS, classItemName, BOSS_TIERS, rollBoss,
+  CLASS_SLOTS, MON_ICONS, BOSS_RESPAWN_MS, classItemName, BOSS_TIERS, rollBoss, bossBout, estimateBoss, BOSS_BOUT_ROUNDS,
   CLASSES, GOODS, TOWNS, WEAPONS, ARMORS, CARAVANS, GUARDS, POTIONS, MAX_LEVEL, HUNT_COOLDOWN_MS,
   DEFAULT_SETTINGS, rand, clamp, xpToNext, townIndex, monster, newCharacter, stats, cargoCount,
   addLog, regen, xpMul, gainXp, fight, die,

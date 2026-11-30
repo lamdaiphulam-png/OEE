@@ -62,7 +62,15 @@ try {
   { const sp = (await api('/api/state', null, token)).me.statPoints; await api('/api/stat', { stat: 'str', n: Math.floor(sp / 2) }, token); await api('/api/stat', { stat: 'vit', n: sp - Math.floor(sp / 2) }, token); }
   await api('/api/admin/player', { username: 'ci_test', action: 'potions', value: 50 }, adm);
   await sleep(1200);
-  const br = await api('/api/hunt', { monster: '1-3', autoPotion: true }, token);
+  // Boss nhiều máu: đánh nhiều đợt, máu boss giữ lại giữa các đợt.
+  let br = null, bouts = 0, sawPartial = false, prevHp = Infinity, hpDrops = true;
+  for (; bouts < 40; bouts++) {
+    br = await api('/api/hunt', { monster: '1-3', autoPotion: true }, token);
+    if (br.result.partial) { sawPartial = true; if (!(br.result.bossHp < prevHp)) hpDrops = false; prevHp = br.result.bossHp; }
+    if (br.result.win || br.result.death) break;
+    await sleep(1150);
+  }
+  check(sawPartial && hpDrops, `boss phải đánh nhiều đợt, máu boss giảm dần (${bouts + 1} đợt)`);
   check(br.result.win && br.result.items.length >= 2 && br.result.items.every((x) => x.rarity >= 2) && br.result.bossTier >= 0, 'boss có cấp bậc, rơi từ 2 món, từ xanh dương trở lên');
   const bst = (await api('/api/state', null, token)).me.bosses['1-3'];
   check(bst && bst.deadUntil > Date.now() && Number.isFinite(bst.x), 'máy chủ giữ vị trí và thời gian hồi sinh boss');
