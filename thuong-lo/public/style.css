@@ -618,3 +618,72 @@ tr:last-child td{border-bottom:0}
 
 .lr-plan{margin:8px 0 2px;font-size:.8rem;font-weight:700;color:var(--fg);background:var(--surface);border-radius:8px;padding:6px 8px;border:1px dashed var(--line)}
 .wl.rank{border:1px solid;font-size:11.5px}
+
+/* ===== Kiểu nhập vai cổ điển: khung viền vàng, chữ tên viền đen, số sát thương đỏ to ===== */
+.wl{background:transparent;padding:1px 4px;font-family:Tahoma,Verdana,sans-serif;font-weight:700;color:#fff;
+  text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 0 3px #000}
+.wl.me{color:#ffc84a} .wl.other{color:#8fe8ff}
+.wl .hpb{height:4px;border-radius:0;border:1px solid #000;box-sizing:content-box;background:#e0241a}
+.wl.boss,.wl.rank{text-shadow:0 1px 2px #000}
+.float{font-family:Georgia,'Times New Roman',serif;font-weight:900}
+.float.dmg{color:#ff2a1a;font-size:26px;-webkit-text-stroke:1px #4a0000;text-shadow:0 2px 0 #4a0000,0 0 6px rgba(0,0,0,.7);animation:dmgpop .35s ease-out}
+.float.crit{color:#ffd23a;font-size:32px;-webkit-text-stroke:1px #6a2a00;text-shadow:0 2px 0 #6a2a00,0 0 10px rgba(255,120,0,.8);animation:dmgpop .4s ease-out}
+.float.hurt{color:#ff7ad0;font-size:22px;-webkit-text-stroke:1px #3a0030;animation:dmgpop .3s ease-out}
+@keyframes dmgpop{0%{scale:1.9}60%{scale:.92}100%{scale:1}}
+
+.world-card.full .gh{--gold:#d9a83c;--gold2:#f5dc8a;--frame:linear-gradient(180deg,#4a3418,#21160a)}
+.world-card.full .gh-me{padding:5px 8px 5px 5px;border:2px solid var(--gold);border-radius:6px;background:var(--frame);
+  box-shadow:inset 0 0 0 1px #6a4a1a,0 0 0 1px #1a1006,0 3px 8px rgba(0,0,0,.6)}
+.world-card.full .gh-ava{width:50px;height:50px;border-radius:6px;border:2px solid var(--gold2);background:radial-gradient(circle at 40% 35%,#b8863a,#4a1a12)}
+.world-card.full .gh-lv{border-radius:3px;background:#1a1006;border-color:var(--gold)}
+.world-card.full .gh-bar{border-radius:0;border:1px solid #000;box-shadow:0 0 0 1px #8a6a2a;background:#120a04}
+.world-card.full .gh-bar.hp{height:14px} .world-card.full .gh-bar.hp i{background:linear-gradient(180deg,#ff6a5a 0%,#d01a14 45%,#7a0a08 100%)}
+.world-card.full .gh-bar.xp{height:11px} .world-card.full .gh-bar.xp i{background:linear-gradient(180deg,#8ac8ff 0%,#2a6ad8 45%,#12306a 100%)}
+.world-card.full .gh-bar.xp span{line-height:11px;font-size:.6rem}
+.world-card.full .gh-name{color:#ffe7a0;font-family:Tahoma,Verdana,sans-serif}
+/* bản đồ nhỏ vuông có thanh tiêu đề */
+.gh-mapbox{position:absolute;right:max(10px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));width:clamp(120px,17vw,180px);
+  border:2px solid var(--gold);border-radius:4px;background:#1a1006;box-shadow:inset 0 0 0 1px #6a4a1a,0 3px 8px rgba(0,0,0,.6);overflow:hidden}
+.gh-mapt{background:linear-gradient(180deg,#f5dc8a,#b8862a);color:#2a1806;font-size:.68rem;font-weight:800;padding:1px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:Tahoma,Verdana,sans-serif;text-shadow:none}
+.world .gh-mapbox .gh-map{position:static;display:block;width:100%;height:auto;aspect-ratio:1;border-radius:0;opacity:1;border-top:1px solid #6a4a1a}
+.world-card.full .gh-track{top:calc(max(8px,env(safe-area-inset-top)) + clamp(140px,19vw,206px));width:clamp(180px,22vw,260px)}
+.world-card.full .gh-tr{border:1px solid rgba(217,168,60,.5);border-left:3px solid var(--gold);background:rgba(26,16,6,.7)}
+/* nút kỹ năng ô vuông viền vàng */
+.world-card.full .gh-act button{border-radius:6px;border:2px solid var(--gold);background:linear-gradient(180deg,#3a2a18,#120a04);
+  box-shadow:inset 0 0 0 1px #6a4a1a,0 2px 5px rgba(0,0,0,.6)}
+.world-card.full .gh-sk::after{border-radius:4px}
+.world-card.full .gh-atk{border-radius:50%!important;border:3px solid var(--gold2)!important;background:radial-gradient(circle at 40% 35%,#d8603a,#5a1210)!important}
+.world-card.full .gh-round{border-radius:50%!important}
+.world-card.full .gh-mb{border-radius:5px;border:2px solid var(--gold);background:linear-gradient(180deg,#3a2a18,#120a04);box-shadow:inset 0 0 0 1px #6a4a1a}
+.world-card.full .gh-exp{height:12px;border-top:2px solid var(--gold);background:#120a04}
+.world-card.full .gh-exp i{background:linear-gradient(180deg,#f8e070,#c88a1a)}
+.world-card.full .gh-exp span{line-height:12px;font-size:.6rem}
+@media (orientation:landscape){
+  /* thanh kỹ năng nằm giữa đáy màn hình, dưới là thanh menu, như game nhập vai trên máy tính */
+  .world-card.full .gh-act{left:0;right:0;width:auto;bottom:14px;height:150px}
+  .world-card.full .gh-sk,.world-card.full .gh-pot{width:44px;height:44px;bottom:50px;right:auto}
+  .world-card.full .gh-sk{font-size:1.3rem}
+  .world-card.full .gh-sk0{left:calc(50% - 184px)} .world-card.full .gh-sk1{left:calc(50% - 138px)} .world-card.full .gh-sk2{left:calc(50% - 92px)}
+  .world-card.full .gh-sk3{left:calc(50% - 46px)} .world-card.full .gh-sk4{left:50%} .world-card.full .gh-sk5{left:calc(50% + 46px)}
+  .world-card.full .gh-p1{left:calc(50% + 96px)} .world-card.full .gh-p2{left:calc(50% + 142px)}
+  .world-card.full .gh-atk{right:max(16px,env(safe-area-inset-right));bottom:4px;width:82px;height:82px}
+  .world-card.full .gh-auto{right:calc(max(16px,env(safe-area-inset-right)) + 92px);bottom:2px}
+  .world-card.full .gh-boss{right:calc(max(16px,env(safe-area-inset-right)) + 88px);bottom:54px}
+  .world-card.full .gh-menu{top:auto;right:auto;left:50%;transform:translateX(-50%);bottom:16px;gap:3px;padding:3px 5px;border:2px solid var(--gold);border-radius:6px;background:var(--frame)}
+  .world-card.full .gh-mb{width:42px;height:40px}
+  .world-card.full .gh-mb span{font-size:1.05rem}
+  .world-card.full .gh-mb small{font-size:.46rem}
+  .world-card.full .gh-chat{left:max(10px,env(safe-area-inset-left));transform:none;bottom:calc(40px + clamp(110px,15vw,150px) + 12px);width:clamp(200px,28vw,340px)}
+}
+@media (orientation:landscape) and (max-height:480px){
+  .gh-mapbox{width:112px}
+  .world-card.full .gh-me{padding:3px 6px 3px 3px}
+  .world-card.full .gh-ava{width:40px;height:40px;font-size:1.4rem}
+  .world-card.full .gh-joy{bottom:22px;width:104px}
+  .world-card.full .gh-chat{bottom:136px;width:30vw}
+}
+@media (orientation:portrait){
+  .world-card.full .gh-mapbox{top:calc(max(8px,env(safe-area-inset-top)) + 0px);width:110px}
+  .world-card.full .gh-menu{top:auto;bottom:250px;right:max(10px,env(safe-area-inset-right))}
+  .world-card.full .gh-track{top:160px}
+}
