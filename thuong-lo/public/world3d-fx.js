@@ -453,3 +453,100 @@ export function makeComposer(renderer, scene, camera) {
   composer.addPass(new OutputPass());
   return { composer, bloom };
 }
+
+// Vân cỏ phủ mặt đất: nền gần trắng với nét lá sáng/tối, nhân với màu đỉnh của địa hình.
+// lush = đồng cỏ xanh (thêm nét vàng, nét xanh đậm như cỏ vẽ tay).
+export function groundDetailTexture(lush, rand) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d');
+  x.fillStyle = '#e6e6e6'; x.fillRect(0, 0, 256, 256);
+  // loang mảng lớn
+  for (let i = 0; i < 40; i++) {
+    const px = rand() * 256, py = rand() * 256, r = 20 + rand() * 50, v = 205 + rand() * 50;
+    const g = x.createRadialGradient(px, py, 0, px, py, r);
+    g.addColorStop(0, `rgba(${v},${v},${v},.5)`); g.addColorStop(1, `rgba(${v},${v},${v},0)`);
+    x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2);
+  }
+  // nét lá ngắn
+  const n = lush ? 2600 : 1200;
+  x.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const px = rand() * 256, py = rand() * 256, len = (lush ? 3 : 2) + rand() * (lush ? 6 : 4), a = -Math.PI / 2 + (rand() - 0.5) * 1.1;
+    const t = rand();
+    x.strokeStyle = lush
+      ? (t < 0.45 ? `rgba(140,${150 + rand() * 30 | 0},110,.55)` : t < 0.8 ? `rgba(255,255,${200 + rand() * 55 | 0},.6)` : 'rgba(255,240,170,.55)')
+      : (t < 0.5 ? 'rgba(170,170,170,.35)' : 'rgba(255,255,255,.35)');
+    x.lineWidth = 0.8 + rand() * 1.2;
+    x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * len, py + Math.sin(a) * len); x.stroke();
+    // vẽ lặp ở mép để ảnh liền mạch khi lặp
+    if (px < 10 || py < 10) { x.beginPath(); x.moveTo(px + (px < 10 ? 256 : 0), py + (py < 10 ? 256 : 0)); x.lineTo(px + (px < 10 ? 256 : 0) + Math.cos(a) * len, py + (py < 10 ? 256 : 0) + Math.sin(a) * len); x.stroke(); }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// Bụi cỏ cao: hai tấm cắt chéo có ảnh lá (alpha), lay theo gió.
+const grassUniforms = { uTime: { value: 0 } };
+export function animateGrass(t) { grassUniforms.uTime.value = t; }
+function bladeTexture() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const x = c.getContext('2d');
+  for (let i = 0; i < 22; i++) {
+    const bx = 64 + (Math.random() - 0.5) * 70, h = 60 + Math.random() * 64, lean = (Math.random() - 0.5) * 50, w = 3 + Math.random() * 4;
+    const g = x.createLinearGradient(0, 128, 0, 128 - h);
+    g.addColorStop(0, '#2f5a1c'); g.addColorStop(0.55, '#6fae3c'); g.addColorStop(1, '#d8eb8a');
+    x.fillStyle = g;
+    x.beginPath(); x.moveTo(bx - w, 128); x.quadraticCurveTo(bx + lean * 0.3, 128 - h * 0.6, bx + lean, 128 - h); x.quadraticCurveTo(bx + lean * 0.3 + w * 0.4, 128 - h * 0.55, bx + w, 128); x.closePath(); x.fill();
+  }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
+}
+export function tallGrass(kind, heightAt, rand, density = 1) {
+  const cfg = { city: [0x9fdc6a, 900], island: [0x8fd06a, 600], port: [0xb8c878, 300], oasis: [0xb0c870, 260], relic: [0xc8d070, 380] }[kind];
+  if (!cfg) return null;
+  const n = Math.round(cfg[1] * density);
+  const p1 = new THREE.PlaneGeometry(1.4, 1.1).translate(0, 0.55, 0);
+  // gộp hai tấm, giữ toạ độ ảnh; pháp tuyến hướng lên để bụi cỏ sáng đều như cỏ vẽ
+  const parts = [p1, p1.clone().rotateY(Math.PI / 2)].map((g) => g.toNonIndexed());
+  const geo = new THREE.BufferGeometry();
+  for (const k of ['position', 'uv']) {
+    const sz = parts[0].attributes[k].itemSize;
+    geo.setAttribute(k, new THREE.BufferAttribute(new Float32Array([...parts[0].attributes[k].array, ...parts[1].attributes[k].array]), sz));
+  }
+  const nn = new Float32Array(geo.attributes.position.count * 3); for (let i = 1; i < nn.length; i += 3) nn[i] = 1;
+  geo.setAttribute('normal', new THREE.BufferAttribute(nn, 3));
+  const mat = new THREE.MeshStandardMaterial({ map: bladeTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 1, color: 0xffffff });
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = grassUniforms.uTime;
+    sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+      `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+      float ph = instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.5;
+      #else
+      float ph = 0.0;
+      #endif
+      float sw = position.y * position.y;
+      transformed.x += sin(uTime * 1.8 + ph) * 0.16 * sw;
+      transformed.z += cos(uTime * 1.3 + ph) * 0.08 * sw;`);
+  };
+  const im = new THREE.InstancedMesh(geo, mat, n);
+  const mx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3();
+  const base = new THREE.Color(cfg[0]), col = new THREE.Color();
+  let k = 0;
+  for (let i = 0; i < n * 3 && k < n; i++) {
+    // gom thành từng đám như bãi cỏ thật
+    const a = rand() * Math.PI * 2, r = 18 + rand() * 42;
+    const x = Math.cos(a) * r + (rand() - 0.5) * 3, z = Math.sin(a) * r + (rand() - 0.5) * 3;
+    if (Math.sin(x * 0.35) + Math.cos(z * 0.29) < -0.2) continue;
+    const sc = 0.7 + rand() * 0.9;
+    e.set(0, rand() * 6.28, 0); q.setFromEuler(e); s.set(sc, sc * (0.8 + rand() * 0.5), sc); p.set(x, heightAt(x, z) - 0.03, z);
+    im.setMatrixAt(k, mx.compose(p, q, s));
+    col.copy(base).offsetHSL((rand() - 0.5) * 0.05, 0, (rand() - 0.5) * 0.14); im.setColorAt(k, col);
+    k++;
+  }
+  im.count = k;
+  im.receiveShadow = true;
+  return im;
+}

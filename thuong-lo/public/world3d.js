@@ -29,7 +29,7 @@ renderer.toneMappingExposure = 1.0;
 box.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 700);
+const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 700);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x80604a, 0.55);
 const sun = new THREE.DirectionalLight(0xffffff, 2.8);
 sun.castShadow = true;
@@ -52,7 +52,7 @@ let S = null;
 
 // ---------- Chủ đề từng thành ----------
 const THEMES = {
-  donglac:   { g1: 0x8fb35f, g2: 0x6f9447, sky: 0xbcd8f0, fog: 0xd4e6f2, sunC: 0xfff3d6, kind: 'city',   wall: 0xf3e3c3, roof: 0xb3262e, hills: 1.6 },
+  donglac:   { g1: 0x7fc24a, g2: 0x5a9a30, sky: 0xbcd8f0, fog: 0xd4e6f2, sunC: 0xfff3d6, kind: 'city',   wall: 0xf3e3c3, roof: 0xb3262e, hills: 1.6 },
   ngocmon:   { g1: 0xd8b676, g2: 0xc49a58, sky: 0xf2dcae, fog: 0xead2a0, sunC: 0xfff0cf, kind: 'fort',   wall: 0xc8a26a, roof: 0x7a5434, hills: 2.2 },
   luctuyen:  { g1: 0xe6c483, g2: 0xd2a861, sky: 0xf8dca5, fog: 0xf1d49c, sunC: 0xffe9bd, kind: 'oasis',  wall: 0xead2a6, roof: 0x3f8a7d, hills: 2.6 },
   hongthach: { g1: 0xb8613f, g2: 0x8e4029, sky: 0xeaa87e, fog: 0xe2a27a, sunC: 0xffd6ae, kind: 'canyon', wall: 0xb25a3d, roof: 0x6b2a1d, hills: 3.4 },
@@ -427,7 +427,9 @@ function buildTown(id) {
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
   geo.computeVertexNormals();
-  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true, envMapIntensity: 0.4 }));
+  const lush = ['city', 'island', 'relic'].includes(T.kind);
+  const gtex = FX.groundDetailTexture(lush, rand); gtex.repeat.set(lush ? 70 : 50, lush ? 70 : 50);
+  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: gtex, roughness: 0.95, envMapIntensity: 0.4 }));
   ground.receiveShadow = true; ground.userData.ground = true;
   g.add(ground);
 
@@ -594,6 +596,7 @@ function buildTown(id) {
   }
   if (!['city', 'snow', 'cloud', 'volcano', 'relic', 'tomb'].includes(T.kind)) place((x, z) => camelStatue(x, z), 3, 10, 18);
   if (!OFF.includes('scatter')) g.add(FX.scatterGround(T.kind, heightAt, rand, HIGH ? 1 : 0.45));
+  if (!OFF.includes('grass')) { const tg = FX.tallGrass(T.kind, heightAt, rand, HIGH ? 1 : 0.5); if (tg) g.add(tg); }
   noSmallShadows(g, 0.3);
   g.userData.flags = []; g.traverse((o) => { if (o.userData.flag !== undefined) g.userData.flags.push(o); });
   clouds = FX.makeClouds(T.kind, rand);
@@ -608,7 +611,7 @@ let moveTarget = null, attackTarget = null, fighting = false, lastHuntAt = 0;
 let monsters = [];
 const others = new Map();
 const floats = [];
-let yaw = 0.0, pitch = 0.34, dist = 11.5;
+let yaw = 0.0, pitch = 0.78, dist = 15;
 const keys = {};
 let ring = null;
 
@@ -875,7 +878,7 @@ function enterTown(id) {
   ambient.p.uniforms.scale.value = sparks.uniforms.scale.value;
   if (!OFF.includes('ambient')) scene.add(ambient.p.points);
   me.x = rnd(-3.5, 3.5); me.z = rnd(2.2, 4); me.ry = Math.PI; moveTarget = attackTarget = null; fighting = false;
-  yaw = theme.kind === 'port' || theme.kind === 'island' ? Math.PI : 0; pitch = 0.34; dist = 11.5;
+  yaw = theme.kind === 'port' || theme.kind === 'island' ? Math.PI : 0; pitch = 0.78; dist = 15;
   buildPlayer();
   buildMonsters();
   loadOthers();
@@ -1383,7 +1386,8 @@ const hud = (() => {
   const town = el('div', 'gh-town', info);
   const fxRow = el('div', 'gh-fx', info);
   // bản đồ nhỏ
-  const mm = el('canvas', 'gh-map', root); mm.width = mm.height = 150;
+  const mapBox = el('div', 'gh-mapbox', root); const mmT = el('div', 'gh-mapt', mapBox);
+  const mm = el('canvas', 'gh-map', mapBox); mm.width = mm.height = 150;
   // menu góc phải
   const menu = el('div', 'gh-menu', root);
   const go = (tab) => { exitFull(); setTimeout(() => document.querySelector(`[data-tab="${tab}"]`)?.click(), 30); };
@@ -1425,7 +1429,7 @@ const hud = (() => {
   joyEl.addEventListener('pointermove', (e) => { if (e.pointerId === jid) jmove(e); });
   const jend = (e) => { if (e.pointerId !== jid) return; jid = null; joy.active = false; joy.x = joy.y = 0; knob.style.transform = ''; };
   joyEl.addEventListener('pointerup', jend); joyEl.addEventListener('pointercancel', jend);
-  return { root, ava, lvB, nm, hpI, hpT, xpI, xpT, town, fxRow, mm, track, chat, sk, pot1, pot2, autoB, bossB, expI, expT };
+  return { root, ava, lvB, nm, hpI, hpT, xpI, xpT, town, fxRow, mm, mmT, track, chat, sk, pot1, pot2, autoB, bossB, expI, expT };
 })();
 
 const chatLines = [];
@@ -1476,6 +1480,7 @@ function updateHud(dt) {
     hud.xpI.style.width = xpp.toFixed(1) + '%'; hud.xpT.textContent = `KN ${xpp.toFixed(1)}%`;
     hud.expI.style.width = xpp.toFixed(1) + '%'; hud.expT.textContent = `KN ${xpp.toFixed(1)}% · ${Math.floor(M.gold).toLocaleString('vi-VN')} vàng`;
     hud.town.textContent = `📍 ${S.town.name}`;
+    hud.mmT.textContent = `${S.town.name}  ${Math.round(me.x)},${Math.round(me.z)}`;
     // hiệu ứng kỹ năng đang có
     const fxs = G.skillsOf(M.cls).map((s) => [s, window.tlSkillActive?.(s)]).filter(([, on]) => on);
     hud.fxRow.textContent = fxs.map(([s, on]) => `${s.icon} ${on}`).join('  ');
@@ -1517,8 +1522,9 @@ function updateHud(dt) {
 function drawMiniMap() {
   const c = hud.mm.getContext('2d'), W2 = c.canvas.width, R = W2 / 2, sc = R / 42;
   c.clearRect(0, 0, W2, W2);
-  c.save(); c.beginPath(); c.arc(R, R, R - 2, 0, Math.PI * 2); c.clip();
-  c.fillStyle = 'rgba(30,22,16,.78)'; c.fillRect(0, 0, W2, W2);
+  c.save(); c.beginPath(); c.rect(0, 0, W2, W2); c.clip();
+  const gc = new THREE.Color(theme?.g1 || 0x7fc24a);
+  c.fillStyle = `rgba(${gc.r * 255 | 0},${gc.g * 255 | 0},${gc.b * 255 | 0},.92)`; c.fillRect(0, 0, W2, W2);
   const P = (x, z) => [R + (x - me.x) * sc * 1.6, R + (z - me.z) * sc * 1.6];
   // sân, tường
   let [cx, cz] = P(0, 0);
@@ -1536,7 +1542,6 @@ function drawMiniMap() {
   c.translate(R, R); c.rotate(-me.ry + Math.PI);
   c.fillStyle = '#ffe27a'; c.beginPath(); c.moveTo(0, -8); c.lineTo(6, 6); c.lineTo(0, 3); c.lineTo(-6, 6); c.closePath(); c.fill();
   c.restore();
-  c.strokeStyle = 'rgba(255,220,150,.8)'; c.lineWidth = 2; c.beginPath(); c.arc(R, R, R - 2, 0, Math.PI * 2); c.stroke();
 }
 
 // ---------- Vòng lặp ----------
@@ -1688,7 +1693,7 @@ function tick() {
   updateHud(dt);
   sparks.update(dt); dust.update(dt); updateBeams(dt, t);
   if (ambient) ambient.update(dt, t, me.x, me.z);
-  FX.animateWater(dt);
+  FX.animateWater(dt); FX.animateGrass(t);
   if (clouds) FX.animateClouds(clouds, dt);
   for (const c of townGroup.children) for (const k of c.children) if (k.userData.flicker !== undefined) k.material.opacity = 0.45 + Math.sin(t * 9 + k.userData.flicker) * 0.06 + Math.sin(t * 23 + k.userData.flicker) * 0.04;
 
