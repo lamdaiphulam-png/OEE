@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khoá Màn TV</title>
+<style>
+:root{color-scheme:dark;--bg:#12202b;--card:#1b2e3c;--line:#345064;--text:#eef4f8;--dim:#a9bdca;--gold:#f2b84b;--red:#c9473a;--green:#23845a}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0 auto;padding:16px 16px 80px;max-width:520px;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif}
+h1{font-size:20px;margin:0 0 12px}
+h2{font-size:17px;margin:0 0 10px}
+section{background:var(--card);border-radius:12px;padding:16px;margin-bottom:14px}
+button,input,select{font:inherit;color:inherit;background:#26404f;border:1px solid var(--line);border-radius:9px;min-height:46px;padding:8px 12px}
+button{cursor:pointer;touch-action:manipulation}
+button:active{filter:brightness(1.3)}
+button:disabled{opacity:.45}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input{width:100%;background:#0e1a23}
+label{display:block;color:var(--dim);font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+.row+.row,.gap{margin-top:10px}
+#state{font-size:26px;font-weight:700}
+#detail{color:var(--dim);margin-bottom:14px}
+.big{width:100%;min-height:62px;font-size:20px;font-weight:700;border:0}
+.lock{background:var(--red)}.unlock{background:var(--green)}
+.warn{background:#4a3a14;border:1px solid var(--gold)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:280px;margin:0 auto 12px}
+.pad button{min-height:60px;font-size:22px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:10px 0}
+.days button{padding:0}
+.days [aria-pressed=true]{background:var(--gold);color:#12202b;border-color:var(--gold)}
+#apps{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#apps button{overflow-wrap:anywhere}
+#toast{position:fixed;left:16px;right:16px;bottom:16px;max-width:488px;margin:auto;background:#fff;color:#12202b;border-radius:9px;padding:12px 16px}
+.dim{color:var(--dim);font-size:14px;margin:8px 0 0}
+</style>
+</head>
+<body>
+<h1>Khoá Màn TV</h1>
+
+<form id="login" hidden>
+  <section>
+    <label for="pin">Mã PIN đã tạo trên TV</label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8" required>
+    <button class="big unlock gap">Kết nối</button>
+  </section>
+</form>
+
+<main id="main" hidden>
+  <section id="offline" class="warn" role="alert" hidden>Không kết nối được TV. Kiểm tra TV đang bật và điện thoại dùng cùng Wi-Fi.</section>
+  <section id="needCover" class="warn" hidden>TV chưa cấp quyền nên chưa khoá được. Mở ứng dụng Khoá Màn TV trên TV để cấp quyền.</section>
+
+  <section>
+    <div id="state" aria-live="polite">Đang kết nối…</div>
+    <div id="detail"></div>
+    <button id="toggle" class="big lock" disabled>Khoá TV ngay</button>
+    <h2 class="gap" id="timerTitle">Cho xem thêm rồi tự khoá</h2>
+    <div class="row" id="timers">
+      <button data-min="15">15 phút</button><button data-min="30">30 phút</button>
+      <button data-min="60">1 giờ</button><button data-min="120">2 giờ</button>
+    </div>
+    <button id="cancel" class="gap" hidden>Huỷ hẹn giờ</button>
+  </section>
+
+  <section>
+    <h2>Điều khiển</h2>
+    <div class="pad">
+      <button data-key="back" aria-label="Quay lại">↩</button><button data-key="up" aria-label="Lên">▲</button><button data-key="home" aria-label="Trang chủ">⌂</button>
+      <button data-key="left" aria-label="Trái">◀</button><button data-key="ok">OK</button><button data-key="right" aria-label="Phải">▶</button>
+      <span></span><button data-key="down" aria-label="Xuống">▼</button><span></span>
+    </div>
+    <div class="row">
+      <button data-key="voldown" aria-label="Giảm âm lượng">Âm −</button><button data-key="mute" id="mute">Tắt tiếng</button><button data-key="volup" aria-label="Tăng âm lượng">Âm +</button>
+    </div>
+    <div class="row">
+      <button data-key="prev">Trước</button><button data-key="playpause">Phát / Dừng</button><button data-key="next">Sau</button>
+    </div>
+    <div class="row">
+      <button data-key="wake">Bật màn hình</button><button data-key="sleep">Tắt màn hình</button>
+    </div>
+    <p class="dim" id="volume"></p>
+    <p class="dim" id="needNav" hidden>Muốn dùng phím mũi tên, Quay lại, Trang chủ và Tắt màn hình, hãy bật dịch vụ Trợ năng trên TV.</p>
+    <form id="textForm" class="gap">
+      <label for="text">Gõ chữ vào ô đang chọn trên TV</label>
+      <div class="row"><input id="text" style="flex:3"><button>Gửi</button></div>
+    </form>
+  </section>
+
+  <section>
+    <h2>Giờ cấm xem hằng ngày</h2>
+    <form id="schedule">
+      <div class="row">
+        <label>Khoá từ<input type="time" id="start" required></label>
+        <label>Mở lại lúc<input type="time" id="end" required></label>
+      </div>
+      <div class="days" id="days" role="group" aria-label="Các ngày áp dụng"></div>
+      <div class="row"><button id="schedOn">Bật lịch</button><button type="button" id="schedOff">Tắt lịch</button></div>
+      <p class="dim" id="schedState"></p>
+    </form>
+  </section>
+
+  <section>
+    <form id="messageForm">
+      <label for="message">Lời nhắn trên màn hình khoá</label>
+      <input id="message" maxlength="120" placeholder="Hết giờ xem TV rồi">
+      <button class="gap">Lưu lời nhắn</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Mở ứng dụng trên TV</h2>
+    <button id="loadApps">Xem danh sách</button>
+    <div id="apps"></div>
+  </section>
+
+  <button id="logout">Đăng xuất điện thoại này</button>
+</main>
+<div id="toast" role="status" hidden></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let token = localStorage.getItem('token') || '';
+let state = null, filled = false, days = 127, toastTimer, latest = 0;
+
+function toast(msg) {
+  $('toast').textContent = msg;
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').hidden = true, 4000);
+}
+
+async function api(name, data = {}) {
+  let res;
+  try {
+    res = await fetch('/api/' + name, {
+      method: 'POST', body: new URLSearchParams(data), headers: {'X-Token': token},
+      signal: AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined,
+    });
+  } catch {
+    $('offline').hidden = false;
+    throw new Error('Không kết nối được TV');
+  }
+  $('offline').hidden = true;
+  const body = await res.json();
+  if (res.status === 401) { setToken(''); }
+  if (!res.ok) throw new Error(body.error);
+  return body;
+}
+
+// Gửi lệnh rồi vẽ lại; bỏ qua kết quả về trễ của lệnh cũ hơn.
+async function send(name, data, done) {
+  const n = ++latest;
+  try {
+    const s = await api(name, data);
+    if (n === latest) show(s);
+    if (done) toast(done);
+    return true;
+  } catch (e) {
+    toast(e.message);
+    return false;
+  }
+}
+
+function setToken(t) {
+  token = t;
+  t ? localStorage.setItem('token', t) : localStorage.removeItem('token');
+  $('login').hidden = !!t;
+  $('main').hidden = !t;
+  if (!t) { filled = false; $('apps').replaceChildren(); }
+}
+
+const clock = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const minutes = v => { const [h, m] = v.split(':'); return h * 60 + +m; };
+function duration(s) {
+  if (s < 60) return s + ' giây';
+  const m = Math.ceil(s / 60), h = Math.floor(m / 60);
+  if (h >= 24) return Math.round(h / 24) + ' ngày';
+  return (h ? h + ' giờ ' : '') + (m % 60 || !h ? m % 60 + ' phút' : '');
+}
+
+function show(s) {
+  state = s;
+  $('state').textContent = s.locked ? 'TV đang khoá' : 'TV đang mở';
+  $('detail').textContent = s.locked
+    ? (s.manual ? 'Khoá tới khi bạn mở' : 'Trong giờ cấm, tự mở lúc ' + clock(s.end))
+    : s.nextLock ? 'Sẽ khoá sau ' + duration(s.nextLock) : 'Chưa hẹn giờ khoá';
+  $('toggle').disabled = false;
+  $('toggle').textContent = s.locked ? 'Mở khoá TV' : 'Khoá TV ngay';
+  $('toggle').className = 'big ' + (s.locked ? 'unlock' : 'lock');
+  $('timerTitle').textContent = s.locked ? 'Mở cho xem một lúc rồi tự khoá' : 'Tự khoá sau';
+  $('cancel').hidden = !s.timer;
+  $('needCover').hidden = s.canCover;
+  $('needNav').hidden = s.canNavigate;
+  $('volume').textContent = 'Âm lượng: ' + (s.muted ? 'đang tắt tiếng' : s.volume + '/' + s.maxVolume);
+  $('mute').textContent = s.muted ? 'Bật tiếng' : 'Tắt tiếng';
+  const nav = ['back', 'up', 'home', 'left', 'ok', 'right', 'down', 'sleep'];
+  document.querySelectorAll('[data-key]').forEach(b => {
+    const k = b.dataset.key;
+    b.disabled = (s.locked && k !== 'sleep' && k !== 'wake') || (!s.canNavigate && nav.includes(k));
+  });
+  $('schedState').textContent = s.on ? 'Lịch đang bật: ' + clock(s.start) + ' đến ' + clock(s.end) : 'Lịch đang tắt';
+  $('schedOn').textContent = s.on ? 'Lưu lịch' : 'Bật lịch';
+  $('schedOff').disabled = !s.on;
+  if (!filled) { // chỉ điền một lần để không ghi đè lúc đang sửa
+    filled = true;
+    $('start').value = clock(s.start);
+    $('end').value = clock(s.end);
+    $('message').value = s.message;
+    days = s.days;
+    drawDays();
+  }
+}
+
+function drawDays() {
+  $('days').replaceChildren(...['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((name, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = name;
+    b.setAttribute('aria-pressed', !!(days >> i & 1));
+    b.onclick = () => { days ^= 1 << i; b.setAttribute('aria-pressed', !!(days >> i & 1)); };
+    return b;
+  }));
+}
+
+function saveSchedule(on) {
+  send('schedule', {on: on ? 1 : 0, start: minutes($('start').value || '21:00'), end: minutes($('end').value || '06:00'), days},
+    on ? 'Đã bật lịch' : 'Đã tắt lịch');
+}
+
+$('login').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const r = await api('login', {pin: $('pin').value});
+    setToken(r.token);
+    $('toast').hidden = true;
+    refresh();
+  } catch (err) { toast(err.message); }
+  $('pin').value = '';
+};
+$('toggle').onclick = () => state.locked ? send('unlock') : send('lock');
+$('timers').onclick = e => {
+  const m = e.target.dataset.min;
+  if (m) send(state && state.locked ? 'unlock' : 'timer', {minutes: m});
+};
+$('cancel').onclick = () => send('timer', {minutes: 0}, 'Đã huỷ hẹn giờ');
+document.querySelectorAll('[data-key]').forEach(b => b.onclick = () => send('key', {name: b.dataset.key}));
+$('textForm').onsubmit = async e => {
+  e.preventDefault();
+  if (await send('text', {text: $('text').value}, 'Đã gửi')) $('text').value = '';
+};
+$('schedule').onsubmit = e => { e.preventDefault(); saveSchedule(true); };
+$('schedOff').onclick = () => saveSchedule(false);
+$('messageForm').onsubmit = e => { e.preventDefault(); send('message', {text: $('message').value}, 'Đã lưu lời nhắn'); };
+$('loadApps').onclick = async () => {
+  try {
+    const apps = await api('apps');
+    $('loadApps').textContent = 'Tải lại danh sách';
+    $('apps').replaceChildren(...apps.map(a => {
+      const b = document.createElement('button');
+      b.textContent = a.name;
+      b.onclick = () => send('launch', {app: a.id}, 'Đang mở ' + a.name);
+      return b;
+    }));
+  } catch (e) { toast(e.message); }
+};
+$('logout').onclick = () => setToken('');
+
+async function refresh() {
+  if (!token || document.hidden) return;
+  const n = latest;
+  try {
+    const s = await api('status');
+    if (n === latest) show(s);
+  } catch { /* đã báo mất kết nối */ }
+}
+setToken(token);
+refresh();
+setInterval(refresh, 3000);
+document.addEventListener('visibilitychange', refresh);
+</script>
+</body>
+</html>
